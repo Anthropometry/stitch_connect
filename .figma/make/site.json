@@ -1,0 +1,11 @@
+{
+  "title": "StitchConnect",
+  "description": "Connects clients with professional tailors for custom clothing, using guided camera sessions, editable simulated measurements, messaging, and order tracking.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
