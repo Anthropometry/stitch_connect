@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **v1.0 candidate: all product questions answered except P17 (Body M, deferred). Awaiting owner approval.** |
+| **Status** | **v1.0: APPROVED by owner on 2026-12-01.** P17 (Body M outputs) is deferred until the model is delivered. Changes after approval go through `docs/PROJECT_DECISIONS.md`. |
 | **Date** | 2026-12-01 |
 | **Phase** | Two (product understanding) |
 | **Sources** | Code at baseline commit `1198c37` (see `docs/audit/CODEBASE_AUDIT.md`), owner answers (audit §14), `.figma/make/site.json`, and context from the sibling `anthro-collect` / `Data_Collector` projects |
@@ -553,6 +553,7 @@ How comparable services handle it:
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
+| 1.0 | 2026-12-01 | Approved by owner |
 | 1.0-rc | 2026-12-01 | Decisions P1–P16 recorded (§17.0); change number kept with PIN + code; only P17 deferred |
 | 0.3 | 2026-12-01 | §17: owner decisions (Cameroon first, EN/FR UI choice, materials, XS–XL sizes with best-fit, clothing only, deletion/archive rules); clothing-check and lost-number options |
 | 0.2 | 2026-12-01 | Added owner testing feedback (FB-T1–T11, FB-C1–C7) traced to code; privacy/terms/consent requirements (§16); questions P18–P24; A1 under review |
