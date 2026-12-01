@@ -488,7 +488,7 @@ The full research-style consent flow from anthro-collect (signatures, guardians,
 | P20 | **Clothing only, for now.** | Remove "Bags and accessories" from specialties; tailor terms state the rule; listing checks (§17.1). |
 | P22 | **Clients see measurements a tailor took of them**, so they can verify them. Confirmed as intended. | Keep the current behaviour; label them "Taken by …"; add tailor-private notes for anything not meant for the client. |
 | P24 | **Deleted accounts:** the other person's copy of the conversation is **archived but still searchable**. A tailor who tries to message or call a deleted client (or the reverse) gets a clear notice: **"This person is no longer on Stitch Connect."** | Archive state on conversations; message and call actions are disabled with that notice; the deleted person's profile, phone number, photo and measurements are removed. Whether keeping their *messages* in the counterpart's archive is allowed under the deletion law needs checking. A common pattern keeps the messages but shows the sender as "Deleted user". |
-| P23 | **Open.** The owner asked what the standards are (§17.2). | n/a |
+| P23 / FB-C4 | **Keep "Change number", secured with the current PIN plus a WhatsApp code sent to the new number.** This replaces the FB-C4 request to remove it. Lost numbers: users are directed to SIM replacement first; there is no support-assisted transfer at launch. | Change-number flow requires PIN + new-number code; the old number is notified; other sessions are signed out after the change. |
 
 ### 17.1 How to check that uploads are clothing (P20)
 
