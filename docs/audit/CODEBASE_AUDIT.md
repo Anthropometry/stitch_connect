@@ -487,3 +487,62 @@ docs/
 - Self-host MediaPipe/Body M assets with integrity checks.
 - Replace polling with realtime.
 - Introduce private storage with signed URLs.
+
+---
+
+## 14. Owner responses and follow-up findings (2026-12-01)
+
+### 14.1 Answers recorded
+
+| # | Question | Owner's answer | Consequence for later phases |
+|---|---|---|---|
+| Q1 | Live users / real data? | **No.** The current accounts belong to testers only. | No production data migration is required. Tester data can be discarded or re-seeded. The "immediate" fixes in §13 can wait for the planned rebuild unless the Figma deployment stays public. |
+| Q2 | Leave Figma Make hosting? | **Yes.** Free alternatives are being explored. | Backend replacement is in scope. Hosting comparison goes into the Phase 3 architecture. |
+| Q4 | Phone + PIN login? | **Deliberate.** Many target users have no email address. | Keep phone + PIN. The sibling `anthro-collect` project already implements phone + 6-digit PIN on Supabase Auth (phone number as an internal username, rate-limited login), which is a proven pattern to evaluate. |
+| Q9 | Platform? | **Designed as a native app**, and APK distribution is wanted. | Packaging options (PWA, TWA, Capacitor, React Native) go into Phase 3. |
+| Q11 | Body M model? | **Being fine-tuned.** It will be provided in a later session. | The Body M integration design waits for the model artefact. |
+| Q12 | Sibling folders in scope? | **Context only**, mainly for the model-building side. | Read for context, not modified. |
+| Q13 | Training data licence? | Body M **is related to the public BodyM dataset**, whose licence is **non-commercial**. | **Blocking decision for any commercial release** (see 14.3). |
+| Q14 | Git? | **Approved.** Local repo initialised. GitHub remote `Anthropometry/stitch_connect` added. **Nothing pushed.** | Baseline commit `2dd2d6d` holds the untouched export. |
+
+### 14.2 Body M context from `Data_Collector` / `anthro-collect` (read-only)
+
+- `anthro-collect` is a **student research project at Ashesi University**. It collects consented tape measurements plus face-hidden front/side/back photos from about 900 Ghanaian participants, to train a photo-to-measurement model.
+- Stack: Vite + React PWA, Cloudflare Worker, R2 private buckets, Supabase (Auth + Postgres with RLS). The project runs on free tiers and follows spec-driven governance (`POLICY.md`, `DISCUSSION.md`, `specs/F#`).
+- **BodyM r4 input contract** (from `Data_Collector/specs/F9-practice-set2.md`):
+  - inputs: 5 channels at 256 × 128 (front mask, side mask, height, weight, sex);
+  - 25 outline measurements taken from a 960 × 720 canvas mask (body 832 px tall);
+  - masks must be pure black and white, with the arms clear of the torso on the front view;
+  - weight is used; when it is missing, a typical value is filled in with a warning.
+- Planned on-phone runtime: **ONNX Runtime Web**.
+  - Segmentation: DeepLabV3-MobileNetV3 (ONNX, torchvision), not yet delivered.
+  - Current fallback: MediaPipe pose lite.
+  - `F9` states the outline-cutting tool must be **"the same in this app and in Stitch Connect"**.
+  - The JavaScript ports of `to_bodym` / `crop_pad_resize` must match Python exactly, checked against fixtures.
+- **Gaps in Stitch Connect against this contract:**
+  - Stitch Connect does not ask for **weight**.
+  - It does not produce or keep binary **masks** in the BodyM canvas format.
+  - Its side-view instructions differ from the BodyM pose (side view: arms close to the body, feet together).
+  - Its 23 output fields need mapping to Body M's measurement set.
+  - MediaPipe is loaded from a CDN, whereas anthro-collect self-hosts it with a SHA-256 record.
+
+### 14.3 Licence risk (to be resolved, not legal advice)
+
+The public BodyM dataset is licensed for **non-commercial use**. A model trained or fine-tuned on it may carry that restriction. Stitch Connect is a marketplace that is likely to become commercial. Options to evaluate before any commercial launch:
+
+1. Seek written permission or a commercial licence from the dataset owner.
+2. Train a model only on data you hold rights to, such as the anthro-collect dataset, within its consent and ethics approval terms.
+3. Keep Stitch Connect explicitly non-commercial and research-only until resolved.
+
+Ashesi's research office or legal adviser should confirm. The same check applies to any other pretrained component (for example parametric 3D body models, which often carry non-commercial licences).
+
+### 14.4 AI brief extraction: is it live?
+
+- The LLM summary runs **only if the `APP_OPENAI_API_KEY` secret is set** in the Figma Make environment. That value is not visible from the code.
+- Without the key, every brief comes from the **rules engine** (keyword lists for garments, fabrics, colours, dates).
+- The UI never shows which engine produced a brief: the `.engine` style exists but no element uses it.
+- To check: in Payload Admin → *Client briefs*, the `engine` field reads `ai` or `rules` for each brief.
+
+### 14.5 Repository hygiene note
+
+Git for Windows here has system-level `core.autocrlf=true`. Files are committed with LF, but a fresh checkout on Windows writes CRLF, which can break the `.figma/make/*` bash scripts. Proposed fix (needs approval): add `* text=auto eol=lf` to `.gitattributes`.
