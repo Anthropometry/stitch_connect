@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.3: feedback (§15) and owner decisions (§17) incorporated; awaiting remaining answers and approval.** Not approved. |
+| **Status** | **v1.0 candidate: all product questions answered except P17 (Body M, deferred). Awaiting owner approval.** |
 | **Date** | 2026-12-01 |
 | **Phase** | Two (product understanding) |
 | **Sources** | Code at baseline commit `1198c37` (see `docs/audit/CODEBASE_AUDIT.md`), owner answers (audit §14), `.figma/make/site.json`, and context from the sibling `anthro-collect` / `Data_Collector` projects |
@@ -490,7 +490,7 @@ The full research-style consent flow from anthro-collect (signatures, guardians,
 | P24 | **Deleted accounts:** the other person's copy of the conversation is **archived but still searchable**. A tailor who tries to message or call a deleted client (or the reverse) gets a clear notice: **"This person is no longer on Stitch Connect."** | Archive state on conversations; message and call actions are disabled with that notice; the deleted person's profile, phone number, photo and measurements are removed. Whether keeping their *messages* in the counterpart's archive is allowed under the deletion law needs checking. A common pattern keeps the messages but shows the sender as "Deleted user". |
 | P23 / FB-C4 | **Keep "Change number", secured with the current PIN plus a WhatsApp code sent to the new number.** This replaces the FB-C4 request to remove it. Lost numbers: users are directed to SIM replacement first; there is no support-assisted transfer at launch. | Change-number flow requires PIN + new-number code; the old number is notified; other sessions are signed out after the change. |
 
-### 17.0 Decisions on P1–P10 (owner agreed with the recommendations for P1–P9)
+### 17.0 Decisions on P1–P16 (owner agreed with the recommendations; P10 is the owner's own answer)
 
 | Ref | Decision |
 |---|---|
@@ -505,7 +505,14 @@ The full research-style consent flow from anthro-collect (signatures, guardians,
 | P9 | A walk-in client who claims their account first sees a **"Your tailor recorded these for you"** review screen. |
 | P10 | **Keep** the optional "allow anonymous use to improve the app's accuracy" consent. Conditions: it is **opt-in**, shown separately from the terms, can be **withdrawn** in Profile, and is stored with the date and consent-text version. It must say exactly what may be used: measurements and order details without name or phone. Photos are never stored. It is offered to app users at sign-up as well as to walk-ins. Data collected under it is **not used for Body M training** until the use has been checked against the anthro-collect ethics approval and the BodyM licence question (audit §14.3). |
 
-P11–P16 remain open.
+| P11 | The **free keyword-based order summary is the default.** Any AI or translation provider is chosen in the architecture phase and disclosed in the privacy notice. |
+| P12 | Chat translation covers **English and French at launch**. Local languages (Fulfulde, Ewondo, Duala…) come later. |
+| P13 | **Push notifications** (new messages, order status) in the native app. No paid WhatsApp notifications at launch. |
+| P14 | Ratings and reviews come **after launch**. |
+| P15 | Admins can **remove reported listings, suspend abusive accounts, view sign-up counts and manage WhatsApp settings**. They do not read private messages or measurements unless a user reports a problem. |
+| P16 | The side-by-side measurement comparison from the old prototype returns later as part of the **Body M review**. The rest of the old prototype is dropped. |
+
+Only **P17** (Body M outputs and weight) remains open. It waits for the fine-tuned model.
 
 ### 17.1 How to check that uploads are clothing (P20)
 
@@ -546,5 +553,6 @@ How comparable services handle it:
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
+| 1.0-rc | 2026-12-01 | Decisions P1–P16 recorded (§17.0); change number kept with PIN + code; only P17 deferred |
 | 0.3 | 2026-12-01 | §17: owner decisions (Cameroon first, EN/FR UI choice, materials, XS–XL sizes with best-fit, clothing only, deletion/archive rules); clothing-check and lost-number options |
 | 0.2 | 2026-12-01 | Added owner testing feedback (FB-T1–T11, FB-C1–C7) traced to code; privacy/terms/consent requirements (§16); questions P18–P24; A1 under review |
