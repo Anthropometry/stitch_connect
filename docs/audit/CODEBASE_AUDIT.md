@@ -503,7 +503,7 @@ docs/
 | Q11 | Body M model? | **Being fine-tuned.** It will be provided in a later session. | The Body M integration design waits for the model artefact. |
 | Q12 | Sibling folders in scope? | **Context only**, mainly for the model-building side. | Read for context, not modified. |
 | Q13 | Training data licence? | Body M **is related to the public BodyM dataset**, whose licence is **non-commercial**. | **Blocking decision for any commercial release** (see 14.3). |
-| Q14 | Git? | **Approved.** Local repo initialised. GitHub remote `Anthropometry/stitch_connect` added. **Nothing pushed.** | Baseline commit `2dd2d6d` holds the untouched export. |
+| Q14 | Git? | **Approved.** Local repo initialised. GitHub remote `Anthropometry/stitch_connect` added. **Nothing pushed.** | Baseline commit `1198c37` holds the untouched export. |
 
 ### 14.2 Body M context from `Data_Collector` / `anthro-collect` (read-only)
 
