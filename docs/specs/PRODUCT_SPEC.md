@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.1: awaiting owner validation.** Not approved. |
+| **Status** | **Draft v0.2: owner feedback incorporated (§15); awaiting answers to open questions and approval.** Not approved. |
 | **Date** | 2026-12-01 |
 | **Phase** | Two (product understanding) |
 | **Sources** | Code at baseline commit `1198c37` (see `docs/audit/CODEBASE_AUDIT.md`), owner answers (audit §14), `.figma/make/site.json`, and context from the sibling `anthro-collect` / `Data_Collector` projects |
-| **Pending input** | Owner's feedback document on pages and interactions that do not work as intended (§15) |
+| **Pending input** | Answers to open questions §14 (P1–P24) |
 
 ### How to read this document
 
@@ -343,7 +343,7 @@ capture (camera / manual / upload) ──► saved set (owner = client) ──�
 
 These are my assumptions, to be confirmed or corrected.
 
-- A1. The primary market is Ghana. English is the UI language for now.
+- A1. ~~The primary market is Ghana.~~ **Under review:** the owner asked for Cameroon as the default country (FB-T10). Ghana-specific content (GH₵ seed data, Ghanaian garment vocabulary) may need widening (P21). English is the UI language for now.
 - A2. Clients and tailors are adults (no child accounts). Walk-ins may include children being measured by a parent's tailor **[Q]**.
 - A3. Payments happen outside the app (cash / mobile money in person).
 - A4. Tailors are independent. There are no multi-staff workshops or shared tailor logins.
@@ -374,23 +374,106 @@ These are my assumptions, to be confirmed or corrected.
 | P14 | Ratings / reviews of tailors? | Trust in discovery |
 | P15 | What should operators (admins) be able to do: support, moderation, blocking abusive users? | Admin scope after leaving Payload |
 | P16 | Anything from the old prototype (`StitchConnect.tsx`) you want brought back, e.g. richer catalogue fields or a side-by-side "measurement review"? | Scope |
-| P17 | Body M outputs: which measurements does it predict, and does Stitch Connect need to collect **weight**? | Capture flow changes |
+| P17 | Body M outputs: which measurements does it predict, and does Stitch Connect need to collect **weight**? The owner has confirmed that the camera flow will change to the **BodyM pose** | Capture flow changes |
+| P18 | **Materials in stock** (FB-T2): what does a material entry hold (name, fabric type, colour, photo, quantity in yards/metres, price per yard)? Can clients pick a material when ordering? | Data model |
+| P19 | **Ready-to-buy sizes** (FB-T5): which size system (S/M/L, UK 8–20, EU, free text)? One item or quantity per size? Mark as sold? | Data model |
+| P20 | **Platform scope** (FB-T7): clothing only, or also bags, accessories and shoes made by tailors? | Specialty list, listing rules, moderation |
+| P21 | **Primary market** (FB-T10): is Cameroon the first market (default +237, French/English UI, XAF currency), with Ghana second? | Language, currency, legal regime, WhatsApp pricing |
+| P22 | **Tailor-recorded measurements visible to the client** (FB-C3): keep (recommended) or hide? | Privacy, trust |
+| P23 | **Lost phone number** (FB-C4): with phone change removed, how does someone recover their account (support/admin process, or start a new account)? | Support process, admin tools |
+| P24 | **Delete account** (FB-C5): what happens to the other party's copy of the conversation, the tailor's records of a client (orders, notes), and walk-in clients the tailor created? | Data retention rules |
 
 ---
 
-## 15. Owner feedback: awaiting
+## 15. Owner feedback from testing (received 2026-12-01)
 
-The owner has a separate document describing pages and interactions that do not behave as intended. When it arrives, each item will be:
+Each item was traced to the code at baseline `1198c37`. Nothing has been changed yet.
 
-1. added here, against the affected screen in §6;
-2. compared with the current implementation, recording any **conflict** with observed behaviour;
-3. tagged as a defect (the build does not do what is intended) or a change (intent differs from the build).
+**Type** says what kind of item it is:
 
-No frontend changes will be made until this spec, including the feedback, is approved.
+- **Defect**: the build does not do what it was designed to do.
+- **Change**: new or different behaviour requested.
+- **Decision**: needs a product choice before it can be built.
 
-| # | Screen | Owner feedback | Current behaviour | Conflict? | Type |
-|---|---|---|---|---|---|
-| (pending) | | | | | |
+**Cause** is my code-level explanation. Items marked *(hypothesis)* must be confirmed by reproducing them during implementation.
+
+### 15.1 Tested as a tailor
+
+| ID | Screen | Owner feedback (summary) | Current behaviour / cause | Conflict with current build | Type | Proposed requirement |
+|---|---|---|---|---|---|---|
+| FB-T1 | Client file → measurement card | Opening an uploaded measurement file showed it with no back button, so the page had to be reloaded | Upload works. **Open PDF/file** is a plain link opened in a new browser tab (`target="_blank"`). Inside the Figma preview frame, an installed web app or a phone app shell, that "tab" replaces the app and has no way back | Yes | Defect | Files (PDF, images) open in an **in-app viewer** with a visible Back/Close control; download/share is offered from the viewer |
+| FB-T2 | Workshop | Materials in stock are not listed. Wants **three tabs**: my catalogue, ready to buy, materials in stock | Only two shelves exist: *What I make* and *Ready to buy* | Yes | Change | Add a third shelf, **Materials in stock** (fabrics/cloth the tailor holds). Details to confirm: P18 |
+| FB-T3 | Workshop | Make **Add a piece** a button placed **above** the grid (or always visible), so it does not get lost under a long catalogue | The add tile is the **last item in the grid**, so it scrolls out of sight as the catalogue grows | Yes | Change | A persistent **Add** button at the top of the shelf (or floating), always visible regardless of catalogue length |
+| FB-T4 | Workshop → Add a piece | Adding from the *Ready to buy* tab opens the form set to *What I make* | Confirmed. The add form always starts on "I can make this" and ignores the tab the tailor is on | Yes | Defect | The add form **opens on the shelf the tailor is viewing** (and later on *Materials* for that tab) |
+| FB-T5 | Ready to buy | Show the **available sizes** of a ready-to-buy dress | There is no size field. Sizes can only go in free-text description | Yes | Change | Ready-to-buy pieces get **available sizes** (multi-select or list; format: P19), shown on the piece sheet and card |
+| FB-T6 | Add a piece (both shelves) | Allow **front and back photos** of the garment | One photo per piece | Yes | Change | Up to **two photos per piece, labelled Front and Back** (back optional); the viewer lets clients swipe between them |
+| FB-T7 | Profile → specialties | The list includes **Bags and accessories**. Should the platform allow that? How to stop tailors listing shoes and other non-clothing items? | "Bags and accessories" is one of the 18 fixed specialties. Nothing restricts what a piece is | Partly | Decision | Owner to decide scope (P20). If clothing-only: remove that specialty, state the rule in the tailor terms, and add **reporting + admin removal** of listings. Automatic image checks are possible later but not reliable enough to depend on |
+| FB-T8 | Profile → Save changes | After **Save changes** the form did not close and it was unclear whether it saved. It had not saved. **Profile update does not work** | *(hypothesis, two causes)* (a) The profile form requires a valid **country, region and city**. Tester accounts created by the automatic seed (and any made before location was required) have none, so the save is refused. (b) The error message is printed at the **very bottom of the page**, below the PIN section, so the refusal is invisible; the button simply reappears. The form also never collapses on success | Yes | Defect | Saving shows a clear **success or error message next to the button**; missing required fields are highlighted where they are; on success the form returns to a read-only state. Existing accounts with no location are asked to complete it |
+| FB-T9 | Sign in | Signing in with someone else's number said "You can't sign in with this number". Wants a **generic** message: check the phone number and PIN | Confirmed. The server gives **different messages** for an unknown number / wrong role ("You can't sign in with this number") and a wrong PIN ("That PIN is not right…"). That tells an attacker which numbers have accounts (audit S-2/S-10) | Yes | Defect (security) | One generic message for every failed sign-in, shown as a pop-up: **"Check your phone number and PIN and try again."** The same rule applies to "Forgot PIN" (no hint whether the number exists) |
+| FB-T10 | Sign in / sign up | Make **Cameroon** the default country code | The default is guessed from the phone's language/region settings, falling back to a fixed country | Yes | Change | Default country **Cameroon (+237)**, still changeable. **This changes market assumption A1** (see P21) |
+| FB-T11 | Clients | Make clients **searchable by name** | Search by name/phone/order **already exists**, but the search box only appears once a tailor has **more than 5 clients**, so testers never saw it | Partly | Defect (discoverability) | The search box is always visible on the Clients page |
+
+### 15.2 Tested as a client
+
+| ID | Screen | Owner feedback (summary) | Current behaviour / cause | Conflict with current build | Type | Proposed requirement |
+|---|---|---|---|---|---|---|
+| FB-C1 | Tailors → "Where" filter | The everywhere/near-me dropdown does not work: "Anywhere" appears and disappears. Wants automatic proximity: **same city → same country → same continent → anywhere** | The dropdown only offers options for location fields the client has filled. A client with no city/region/country (tester accounts, or anyone affected by FB-T8) sees only "Anywhere", so it looks broken. There is no continent data | Yes | Defect + Change | Replace the manual filter with an **automatic ranking**: tailors in the client's city first, then their country, then their continent, then the rest of the world, with section labels. Keep an optional override filter. Needs a continent for each country (a data addition). Depends on FB-T8 so clients have a location |
+| FB-C2 | Tailors → style filter | The style dropdown works but opens **outside the app** on a laptop | It is the browser's built-in dropdown, which the operating system draws outside the narrow app column on desktop. On phones it opens the system picker | No (expected browser behaviour) | Decision (minor) | On phones the system picker is acceptable. For the native app, use an **in-app bottom sheet** picker for consistency. Low priority |
+| FB-C3 | Client → Measurements | Learned that a file a tailor saves under a client's measurements **also shows to the client** | By design today: measurements a tailor records for a client belong to the client and appear in their list | No | Decision | Owner to confirm whether this is wanted (P22). Recommendation: **keep it.** The data is about the client, who has a right to see it, and walk-in sign-up promises "get your own copy later". Label it clearly ("Taken by …"). Add a separate **tailor-private notes** field for anything the client should not see |
+| FB-C4 | Profile | Users should **not** be able to change their phone number, only their PIN | "Change phone number" with WhatsApp verification exists | Yes | Change | Remove phone change from the profile. **Consequence:** someone who loses their number needs a support process, or a new account. Recommend a **"contact support"** path handled by an admin after identity checks (P23) |
+| FB-C5 | Profile (both roles) | Add **Delete account** for tailors and clients | Missing | Yes | Change | **Delete account** in Profile, confirmed with the PIN, explaining what is removed. Removes the profile, measurements, uploaded files and sessions; anonymises their side of conversations (exact rules: P24). Also required by data-protection law (§16) |
+| FB-C6 | Order details | Show an **image of the desired final garment** if the client shared one | The brief shows the **piece the client asked about** (with its photo) to the tailor only. Photos the client sends in chat are not linked to the order | Partly | Change | Order details show a **reference image**: the asked-about piece's photo and/or photos the client marks as "this is what I want" in chat (or the tailor pins from chat). Visible to tailor and client |
+| FB-C7 | Order details | Doesn't know how to test the **LLM order compilation** | It runs only if an OpenAI key is configured in the Figma environment. If not, a keyword-based extractor fills the same order card. Nothing in the app shows which one ran | n/a | Explanation + Change | **Test steps (current build):** (1) as a client, message a tailor something like *"I want a kaba and slit in blue French lace for my sister's wedding on 20 December, budget 800"*; (2) wait about 10 s; (3) as that tailor, open **Clients**, then that client. **Order details** should show garment, fabric, colour, occasion, deadline and budget. (4) In Payload Admin, open *Client briefs*, where `engine` shows `ai` or `rules`. **Requirement:** label the card "Filled in automatically from messages; check before sewing", and record which engine was used |
+
+### 15.3 Interactions between feedback items
+
+- FB-T8 (profile save) probably causes FB-C1 (empty "Where" filter). Fix T8 first.
+- FB-C4 (no phone change) moves lost-number recovery onto support/admin, which affects P15 (admin scope).
+- FB-T2/T5/T6 (materials, sizes, two photos) all extend the **piece** data model. They should be designed together in Phase 3.
+- FB-T9 is also a security control; it goes into `SECURITY_SPEC.md`.
+- FB-C6 interacts with P5 (multiple orders per client–tailor pair). A reference image belongs to an *order*, so the order model must be decided first.
+
+### 15.4 Screens affected (updates to §6)
+
+The §6 tables describe the **current** build. Once this spec is approved, the target behaviour for these screens is as stated in 15.1–15.2:
+
+- Workshop: three shelves, top Add button, shelf-aware form, sizes, front/back photos.
+- Profile: save feedback; no phone change; Delete account.
+- Sign-in: generic error; Cameroon default.
+- Clients: search always visible.
+- Tailors: automatic proximity ranking.
+- Order details: reference image; "auto-filled" label.
+- File viewing: in-app viewer.
+
+---
+
+## 16. Privacy, terms and consent requirements
+
+**Owner question:** is a privacy and consent framework like the data-collection project's really necessary? **Short answer: yes, in a lighter form.** The two products need different things.
+
+### Why it is needed
+
+Stitch Connect stores **personal data**: names, phone numbers, locations, messages and voice notes. It also stores **body measurements**, which reveal physical characteristics and should be treated as sensitive. And it sends some data to **outside services** (WhatsApp, an AI provider, a translation service).
+
+- **Cameroon (default country):** its personal data protection law (Law No. 2024/017 of 23 December 2024; reference to be verified).
+- **Ghana:** Data Protection Act, 2012 (Act 843).
+- **EU users, if any:** GDPR.
+
+These laws generally require people to be told what is collected, why, who receives it and how long it is kept. They require a lawful basis or consent, and they give people the right to access and delete their data. This is general information, not legal advice: confirm with Ashesi's legal or research office.
+
+### What Stitch Connect needs
+
+| Item | Needed? | Notes |
+|---|---|---|
+| **Privacy notice** (plain language, readable before sign-up) | **Yes** | What is collected, why, retention, third parties (WhatsApp, AI, translation), user rights, contact |
+| **Terms of use** (accepted at sign-up) | **Yes** | Includes the tailor listing rules (clothing only, if chosen in P20) and acceptable behaviour in chat |
+| **Recorded acceptance** (version + date) | **Yes** | Store which version each user accepted |
+| **Walk-in consent** | **Yes, already partly built** | Keep the required "agrees to be measured" tick. Show the privacy notice (or a short version) to the client and record it |
+| **Separate, optional consent for "improving accuracy" (model training)** | **Only if the data will actually be used for training** | It must be **opt-in, separate from the terms, withdrawable**, and say exactly what is kept. Camera photos are not stored, so today only measurements could be used. If Body M training from Stitch Connect is intended, this must be **aligned with anthro-collect's ethics approval (IRB)**, which likely means research-grade consent and is a larger undertaking. If not intended now, **remove the tick** rather than collect a consent that is never used (P10) |
+| **Account deletion and data export** | **Yes** | See FB-C5 |
+| **Consent for AI/translation processing** | Depends on the provider chosen (P11) | At minimum, disclose it in the privacy notice. On-device or no-AI options reduce this |
+
+The full research-style consent flow from anthro-collect (signatures, guardians, IRB wording) is **not** needed for normal app use. It is needed only if Stitch Connect becomes a data-collection channel for Body M.
 
 ---
 
@@ -399,3 +482,4 @@ No frontend changes will be made until this spec, including the feedback, is app
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
+| 0.2 | 2026-12-01 | Added owner testing feedback (FB-T1–T11, FB-C1–C7) traced to code; privacy/terms/consent requirements (§16); questions P18–P24; A1 under review |
