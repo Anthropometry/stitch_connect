@@ -490,6 +490,23 @@ The full research-style consent flow from anthro-collect (signatures, guardians,
 | P24 | **Deleted accounts:** the other person's copy of the conversation is **archived but still searchable**. A tailor who tries to message or call a deleted client (or the reverse) gets a clear notice: **"This person is no longer on Stitch Connect."** | Archive state on conversations; message and call actions are disabled with that notice; the deleted person's profile, phone number, photo and measurements are removed. Whether keeping their *messages* in the counterpart's archive is allowed under the deletion law needs checking. A common pattern keeps the messages but shows the sender as "Deleted user". |
 | P23 / FB-C4 | **Keep "Change number", secured with the current PIN plus a WhatsApp code sent to the new number.** This replaces the FB-C4 request to remove it. Lost numbers: users are directed to SIM replacement first; there is no support-assisted transfer at launch. | Change-number flow requires PIN + new-number code; the old number is notified; other sessions are signed out after the change. |
 
+### 17.0 Decisions on P1–P10 (owner agreed with the recommendations for P1–P9)
+
+| Ref | Decision |
+|---|---|
+| P1 | Visitors can **browse workshops and pieces before signing up**. Messaging, measurements and tailor phone numbers require sign-in. |
+| P2 | **One person can be both client and tailor** on the same number, switching roles in Profile. |
+| P3 | Sign-in lasts **90 days without use**. Changing the PIN or phone number signs out all other devices. |
+| P4 | **WhatsApp codes only at launch.** SMS may be added later if testers need it. |
+| P5 | **Multiple orders per client–tailor pair**, each with its own status, deadline and reference image. **No in-app payments at launch.** The tailor can record "price agreed" and "deposit paid". Fittings are dated notes. |
+| P6 | Tailors can **edit pieces** and **mark ready-to-buy items sold, per size**. |
+| P7 | cm or inches, set per user (see P19). |
+| P8 | Clients can **un-share** measurements from a tailor. The tailor keeps measurements they took themselves. |
+| P9 | A walk-in client who claims their account first sees a **"Your tailor recorded these for you"** review screen. |
+| P10 | **Keep** the optional "allow anonymous use to improve the app's accuracy" consent. Conditions: it is **opt-in**, shown separately from the terms, can be **withdrawn** in Profile, and is stored with the date and consent-text version. It must say exactly what may be used: measurements and order details without name or phone. Photos are never stored. It is offered to app users at sign-up as well as to walk-ins. Data collected under it is **not used for Body M training** until the use has been checked against the anthro-collect ethics approval and the BodyM licence question (audit §14.3). |
+
+P11–P16 remain open.
+
 ### 17.1 How to check that uploads are clothing (P20)
 
 No automatic check is fully reliable, especially for traditional garments (kaba, kente cloth, agbada), which generic image models often misjudge. The usual approach is **layered**:
