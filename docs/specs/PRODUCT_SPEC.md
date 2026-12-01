@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.2: owner feedback incorporated (§15); awaiting answers to open questions and approval.** Not approved. |
+| **Status** | **Draft v0.3: feedback (§15) and owner decisions (§17) incorporated; awaiting remaining answers and approval.** Not approved. |
 | **Date** | 2026-12-01 |
 | **Phase** | Two (product understanding) |
 | **Sources** | Code at baseline commit `1198c37` (see `docs/audit/CODEBASE_AUDIT.md`), owner answers (audit §14), `.figma/make/site.json`, and context from the sibling `anthro-collect` / `Data_Collector` projects |
@@ -343,7 +343,7 @@ capture (camera / manual / upload) ──► saved set (owner = client) ──�
 
 These are my assumptions, to be confirmed or corrected.
 
-- A1. ~~The primary market is Ghana.~~ **Under review:** the owner asked for Cameroon as the default country (FB-T10). Ghana-specific content (GH₵ seed data, Ghanaian garment vocabulary) may need widening (P21). English is the UI language for now.
+- A1. ~~The primary market is Ghana.~~ **Decided (§17):** Cameroon is the first market. The UI is in English or French, as the user chooses.
 - A2. Clients and tailors are adults (no child accounts). Walk-ins may include children being measured by a parent's tailor **[Q]**.
 - A3. Payments happen outside the app (cash / mobile money in person).
 - A4. Tailors are independent. There are no multi-staff workshops or shared tailor logins.
@@ -477,9 +477,57 @@ The full research-style consent flow from anthro-collect (signatures, guardians,
 
 ---
 
+## 17. Owner decisions, round 2 (2026-12-01)
+
+| Ref | Decision | Requirement it creates |
+|---|---|---|
+| P21 / A1 | **Cameroon is the first market.** | Default country Cameroon (+237); prices in **FCFA (XAF)**; Cameroon's data-protection law is the primary regime (§16); seed/demo content should reflect Cameroon. |
+| P12 | **The UI language is a user choice: English or French.** English is the default. | All screens are translatable; a language picker appears at first launch and in Profile. This is separate from the existing *chat* language (message translation). |
+| P18 | **Materials in stock** entries are **images of cloth/fabric**, with a name and description. | Third workshop shelf, *Materials in stock*; same photo upload as pieces. |
+| P19 | **Ready-to-buy sizes: XS, S, M, L, XL.** Tapping a size opens a small **size tag** showing that size's measurements in the viewer's unit (cm or inches). If the viewer has saved measurements, the app **highlights the size closest to their body**. | (a) For each available size, the tailor enters the body measurements the size fits (bust, waist, hip, length at minimum, to be confirmed). (b) A cm/inch preference per user (also resolves P7). (c) A **best-fit comparison** using the viewer's latest measurement set. Compare **body to body** measurements, not flat garment measurements, otherwise the result is wrong by the sewing ease. Show it as a suggestion ("closest to your measurements"), never a guarantee. |
+| P20 | **Clothing only, for now.** | Remove "Bags and accessories" from specialties; tailor terms state the rule; listing checks (§17.1). |
+| P22 | **Clients see measurements a tailor took of them**, so they can verify them. Confirmed as intended. | Keep the current behaviour; label them "Taken by …"; add tailor-private notes for anything not meant for the client. |
+| P24 | **Deleted accounts:** the other person's copy of the conversation is **archived but still searchable**. A tailor who tries to message or call a deleted client (or the reverse) gets a clear notice: **"This person is no longer on Stitch Connect."** | Archive state on conversations; message and call actions are disabled with that notice; the deleted person's profile, phone number, photo and measurements are removed. Whether keeping their *messages* in the counterpart's archive is allowed under the deletion law needs checking. A common pattern keeps the messages but shows the sender as "Deleted user". |
+| P23 | **Open.** The owner asked what the standards are (§17.2). | n/a |
+
+### 17.1 How to check that uploads are clothing (P20)
+
+No automatic check is fully reliable, especially for traditional garments (kaba, kente cloth, agbada), which generic image models often misjudge. The usual approach is **layered**:
+
+1. **Structure.** The tailor must pick a **garment type** (dress, top, trousers, suit, traditional wear…) when adding a piece. There is no "other" option.
+2. **Automatic check on the phone (soft).** A small image classifier runs at upload, on the device, with no extra cost or data sent anywhere. If the photo looks like a shoe, bag or other non-clothing item, the tailor sees *"This looks like a shoe. Only clothing can be listed."* They can still submit, but the listing is **flagged for review**. It blocks only on high confidence. Candidates are MediaPipe's image classifier (its general labels include shoes, bags and many garments) or a small model trained on your own photos later.
+3. **People.** Clients can **report** a listing, and an admin can hide or remove it. Repeat offenders can be suspended (ties to P15, admin scope).
+4. **Optional server-side check later.** A cloud vision service could be added, but it costs money once volume grows and sends tailor images to a third party.
+
+Recommendation: 1 + 2 + 3 at launch. This will be decided in the architecture phase.
+
+### 17.2 Lost phone number: common practice (P23)
+
+How comparable services handle it:
+
+- **Phone-number apps (WhatsApp, mobile money such as MTN MoMo and Orange Money):**
+  - the **first route is getting the same number back from the network** (SIM replacement at an MTN/Orange shop with ID), which is standard and quick in Cameroon;
+  - after that the account simply works, and a forgotten PIN is reset with the WhatsApp code as today.
+- **Deliberate number change:**
+  - WhatsApp's "Change number" moves the account to a new number while the user still controls the old one;
+  - the safe version requires **the current PIN plus a code sent to the new number**, and notifies the old number.
+- **Number lost for good (no SIM replacement possible):**
+  - banks and mobile money use **support-assisted recovery with an identity check**;
+  - this is costly and is the main route for fraud (SIM-swap and impersonation scams), so small apps usually avoid it or keep it very strict.
+- **A risk to know about:** networks **recycle** numbers that stay inactive. A new owner of a recycled number could reset the PIN through WhatsApp and get into the old account. That is a weakness of every phone-only login. It can be reduced by signing out devices and requiring re-verification after long inactivity.
+
+**Recommendation (owner to decide):**
+
+1. Keep a **"Change number" option, but only with the current PIN plus a code on the new number**. This differs from the request in FB-C4 (remove it entirely). It covers people who switch networks, at low risk.
+2. For a lost number, **direct users to SIM replacement first**.
+3. **No support-assisted transfer at launch.** If the number is gone for good, the user makes a new account (a tailor can re-add their walk-in clients). Revisit once there is an admin team.
+
+---
+
 ## Change history
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
+| 0.3 | 2026-12-01 | §17: owner decisions (Cameroon first, EN/FR UI choice, materials, XS–XL sizes with best-fit, clothing only, deletion/archive rules); clothing-check and lost-number options |
 | 0.2 | 2026-12-01 | Added owner testing feedback (FB-T1–T11, FB-C1–C7) traced to code; privacy/terms/consent requirements (§16); questions P18–P24; A1 under review |
