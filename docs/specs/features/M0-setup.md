@@ -1,6 +1,6 @@
 # M0: Setup and CI
 
-**Status:** draft, awaiting owner approval <!-- draft | approved | built | verified — only the owner sets "approved" -->
+**Status:** approved by the owner, 2026-12-02 (Q1: `app/` folder · Q2: wouter · Q3: `stitch-connect`). Added on the owner's request: Stack section, root `README.md` <!-- draft | approved | built | verified — only the owner sets "approved" -->
 **Milestone:** M0 (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m0-setup`
 **Decisions it implements:** AD-04, AD-05, AD-06, AD-07, AD-09, AD-13, AD-24, AD-25, AD-37, AD-38
@@ -8,6 +8,19 @@
 ## Goal (one sentence)
 
 Create the new Stitch Connect app skeleton (Vite + React PWA served by one Cloudflare Worker, connected to the new Supabase project) with the first secured database table, CI checks on every pull request, and a live `workers.dev` address that answers a health check. No user-facing features yet.
+
+## Stack (from `TECHNICAL_ARCHITECTURE.md`)
+
+| Layer | Technology |
+|---|---|
+| App (phone + web) | React 19, TypeScript 6, Vite 8, Tailwind CSS 4, installable PWA (`vite-plugin-pwa`), router `wouter`, English/French dictionaries |
+| Server code + hosting | One Cloudflare Worker (`stitch-connect`) serving the app and `/api/*` |
+| Database + sign-in | Supabase (Postgres with row-level security, Auth, Realtime), project `ntrcppaqtisomiwteycd` |
+| Files (from M2) | Cloudflare R2 |
+| AI (from M3/M4) | Cloudflare Workers AI |
+| On-phone ML (M5/M8) | MediaPipe (estimate-v0), ONNX Runtime Web (Body M) |
+| Tests | Vitest, Testing Library, PGlite (database rules) |
+| Quality gates | ESLint, TypeScript, `npm audit`, gitleaks, GitHub Actions |
 
 ## What the owner sees at the end
 
@@ -47,7 +60,7 @@ stitch_connect/
 | 7 | Tests and lint | Vitest (unit + component), Worker tests, ESLint with a rule forbidding `dangerouslySetInnerHTML` |
 | 8 | CI | `.github/workflows/ci.yml` on every PR: `npm ci`, typecheck, lint, tests, database tests, `npm audit --audit-level=high`, gitleaks secret scan, build |
 | 9 | Deploy | `.github/workflows/deploy.yml`: on merge to `main`, after CI passes → `wrangler deploy`. Uses a Cloudflare API token stored as a **GitHub secret** (you create it; step in SETUP.md) |
-| 10 | Docs | `docs/SETUP.md`; `app/CLAUDE.md`; root `CLAUDE.md` updated; `DISCUSSION.md` started (dated decisions log for day-to-day questions, as in anthro-collect) |
+| 10 | Docs | **Root `README.md`** (what the project is, stack, folder layout, how to run, where the documents are); `docs/SETUP.md`; `app/CLAUDE.md`; root `CLAUDE.md` updated; `docs/DISCUSSION.md` started (dated log for day-to-day questions, as in anthro-collect) |
 
 ## Dependencies to approve
 
@@ -62,7 +75,7 @@ Versions follow anthro-collect where it uses the same package.
 | Dev: `vitest`, `@vitest/coverage-v8`, `@testing-library/react`, `@testing-library/dom`, `jsdom` | Tests |
 | Dev: `@electric-sql/pglite` | Database rule tests without a real database |
 | Dev: `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | Lint |
-| Dev: `wrangler`, `@cloudflare/workers-types`, `@cloudflare/vitest-pool-workers` | Worker build, dev and tests |
+| Dev: `wrangler`, `@cloudflare/workers-types` | Worker build and dev. Worker tests run in Vitest's Node environment, as in anthro-collect, so `@cloudflare/vitest-pool-workers` is not needed |
 | Dev: `supabase` (CLI) | Migrations |
 | Fonts: `@fontsource/dm-serif-display`, `@fontsource/manrope` | Self-hosted fonts (no Google request) |
 
