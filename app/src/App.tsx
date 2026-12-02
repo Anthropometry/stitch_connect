@@ -1,16 +1,36 @@
+import { useEffect, useState } from 'react'
 import { Route, Switch } from 'wouter'
 import { I18nProvider } from './i18n/I18nProvider'
-import { Home } from './features/home/Home'
+import { ComingSoon } from './features/welcome/ComingSoon'
+import { Splash, SPLASH_MS } from './features/welcome/Splash'
+import { Welcome } from './features/welcome/Welcome'
 import { NotFound } from './features/not-found/NotFound'
 
-/** Real URLs for every screen (AD-06), so the back button and shared links work. */
+/**
+ * App root. Like the prototype, everything sits inside the `.sf` container (max 480 px, ivory),
+ * and the splash shows for 1.7 s when the app opens (AD-39). Real URLs per screen (AD-06).
+ */
 export function App() {
+  const [splash, setSplash] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setSplash(false), SPLASH_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <I18nProvider>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route component={NotFound} />
-      </Switch>
+      <div className="sf">
+        {splash ? (
+          <Splash />
+        ) : (
+          <Switch>
+            <Route path="/" component={Welcome} />
+            <Route path="/join" component={ComingSoon} />
+            <Route path="/sign-in" component={ComingSoon} />
+            <Route component={NotFound} />
+          </Switch>
+        )}
+      </div>
     </I18nProvider>
   )
 }

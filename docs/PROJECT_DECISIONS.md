@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-39 | **Design fidelity:** the new app reproduces the Figma Make design exactly: verbatim CSS, same markup and class names, same images and copy, verified side by side | Approved (owner, 2026-12-02) |
 
 > **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
 
@@ -271,6 +272,17 @@
   - Security controls SEC-100/101 are updated.
   - The face-hiding code is shared with anthro-collect (the same F9 tool).
   - More sensitive data held, so access is limited to the owner/model team via a separate key.
+- **Status:** approved (owner).
+
+### AD-39: Design fidelity to the Figma Make prototype
+- **Context:** Owner: the application must capture accurately what the Figma Make design captured, including the welcome carousel images on first arrival.
+- **Decision:**
+  1. **Verbatim styles.** The prototype's stylesheet (the `css` string in `StitchFlow.tsx`) is copied unchanged into `app/src/styles/stitchflow.css`, under the same `.sf` root container. Ported screens use the **same markup and class names**. They are not re-expressed in Tailwind. Tailwind is kept only for new elements that have no prototype equivalent.
+  2. **Same assets and copy.** Images (carousel photos, logos) are copied byte for byte. The English text is kept word for word. French is a translation of it.
+  3. **Same behaviour.** Timings and animations match: splash 1.7 s, carousel 4.5 s per photo, pausing when the app is hidden, the reduced-motion rule.
+  4. **Reference harness.** In development only, `/reference/` renders the original prototype component next to the new app. **Every ported screen is compared side by side at 375 × 812** before its pull request, and any difference is listed in the PR.
+  5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
+- **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
 
 ---

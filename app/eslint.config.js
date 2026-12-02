@@ -4,7 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'coverage', '.wrangler', 'node_modules', 'supabase/.temp'] },
+  // reference/ is the dev-only harness around the legacy prototype (AD-39): not app code.
+  { ignores: ['dist', 'dev-dist', 'coverage', '.wrangler', 'node_modules', 'supabase/.temp', 'reference'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -116,6 +116,21 @@ SEC-01 (RLS on every table), SEC-20 (headers), SEC-21 (no secret key in the bund
 - **Q2:** Router: wouter (recommended) or react-router?
 - **Q3:** Worker name and address: `stitch-connect` → `stitch-connect.<your-subdomain>.workers.dev`. OK?
 
+## Addendum (owner request, 2026-12-02): design fidelity, AD-39
+
+The invented placeholder home screen is replaced by the prototype's **splash** and **welcome screen with the photo carousel**, ported exactly:
+
+- The prototype's stylesheet is copied verbatim to `app/src/styles/stitchflow.css`.
+- Same markup and class names; the five carousel photos and both logos copied byte for byte (the light logo was extracted from the prototype's embedded image).
+- Splash 1.7 s; 4.5 s per photo; pauses when hidden; dots jump to a photo; captions and alt text word for word.
+- **One deliberate addition:** the EN/FR choice as a small pill on the photo's top-right corner (AD-07). The body below the photo is unchanged.
+- "Create an account" and "Sign in" lead to a short "coming in the next update" screen until M1.
+- **Verification:**
+  - A dev-only `/reference/` page renders the original prototype component for comparison.
+  - At 375 × 812, the positions of the photo, logo, caption, dots, title and both buttons, the page height (819 px) and the splash logo all match the prototype exactly, measured in the browser.
+  - Tests cover the carousel's order, timing, wrap-around, dots, pausing and French.
+- The carousel photos are cached for offline use (first install about 1.1 MB).
+
 ## Out of scope for M0
 
 Sign-in, WhatsApp, any user data screens, R2 buckets (created in M2/M3), Turnstile (M1).

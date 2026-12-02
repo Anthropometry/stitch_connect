@@ -8,7 +8,7 @@ import type { VitePWAOptions } from 'vite-plugin-pwa'
 export const pwaOptions: Partial<VitePWAOptions> = {
   registerType: 'prompt',
   injectRegister: 'script',
-  includeAssets: ['brand/stitch-logo.png'],
+  includeAssets: ['brand/stitch-logo.png', 'brand/stitch-logo-light.png', 'carousel/*.jpg'],
   manifest: {
     name: 'Stitch Connect',
     short_name: 'Stitch Connect',
@@ -23,7 +23,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     icons: [{ src: '/brand/stitch-logo.png', sizes: '320x320', type: 'image/png' }],
   },
   workbox: {
-    globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+    // jpg included so the welcome carousel photos show even offline on first screen (AD-39).
+    globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'],
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/api\//],
   },
