@@ -56,6 +56,8 @@
 | AD-34 | Sign-up checkbox "I have read and accept the Privacy Policy and Terms"; continuing means approval; an Exit option for those who don't accept | Approved (owner, revised 2026-12-02) |
 | AD-35 | Data use to improve the app and Body M is part of the accepted Privacy Policy; no separate default setting or toggle | Approved (owner, revised 2026-12-02); supersedes P10 |
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
+| AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
+| AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
 
 > **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
 

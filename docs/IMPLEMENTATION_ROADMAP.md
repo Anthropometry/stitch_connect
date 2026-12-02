@@ -37,8 +37,9 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 
 ### Now, before M0 (owner actions, no code)
 
-- [ ] Restrict or unpublish the **Figma-hosted version**: its uploaded files are publicly listable (audit S-1).
-- [ ] Create the **new Supabase account/org and project** (Europe), the **Cloudflare account** and the **Meta test number access**. Claude writes a step-by-step guide in M0. The owner enters every credential directly into the dashboards or the Worker secret store, never into chat.
+- [x] ~~Restrict the Figma-hosted version~~: the owner keeps it as a feedback channel, not shared publicly (AD-37).
+- [x] Supabase project created (`ntrcppaqtisomiwteycd`); the owner's Cloudflare account will be used (AD-38).
+- [ ] **Meta test number access** (needed in M1, not M0). Claude writes a step-by-step guide in M0. The owner enters every credential directly into the dashboards or the Worker secret store, never into chat.
 
 ### M0: Setup and CI
 
