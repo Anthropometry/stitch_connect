@@ -1,6 +1,6 @@
 # Stitch Connect: Privacy Policy
 
-> **DRAFT v0.1 (2026-12-02), not yet in force.** Written for review. It is not legal advice and must be checked by a qualified person before public launch. A French version will be produced. Text in `[brackets]` must be completed by the operator. This policy must stay consistent with `docs/architecture/TECHNICAL_ARCHITECTURE.md` and `docs/PROJECT_DECISIONS.md`. If the app changes, this policy changes.
+> **DRAFT v0.1 (2026-12-02), approved by the owner as the working draft; not yet in force.** Written for review. It is not legal advice and must be checked by a qualified person before public launch. A French version will be produced. Text in `[brackets]` must be completed by the operator. This policy must stay consistent with `docs/architecture/TECHNICAL_ARCHITECTURE.md` and `docs/PROJECT_DECISIONS.md`. If the app changes, this policy changes.
 
 **Last updated:** [date] · **Version:** [x.y]
 

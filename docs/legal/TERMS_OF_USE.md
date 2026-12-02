@@ -1,6 +1,6 @@
 # Stitch Connect: Terms of Use
 
-> **DRAFT v0.1 (2026-12-02), not yet in force.** Written for review. It is not legal advice and must be checked by a qualified person, ideally familiar with Cameroonian law, before public launch. A French version will be produced and both versions will carry equal weight. Text in `[brackets]` must be completed by the operator.
+> **DRAFT v0.1 (2026-12-02), approved by the owner as the working draft; not yet in force.** Written for review. It is not legal advice and must be checked by a qualified person, ideally familiar with Cameroonian law, before public launch. A French version will be produced and both versions will carry equal weight. Text in `[brackets]` must be completed by the operator.
 
 **Last updated:** [date] · **Version:** [x.y]
 

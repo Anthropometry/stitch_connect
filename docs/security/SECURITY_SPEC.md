@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.1: awaiting owner approval** |
+| **Status** | **v1.0: APPROVED by owner on 2026-12-02** |
 | **Date** | 2026-12-02 |
 | **Builds on** | `docs/audit/CODEBASE_AUDIT.md` §7 (findings S-1…S-22), `docs/architecture/TECHNICAL_ARCHITECTURE.md` v1.0, `docs/PROJECT_DECISIONS.md` |
 | **References** | OWASP Top 10:2025, OWASP API Security Top 10:2023, OWASP ASVS 4.0.3/5.0 (Level 2 as target) |

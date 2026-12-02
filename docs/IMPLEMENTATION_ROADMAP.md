@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.1: awaiting owner approval** |
+| **Status** | **v1.0: APPROVED by owner on 2026-12-02** |
 | **Date** | 2026-12-02 |
 | **Governed by** | `PROJECT_DECISIONS.md`, `PRODUCT_SPEC.md` v1.0, `TECHNICAL_ARCHITECTURE.md` v1.0, `SECURITY_SPEC.md`, `TEST_STRATEGY.md` |
 
