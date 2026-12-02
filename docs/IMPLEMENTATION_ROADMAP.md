@@ -90,7 +90,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 **Features:**
 
 - F7: tailor profile and cover.
-- F8: pieces with **three shelves**, front/back photos, garment type, edit, sold-per-size, **XS–XL size tags** (measurements entered by the tailor).
+- F8: pieces with **three shelves**, front/back photos, garment type, edit, sold-per-size, **XS–XL size tags** (the tailor picks sizes; the measurements come from the built-in standard US size chart, AD-33).
 - F9: public R2 uploads with magic-byte checks.
 - F10: browse before sign-up.
 - F11: proximity ranking (city → country → continent → world) and search.
@@ -144,9 +144,9 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 **Features:**
 
 - F25: `MeasurementEngine` slot.
-- F26: capture flow in the **BodyM pose** (front + side), with height kind, optional weight, age range and tilt.
+- F26: capture flow in the **BodyM pose** with **front, side and back** photos (AD-31), plus height kind, optional weight, age range and tilt.
 - F27: `estimate-v0` (self-hosted MediaPipe) returning `anthro-output/1`.
-- F28: result screens for all four states; quality, errors and warnings shown; the "not yet checked on Cameroonian users" line.
+- F28: result screens for all four states; quality, errors and the model's warnings shown as returned (no app-added population warning, AD-32).
 - F29: PDF export.
 
 **Acceptance:**

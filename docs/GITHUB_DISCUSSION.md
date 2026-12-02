@@ -41,7 +41,7 @@ Stitch Connect connects clients with tailors: discovery, chat, measurements and 
 ## Risks
 
 - BodyM training data is **non-commercial**. `bodym-r4` is limited to non-commercial operation (AD-29).
-- Model not yet validated on Cameroonian bodies. Values are labelled as estimates with error figures.
+- Model accuracy is still improving. Values are labelled with their quality level and error figures.
 - Recycled phone numbers (residual risk, `SECURITY_SPEC.md` §6).
 - Free-tier limits change. Figures marked ⚠ in the architecture are re-checked at setup.
 

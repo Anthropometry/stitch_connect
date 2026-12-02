@@ -224,7 +224,8 @@ Detailed SQL comes with each feature spec. All ids are UUIDs and all timestamps 
 | `tailor_profiles` | profile_id, workshop_name, bio, specialties[], cover_file | |
 | `countries` (static data in code) | iso, name_en, name_fr, dial, currency, **continent**, regions[] | FB-C1 |
 | `pieces` | tailor_id, **shelf (make / ready / material)**, **garment_type** (enum, clothing only), name, description, price_xaf, photo_front, photo_back, status, flagged | FB-T2/T6, P20 |
-| `piece_sizes` | piece_id, size (XS–XL), body_measurements (json, cm), sold | P19, P6 |
+| `piece_sizes` | piece_id, size (XS–XL), sold. **No measurements typed by the tailor:** each size refers to the built-in standard US size chart (AD-33) | P19, P6 |
+| `size_chart` (static data in code) | sex/category, size XS–XL, reference body measurements (cm, catalogue codes), source | AD-33 |
 | `conversations` | client_id, tailor_id, archived_for_client, archived_for_tailor, counterpart_deleted | P24 |
 | `messages` | conversation_id, sender_id, kind (text/file/voice/measurement/piece/system), body, lang, file_id, measurement_id, piece_id, is_order_reference | |
 | `orders` | conversation_id, status, deadline, price_agreed, deposit_paid, reference_file / reference_piece, extracted (json), edits (json), engine (ai/rules), notes_private | P5, FB-C6, FB-C7 |
@@ -302,7 +303,7 @@ interface MeasurementEngine {
 ### 9.2 Capture flow changes now (AD-22)
 
 - Poses follow the **BodyM pose** (front: arms a little away from the body, feet apart; side: arms hanging by the sides, feet together), with the same drawings as anthro-collect.
-- **Two photos: front and side.** The back photo is dropped (§9.4a).
+- **Three photos: front, side and back** (owner, AD-31). `bodym-r4` uses front and side. The back photo is used by `estimate-v0` (back length, shoulder width) and kept in the capture flow for future engines (e.g. a 3D body fit). All three photos stay on the phone and are discarded after the measurement.
 - New inputs:
   - **height kind** (tape-measured or stated);
   - **weight (optional, kg)** with its kind (scale or stated);
@@ -333,7 +334,7 @@ Source: the model project's document *"Body measurement model: what goes in and 
 
 | Input | Required | App source |
 |---|---|---|
-| Front photo, side photo | yes | Camera (on device only). **No back photo**: r4 does not use one |
+| Front photo, side photo | yes | Camera (on device only). The app also takes a **back photo** (AD-31), which r4 ignores and is not sent to the engine |
 | Height (cm, 100–230) + kind (`measured` tape / `stated`) | yes | Asked at capture |
 | Sex (`female` / `male`) | yes | Measurement set in the profile |
 | Age range (`18-24` … `65+`) | expected | Asked once and stored on the profile. **Under 18 is refused**: those people use typed or tape measurements only |
@@ -362,7 +363,7 @@ Source: the model project's document *"Body measurement model: what goes in and 
 - The **measurement codes from this contract become the app's single measurement catalogue**. The current camelCase field names (e.g. `shoulderWidth`, `bust`) map onto them. This catalogue is used for typed and uploaded measurements, the tailor's tape entries and the ready-to-buy size tags (P19).
 - Measurements are stored as the full `anthro-output/1` result (for the camera) plus any edits. Each edited value keeps its original and is marked "edited".
 - `estimate-v0` must also return `anthro-output/1`, marking all its values `quality: rough`, `source: geometry`, so the screens are built once.
-- The model's standing warning says it is **not yet validated on Ghanaian bodies**. Stitch Connect's first market is **Cameroon**, so the app adds its own line ("not yet checked on Cameroonian users") until validation data exists.
+- **The app adds no warnings of its own about population validation** (owner, AD-32). It shows the model's `warnings` as returned. The model's current standing sentence about validation on a particular population comes from the model project. If that sentence should not appear in Stitch Connect, it is changed in the model project, not filtered by the app: warnings are free text, so filtering them would be fragile.
 
 ### 9.4 Before `bodym-r4` can be built
 
@@ -485,5 +486,6 @@ Each of these is a good problem and is visible in the dashboards.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1 | 2026-12-02 | Three photos kept (AD-31); no app-added population warning (AD-32); ready-to-buy sizes use a built-in standard US size chart and the tailor only picks sizes (AD-33) |
 | 1.0 | 2026-12-02 | Approved. Added §4.1a (Cloudflare databases, region changes), §9.4a (`anthro-output/1` contract); front + side photos only; ORT Web approved; licence acknowledged |
 | 0.1 | 2026-12-02 | First draft from Phase 3 owner answers (budget, team, platforms, stack, WhatsApp, AI, translation, Body M, Supabase, region, domain) |

@@ -54,7 +54,7 @@ Ids `T-F-xx` are functional tests. Each feature spec, written before code, refin
 | T-F-09 | Proximity ranking (FB-C1) | Order: same city → country → continent → world, with section labels | Unit (ranking) + component |
 | T-F-10 | Workshop shelves (FB-T2/T3/T4) | Three tabs; the Add button is always visible; the add form opens on the current shelf | Component + E2E |
 | T-F-11 | Pieces: front/back photos, edit, sold per size (FB-T6, P6) | Both photos shown and swipeable; edits saved; sold sizes greyed out | Component + RLS |
-| T-F-12 | Ready-to-buy sizes and best-fit (P19) | Tapping a size shows its measurements in cm/in; with saved measurements, the closest size is highlighted (fixed test vectors) | Unit (best-fit) + component |
+| T-F-12 | Ready-to-buy sizes and best-fit (P19, AD-33) | The tailor only picks sizes (no measurement fields). Tapping a size shows the standard chart's measurements for it in cm/in. With saved measurements, the closest chart size is highlighted (fixed test vectors) | Unit (best-fit, chart data integrity) + component |
 | T-F-13 | Clothing-only listing (P20, §17.1) | A garment type is required; the classifier warns on a shoe/bag test image and flags the listing; report → admin hide | Unit + component + manual |
 | T-F-14 | Chat (text, files, voice, pieces, measurements) | Messages appear for the other side in < 2 s via Realtime; files open in the in-app viewer with Close (FB-T1) | Integration + E2E |
 | T-F-15 | Translation EN↔FR (AD-19) | The translated text is shown; repeated text served from cache; when the allowance runs out, the original is shown with a notice | Worker (mocked AI) + manual quality check |
@@ -82,7 +82,8 @@ Ids `T-F-xx` are functional tests. Each feature spec, written before code, refin
 | T-BM-04 | **Quality display** | `rough` is never styled as measured; error "± x cm" shown when present; `definition_match` marker shown; warnings shown verbatim |
 | T-BM-05 | **Input validation** | Height outside 100–230, weight outside 20–250, under-18 age range, tilt > 5° → refused before inference |
 | T-BM-06 | **Model integrity** | A tampered asset (one changed byte) → engine refuses to load (SEC-70) |
-| T-BM-07 | **No photo leaves the phone** | During a full capture, Playwright network logs show no request carrying image data (SEC-100) |
+| T-BM-07 | **No photo leaves the phone** | During a full three-photo capture, Playwright network logs show no request carrying image data (SEC-100) |
+| T-BM-07b | **Views per engine** | Capture takes front, side and back. `bodym-r4` receives only front and side; `estimate-v0` receives all three (AD-31) |
 | T-BM-08 | **Offline after first load** | After the model download, a capture works in airplane mode |
 | T-BM-09 | **Performance** | On a reference low-end Android (emulated 4× CPU slowdown + a real tester device): model download resumes after interruption; inference < 10 s per person (target; to be refined); memory does not crash the tab |
 | T-BM-10 | **estimate-v0 parity** | The current estimator, wrapped to `anthro-output/1`, gives the same numbers as the Figma version on recorded landmark fixtures, with all values `rough` |

@@ -553,7 +553,8 @@ How comparable services handle it:
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
-| 1.0 + AD-28 | 2026-12-02 | P17 resolved via `PROJECT_DECISIONS.md` AD-28. The camera takes front + side photos (no back), asks height kind, optional weight and age range (adults only), and shows `anthro-output/1` quality, errors and warnings. Measurement codes follow the model catalogue |
+| 1.0 + AD-31/33 | 2026-12-02 | Camera keeps **three photos** (AD-31). Ready-to-buy sizes use a **built-in standard US size chart**; the tailor only picks the closest size(s) and types no measurements (AD-33, amends §17 P19 item (a)) |
+| 1.0 + AD-28 | 2026-12-02 | P17 resolved via `PROJECT_DECISIONS.md` AD-28. The camera asks height kind, optional weight and age range (adults only), and shows `anthro-output/1` quality, errors and warnings. Measurement codes follow the model catalogue |
 | 1.0 | 2026-12-01 | Approved by owner |
 | 1.0-rc | 2026-12-01 | Decisions P1–P16 recorded (§17.0); change number kept with PIN + code; only P17 deferred |
 | 0.3 | 2026-12-01 | §17: owner decisions (Cameroon first, EN/FR UI choice, materials, XS–XL sizes with best-fit, clothing only, deletion/archive rules); clothing-check and lost-number options |

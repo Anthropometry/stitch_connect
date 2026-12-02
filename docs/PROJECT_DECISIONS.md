@@ -47,9 +47,12 @@
 | AD-25 | Local + production only; DB pushes need owner approval | Proposed |
 | AD-26 | Free workers.dev address now; own domain before launch | Approved (owner) |
 | AD-27 | ONNX Runtime Web is the on-phone ML runtime | Approved (owner) |
-| AD-28 | `anthro-output/1` is the measurement contract and its codes are the app's measurement catalogue; camera uses front + side only | Approved (owner, via architecture v1.0) |
+| AD-28 | `anthro-output/1` is the measurement contract and its codes are the app's measurement catalogue | Approved (owner, via architecture v1.0); photo count amended by AD-31 |
 | AD-29 | `bodym-r4` used only in non-commercial operation until the BodyM licence is resolved | Approved (owner acknowledged) |
 | AD-30 | Supabase is the database (not Cloudflare D1); region changeable later by migration | Approved (owner) |
+| AD-31 | Camera takes three photos (front, side, back); engines use what they need | Approved (owner); supersedes the photo part of AD-28 |
+| AD-32 | No app-added warnings about population validation | Approved (owner) |
+| AD-33 | Ready-to-buy sizes use a built-in standard US size chart (XS–XL); the tailor only picks sizes | Approved (owner) |
 
 > **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
 
@@ -187,7 +190,7 @@
 - **Decision:**
   - These codes become the app's single measurement catalogue, mapped from the current camelCase names.
   - Every engine returns `anthro-output/1`, so `estimate-v0` reports `rough` / `geometry`.
-  - The camera takes **front + side** only, and asks height kind, weight + kind and age range.
+  - ~~The camera takes front + side only~~ (superseded by AD-31: three photos). The camera asks height kind, weight + kind and age range.
   - Under-18s cannot use the camera.
   - The app checks the `schema` value and handles the four screen states.
 - **Consequences:**
@@ -204,6 +207,30 @@
 
 ### AD-30: Database location and product
 - **Decision:** Supabase Postgres is the database. Cloudflare D1/KV are not used for app data (no built-in auth, RLS or realtime). The region (Europe) can be changed later by migrating to a new project. The legal check (OPEN-03) is deferred until before public launch.
+- **Status:** approved (owner).
+
+### AD-31: Three photos
+- **Context:** `bodym-r4` uses only front and side. The owner wants all three views captured.
+- **Decision:** The capture flow takes **front, side and back**. Each engine receives the views it declares in `needs`:
+  - `estimate-v0` uses all three;
+  - `bodym-r4` uses front and side.
+- **Photos never leave the phone** and are discarded after measuring.
+- **Consequences:** about 20–30 s longer capture. The flow is ready for future engines (e.g. 3D fit) with no redesign.
+- **Status:** approved (owner, 2026-12-02).
+
+### AD-32: No app-added population warning
+- **Decision:** Stitch Connect adds no text about validation on Ghanaian, Cameroonian or other populations. Model `warnings` are displayed as returned. Any change to the model's own sentences is made in the model project.
+- **Status:** approved (owner).
+
+### AD-33: Standard size chart for ready-to-buy items
+- **Context:** The owner does not want tailors to type measurements for each size.
+- **Decision:**
+  - The app ships a **standard US size chart** (XS, S, M, L, XL; separate women's and men's tables) with reference body measurements in cm, using the catalogue codes (bust/chest, waist, hip at minimum).
+  - The tailor **chooses the size(s) closest** to the garment they sewed.
+  - Size tags show that size's chart measurements in the viewer's unit.
+  - The best-fit highlight compares the client's saved measurements with the chart.
+- **To settle in the M2 feature spec:** which published chart to base the numbers on (US brands vary by a few cm). The source is recorded in the data file. The owner approves the table.
+- **Consequences:** "closest to your measurements" is an indication, not a guarantee, because garments differ from the chart.
 - **Status:** approved (owner).
 
 ---
@@ -236,4 +263,5 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | Date | Change |
 |---|---|
 | 2026-12-02 | Created from Phase 3 Q&A. AD-01 to AD-26 recorded |
+| 2026-12-02 | AD-31 (three photos), AD-32 (no population warning), AD-33 (standard size chart) |
 | 2026-12-02 | Architecture approved; proposed entries approved; AD-27 to AD-30 added (ONNX Runtime Web, `anthro-output/1`, licence, database location) |
