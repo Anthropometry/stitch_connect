@@ -162,7 +162,7 @@ Each row lists the threat, attack scenario, affected component, preventive contr
 | SEC-100 | **Unblurred** photos leaving the phone | The only upload path for camera images accepts **face-hidden** output from the face-hiding step, and only when the `keep_photos` agreement is active (AD-36). Without agreement, no image is uploaded | T-SEC-100 |
 | SEC-101 | Photos persisting on the phone | Not written to IndexedDB, cache or the gallery; buffers released after inference and upload | T-SEC-101 |
 | SEC-107 | Face-hiding failure (face still visible) | Detector + fixed head-zone cover (anthro-collect F6 Amendment C method); upload refused if no head zone is found; random audit of stored photos by the owner | T-SEC-107 |
-| SEC-108 | Access to stored research photos | `sc-research` write-only for the Worker; read only with a separate key held by the owner/model team; access logged; deleted within 30 days of withdrawal | T-SEC-108 |
+| SEC-108 | Access to stored research photos | `sc-research` write-only for the Worker; read only with a separate key held by the owner/model team; access logged; deleted within 30 days of account deletion | T-SEC-108 |
 | SEC-102 | Tampered model or runtime | SEC-70 hashes; same-origin only; CSP | T-SEC-70 |
 | SEC-103 | Malformed inputs | Validate height 100–230, weight 20–250, sex, adult age range, tilt ≤ 5°; refuse otherwise (contract §Refusals) | T-BM-xx |
 | SEC-104 | Misleading outputs | Quality, error and warnings always shown; `rough` never shown as measured; `schema` checked; "estimate, confirm at fitting" | T-BM-xx (UI) |
@@ -176,8 +176,8 @@ Each row lists the threat, attack scenario, affected component, preventive contr
 | ID | Control |
 |---|---|
 | PRV-01 | Terms of Use and Privacy Policy (EN/FR) accepted at sign-up as a condition of use, with the version stored in `consents` (AD-34) |
-| PRV-02 | "Help improve Stitch Connect" **on by default**, disclosed at sign-up, **switch-off anytime** in Profile; identifiers removed before training use; under-18 data excluded (AD-35) |
-| PRV-02b | Keeping face-hidden photos only with a separate agreement; withdrawal deletes them (AD-36) |
+| PRV-02 | Improvement use is described in the Privacy Policy and approved through the sign-up checkbox (not pre-ticked) with an Exit option. Identifiers are removed before training use; under-18 data is excluded (AD-34/35) |
+| PRV-02b | Face-hidden photos are kept only with the separate "Keep my photos" agreement and deleted with the account (AD-36) |
 | PRV-03 | Data export (JSON + files) on request, and account deletion in-app (spec §6.4) |
 | PRV-04 | Data minimisation: no location finer than city/area; no contacts access; no analytics trackers |
 | PRV-05 | Processors listed in the notice: Supabase (EU), Cloudflare (hosting, files, AI), Meta (verification messages) |

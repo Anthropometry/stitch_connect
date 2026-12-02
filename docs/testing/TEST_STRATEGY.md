@@ -66,7 +66,7 @@ Ids `T-F-xx` are functional tests. Each feature spec, written before code, refin
 | T-F-21 | Clients search (FB-T11) | The search box is always visible; matches by name | Component |
 | T-F-22 | Delete account (FB-C5, P24) | Profile, files and measurements gone; counterpart sees an archived, searchable thread with "Deleted user"; message/call disabled with the notice | Integration + RLS + E2E |
 | T-F-23 | Push notifications (P13) | New message → push on Android Chrome and installed iPhone PWA | Manual device test |
-| T-F-24 | Terms, privacy and data settings (AD-34/35/36) | Sign-up is impossible without accepting the Terms and Privacy Policy; the version is stored. "Help improve" is on by default and switching it off is recorded and honoured. "Keep my photos" is off by default; withdrawing deletes stored photos | RLS + component + integration |
+| T-F-24 | Terms, privacy and data settings (AD-34/35/36) | The "I have read the Privacy Policy and Terms of Use" box starts unticked. Continue is disabled until it is ticked. Exit leaves sign-up with no account created. On continue, the accepted version is stored. "Keep my photos" starts unticked; stored photos are deleted with the account | RLS + component + integration |
 | T-F-25 | Admin (P15) | Admin can hide listings, suspend users and see counts; cannot read private chats unless a report is attached | RLS + component |
 | T-F-26 | Install and offline | Installs on Android and iPhone; the app shell opens offline with a clear "offline" state | Manual + Lighthouse PWA checks |
 

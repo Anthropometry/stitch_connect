@@ -73,7 +73,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 | F1 | Sign-up with WhatsApp ownership check (inbound, AD-16) |
 | F2 | Sign-in with lockout, Turnstile and the generic error |
 | F3 | Forgot PIN; change number (PIN + code) |
-| F4 | Language picker (EN/FR), Cameroon default, **Terms of Use + Privacy Policy acceptance**, "Help improve" setting (on by default, opt-out) |
+| F4 | Language picker (EN/FR), Cameroon default, **"I have read the Privacy Policy and Terms of Use" checkbox (not pre-ticked); Continue only when ticked; Exit option** (AD-34) |
 | F5 | Profile (save feedback, location completion, roles client/tailor, cm/in, age range) |
 | F6 | Delete account (core) |
 
@@ -148,7 +148,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 - F27: `estimate-v0` (self-hosted MediaPipe) returning `anthro-output/1`.
 - F28: result screens for all four states; quality, errors and the model's warnings shown as returned (no app-added population warning, AD-32).
 - F29: PDF export.
-- F29b: "Keep my photos" agreement, on-phone face hiding (shared with anthro-collect), upload to `sc-research`, withdrawal deletion (AD-36).
+- F29b: "Keep my photos" agreement, on-phone face hiding (shared with anthro-collect), upload to `sc-research`, deletion with the account (AD-36).
 
 **Acceptance:**
 

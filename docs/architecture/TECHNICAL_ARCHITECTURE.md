@@ -151,7 +151,7 @@ None of them are in the app, the repo or the database (fixes audit S-12).
 | `sc-public` | Workshop piece photos (front/back), materials, avatars, covers | Readable by anyone via the Worker with long cache lifetimes. Content is public by nature |
 | `sc-private` | Chat photos, PDFs, voice notes, measurement PDFs | **Only through the Worker**, after a database check that the caller is a participant or owner. Never listable (fixes audit S-1) |
 | `sc-backup` | Weekly encrypted database dumps | No public access |
-| `sc-research` | Face-hidden measurement photos from users who agreed (AD-36) | No public or app-user read access. The Worker writes only. The owner/model team reads with a separate read-only key. Deleted within 30 days of withdrawal or account deletion |
+| `sc-research` | Face-hidden measurement photos from users who agreed (AD-36) | No public or app-user read access. The Worker writes only. The owner/model team reads with a separate read-only key. Deleted within 30 days of account deletion |
 
 Upload checks:
 
@@ -234,7 +234,7 @@ Detailed SQL comes with each feature spec. All ids are UUIDs and all timestamps 
 | `measurement_shares` | measurement_id, tailor_id, shared_at, revoked_at | P8 |
 | `walk_in_clients` | tailor_id, name, phone (optional), gender_set, consent_at, consent_version, improve_consent, claimed_profile_id | |
 | `link_invites` | tailor_id, profile_id, status | S-4 fix |
-| `consents` | profile_id or walk_in_id, kind (`terms`, `privacy`, `improve` default on, `keep_photos` opt-in), version, granted_at, withdrawn_at | AD-34/35/36 |
+| `consents` | profile_id or walk_in_id, kind (`terms_privacy` accepted via the "I have read" checkbox, `keep_photos`), version, granted_at | AD-34/35/36 |
 | `research_photos` | measurement_id, view (front/side/back), file key in `sc-research`, face_hidden_method + version, created_at | AD-36 |
 | `verification_challenges` | phone, purpose, code_hash, expires_at, confirmed_at, attempts | AD-16 |
 | `files` | bucket, key, owner_id, mime, size, created_at | AD-14 |
@@ -488,7 +488,7 @@ Each of these is a good problem and is visible in the dashboards.
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2 | 2026-12-02 | AD-34/35/36: Terms/Privacy acceptance; improvement use on by default with opt-out; face-hidden photos stored with agreement (`sc-research`, `research_photos`) |
+| 1.2 | 2026-12-02 | AD-34/35/36: "I have read" checkbox with Exit option; improvement use covered by the accepted policy (no toggle); face-hidden photos stored with agreement (`sc-research`, `research_photos`) |
 | 1.1 | 2026-12-02 | Three photos kept (AD-31); no app-added population warning (AD-32); ready-to-buy sizes use a built-in standard US size chart and the tailor only picks sizes (AD-33) |
 | 1.0 | 2026-12-02 | Approved. Added §4.1a (Cloudflare databases, region changes), §9.4a (`anthro-output/1` contract); front + side photos only; ORT Web approved; licence acknowledged |
 | 0.1 | 2026-12-02 | First draft from Phase 3 owner answers (budget, team, platforms, stack, WhatsApp, AI, translation, Body M, Supabase, region, domain) |

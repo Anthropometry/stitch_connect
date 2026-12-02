@@ -8,7 +8,9 @@
 
 Stitch Connect ("**the app**", "**we**", "**us**") is operated by [operator's legal name, status (e.g. student project / company), address, contact email] ("**the operator**").
 
-These Terms of Use ("**Terms**") are a contract between you and the operator. They apply whenever you create an account or use the app. **You must accept these Terms and our Privacy Policy to use Stitch Connect.** If you do not accept them, do not create an account or use the app.
+These Terms of Use ("**Terms**") are a contract between you and the operator. They apply whenever you create an account or use the app.
+
+At sign-up you are asked to tick **"I have read the Privacy Policy and Terms of Use."** **Continuing after ticking the box means you approve these Terms and the Privacy Policy.** If you do not approve them, choose **Exit**: no account is created.
 
 ## 2. The service
 
@@ -19,7 +21,7 @@ Stitch Connect helps clients and tailors find each other, talk, share body measu
 - measurement tools (typed, uploaded, or estimated from photos taken with your phone's camera);
 - order tracking.
 
-**The service is free.** In exchange, and as explained in section 7 and our Privacy Policy, information from using the app helps us improve Stitch Connect and its measurement model. You can switch this off at any time.
+**The service is free.** By using it you agree, as explained in section 7 and our Privacy Policy, that information from using the app is used to improve Stitch Connect and its measurement model.
 
 ## 3. Who can use it
 
@@ -59,9 +61,8 @@ We may hide or remove listings or messages that break these rules, and suspend o
 
 - **You keep ownership** of what you post: photos of your work, messages and measurements.
 - You give us a **non-exclusive, free, worldwide licence** to store, display, process and transmit your content **to run the service**. Examples: showing your workshop to clients, delivering messages, translating them when asked.
-- **Improving the service.** Unless you switch off **"Help improve Stitch Connect"** in your Profile, you also allow us to use your measurements, the information entered for them (height, weight, age range, sex) and anonymised order details **to improve Stitch Connect and its measurement model**. This data is separated from your name and phone number before such use. Message contents are not used for this.
+- **Improving the service.** You also allow us to use your measurements, the information entered for them (height, weight, age range, sex) and anonymised order details **to improve Stitch Connect and its measurement model**. This data is separated from your name and phone number before such use. Message contents are not used for this.
 - **Photos.** Photos taken for a camera measurement are **kept only if you choose "Keep my photos"**. Your face is hidden on your phone before anything is sent. If you choose this, you allow us to use those face-hidden photos to improve the measurement model.
-- **Switching off** either setting stops future use and deletes stored photos within 30 days. Improvements already made to the model from earlier data cannot be undone.
 
 ## 8. Orders and payments between users
 
@@ -95,9 +96,6 @@ These Terms are governed by the laws of [Republic of Cameroon / to confirm]. Dis
 
 ---
 
-### For review: key points for the legal reviewer
+### For review
 
-- Acceptance as a condition of a free service (§1). Improvement use on by default with opt-out (§7); confirm this is valid under Cameroon's personal-data law and any registration or notification duty with the national authority.
-- Face-hidden body photos (§7) may be sensitive or biometric data. Confirm whether separate explicit consent (as designed) is sufficient.
-- Walk-in clients under 18 (§3).
-- Liability cap and governing law (§11–12).
+Bracketed items: operator details (§1, §13), liability cap (§11), governing law and courts (§12).
