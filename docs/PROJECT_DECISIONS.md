@@ -53,6 +53,9 @@
 | AD-31 | Camera takes three photos (front, side, back); engines use what they need | Approved (owner); supersedes the photo part of AD-28 |
 | AD-32 | No app-added warnings about population validation | Approved (owner) |
 | AD-33 | Ready-to-buy sizes use a built-in standard US size chart (XS–XL); the tailor only picks sizes | Approved (owner) |
+| AD-34 | Terms of Use + Privacy Policy accepted at sign-up as the contract for using the service | Approved (owner) |
+| AD-35 | Data used to improve the app and Body M: on by default, clearly disclosed, opt-out in Profile | Approved (owner); supersedes P10 |
+| AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 
 > **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
 
@@ -214,7 +217,7 @@
 - **Decision:** The capture flow takes **front, side and back**. Each engine receives the views it declares in `needs`:
   - `estimate-v0` uses all three;
   - `bodym-r4` uses front and side.
-- **Photos never leave the phone** and are discarded after measuring.
+- ~~Photos never leave the phone and are discarded after measuring.~~ Superseded by AD-36: unblurred photos never leave the phone; face-hidden photos are kept only with the user's agreement.
 - **Consequences:** about 20–30 s longer capture. The flow is ready for future engines (e.g. 3D fit) with no redesign.
 - **Status:** approved (owner, 2026-12-02).
 
@@ -231,6 +234,38 @@
   - The best-fit highlight compares the client's saved measurements with the chart.
 - **To settle in the M2 feature spec:** which published chart to base the numbers on (US brands vary by a few cm). The source is recorded in the data file. The owner approves the table.
 - **Consequences:** "closest to your measurements" is an indication, not a guarantee, because garments differ from the chart.
+- **Status:** approved (owner).
+
+### AD-34: Terms of Use and Privacy Policy as the user contract
+- **Decision:** Every account holder must accept the Terms of Use and the Privacy Policy at sign-up. Accepting is a condition of using the free service. Walk-in clients are shown a short version by the tailor. The accepted version and time are stored in `consents`. Material changes require re-acceptance.
+- **Drafts:** `docs/legal/TERMS_OF_USE.md`, `docs/legal/PRIVACY_POLICY.md` (EN; FR before launch). Both are to be reviewed by a qualified person before public launch.
+- **Status:** approved (owner, 2026-12-02).
+
+### AD-35: Improvement use of data (supersedes P10)
+- **Context:** Owner: the service is free, and in exchange users' data helps improve it. This follows the common industry model for free accounts.
+- **Decision:**
+  - The Privacy Policy and the sign-up screen state plainly that data is used to improve Stitch Connect and its measurement model (Body M).
+  - The setting **"Help improve Stitch Connect" is on by default** and can be **switched off at any time** in Profile. Switching it off stops future use and removes the user's data from future training sets. Models already trained are not "un-trained".
+  - **Data covered:** measurements, measurement inputs (height, weight, age range, sex), anonymised order details, and face-hidden photos where AD-36 applies. Data is stripped of name and phone before entering any training set.
+  - **Excluded:** message contents, phone numbers, names, unblurred photos, and data of people under 18.
+- **Notes:**
+  - Training Body M on this data is also research under the model project. The model team checks with its ethics committee how app data may enter training, as for anthro-collect. This is a process step, not a change to this decision.
+  - Body M's non-commercial licence (AD-29) still applies.
+- **Supersedes:** product spec P10 (optional opt-in) and `SECURITY_SPEC.md` PRV-02.
+- **Status:** approved (owner).
+
+### AD-36: Face-hidden photos kept with agreement (supersedes A6)
+- **Decision:**
+  - At the camera step the user (or the walk-in client, through the tailor) is asked separately: **"Keep my photos, with my face hidden, to improve measurements?"** It is off unless they agree.
+  - If they agree, the three photos are **face-hidden on the phone** using the anthro-collect method (face detector + head-zone cover, location data removed by re-encoding). Only then are they uploaded to a private R2 bucket (`sc-research`), linked to the measurement.
+  - Unblurred photos never leave the phone. If they decline, photos are discarded after measuring, as before.
+  - Withdrawing (in Profile) deletes stored photos within 30 days.
+- **Consequences:**
+  - The walk-in consent text "photos … then deleted" must change.
+  - New bucket and table (`research_photos`).
+  - Security controls SEC-100/101 are updated.
+  - The face-hiding code is shared with anthro-collect (the same F9 tool).
+  - More sensitive data held, so access is limited to the owner/model team via a separate key.
 - **Status:** approved (owner).
 
 ---
@@ -263,5 +298,6 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | Date | Change |
 |---|---|
 | 2026-12-02 | Created from Phase 3 Q&A. AD-01 to AD-26 recorded |
+| 2026-12-02 | AD-34 (Terms/Privacy as contract), AD-35 (improvement use on by default with opt-out), AD-36 (face-hidden photos with agreement) |
 | 2026-12-02 | AD-31 (three photos), AD-32 (no population warning), AD-33 (standard size chart) |
 | 2026-12-02 | Architecture approved; proposed entries approved; AD-27 to AD-30 added (ONNX Runtime Web, `anthro-output/1`, licence, database location) |

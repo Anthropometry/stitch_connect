@@ -553,6 +553,7 @@ How comparable services handle it:
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-01 | First draft from the Phase One audit and owner answers |
+| 1.0 + AD-34/35/36 | 2026-12-02 | Terms of Use + Privacy Policy accepted at sign-up (contract). Improvement use on by default with opt-out (replaces P10). Face-hidden photos kept with a separate agreement (replaces assumption A6). The walk-in notice must no longer say photos are deleted |
 | 1.0 + AD-31/33 | 2026-12-02 | Camera keeps **three photos** (AD-31). Ready-to-buy sizes use a **built-in standard US size chart**; the tailor only picks the closest size(s) and types no measurements (AD-33, amends §17 P19 item (a)) |
 | 1.0 + AD-28 | 2026-12-02 | P17 resolved via `PROJECT_DECISIONS.md` AD-28. The camera asks height kind, optional weight and age range (adults only), and shows `anthro-output/1` quality, errors and warnings. Measurement codes follow the model catalogue |
 | 1.0 | 2026-12-01 | Approved by owner |

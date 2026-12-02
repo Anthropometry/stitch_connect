@@ -18,7 +18,8 @@ Each control has an ID (`SEC-xx`), and each test ID (`T-SEC-xx`) is defined in `
 | Asset | Sensitivity | Where it lives |
 |---|---|---|
 | Body measurements, height, weight, age range | **High** (physical characteristics) | Supabase `measurements` |
-| Camera photos (front/side) | **Highest**, but **never stored or sent** | Phone memory only, for seconds |
+| Camera photos, unblurred | **Highest**, **never stored or sent** | Phone memory only, for seconds |
+| Face-hidden photos (with agreement) | High | R2 `sc-research` (AD-36) |
 | Phone numbers | High (identity, contact) | `profiles.phone` |
 | Messages, voice notes, chat files | High | Supabase + R2 `sc-private` |
 | PIN-derived passwords, sessions | Credential | Supabase Auth (hashed) |
@@ -158,8 +159,10 @@ Each row lists the threat, attack scenario, affected component, preventive contr
 
 | ID | Concern | Control | Test |
 |---|---|---|---|
-| SEC-100 | Photos leaving the phone | Camera frames live only in memory; no upload code path accepts camera frames; the network inspector during a capture shows no image upload | T-SEC-100 |
-| SEC-101 | Photos persisting on the phone | Not written to IndexedDB, cache or the gallery; buffers released after inference | T-SEC-101 |
+| SEC-100 | **Unblurred** photos leaving the phone | The only upload path for camera images accepts **face-hidden** output from the face-hiding step, and only when the `keep_photos` agreement is active (AD-36). Without agreement, no image is uploaded | T-SEC-100 |
+| SEC-101 | Photos persisting on the phone | Not written to IndexedDB, cache or the gallery; buffers released after inference and upload | T-SEC-101 |
+| SEC-107 | Face-hiding failure (face still visible) | Detector + fixed head-zone cover (anthro-collect F6 Amendment C method); upload refused if no head zone is found; random audit of stored photos by the owner | T-SEC-107 |
+| SEC-108 | Access to stored research photos | `sc-research` write-only for the Worker; read only with a separate key held by the owner/model team; access logged; deleted within 30 days of withdrawal | T-SEC-108 |
 | SEC-102 | Tampered model or runtime | SEC-70 hashes; same-origin only; CSP | T-SEC-70 |
 | SEC-103 | Malformed inputs | Validate height 100–230, weight 20–250, sex, adult age range, tilt ≤ 5°; refuse otherwise (contract §Refusals) | T-BM-xx |
 | SEC-104 | Misleading outputs | Quality, error and warnings always shown; `rough` never shown as measured; `schema` checked; "estimate, confirm at fitting" | T-BM-xx (UI) |
@@ -172,8 +175,9 @@ Each row lists the threat, attack scenario, affected component, preventive contr
 
 | ID | Control |
 |---|---|
-| PRV-01 | Privacy notice and terms (EN/FR), accepted at sign-up, with the version stored in `consents` |
-| PRV-02 | Optional "improve accuracy" consent: separate, withdrawable, data not used for training until AD-29/ethics are cleared |
+| PRV-01 | Terms of Use and Privacy Policy (EN/FR) accepted at sign-up as a condition of use, with the version stored in `consents` (AD-34) |
+| PRV-02 | "Help improve Stitch Connect" **on by default**, disclosed at sign-up, **switch-off anytime** in Profile; identifiers removed before training use; under-18 data excluded (AD-35) |
+| PRV-02b | Keeping face-hidden photos only with a separate agreement; withdrawal deletes them (AD-36) |
 | PRV-03 | Data export (JSON + files) on request, and account deletion in-app (spec §6.4) |
 | PRV-04 | Data minimisation: no location finer than city/area; no contacts access; no analytics trackers |
 | PRV-05 | Processors listed in the notice: Supabase (EU), Cloudflare (hosting, files, AI), Meta (verification messages) |
