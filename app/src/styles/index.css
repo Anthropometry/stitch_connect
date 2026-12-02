@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/* Brand tokens carried over from the Figma version (StitchFlow.tsx `.sf` variables). */
+@theme {
+  --color-ink: #2b211d;
+  --color-espresso: #39251f;
+  --color-cocoa: #5a3e33;
+  --color-ivory: #f6f1ea;
+  --color-card: #fffcf8;
+  --color-gold: #af9678;
+  --color-muted: #7a6f66;
+  --color-line: #e7ded3;
+  --color-error: #b94d4d;
+  --font-sans: 'Manrope', system-ui, sans-serif;
+  --font-serif: 'DM Serif Display', Georgia, serif;
+}
+
+html,
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

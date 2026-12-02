@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+.wrangler/
+.dev.vars
+.env*
+*.tsbuildinfo
+supabase/.temp/
+supabase/.branches/

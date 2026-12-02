@@ -1,0 +1,7 @@
+# Supabase CLI settings for Stitch Connect (linked to project ntrcppaqtisomiwteycd with
+# `npx supabase link --project-ref ntrcppaqtisomiwteycd`). Migrations live in ./migrations and
+# reach production only after the owner says "approve db push" (AD-25).
+project_id = "stitch-connect"
+
+[db]
+major_version = 17
