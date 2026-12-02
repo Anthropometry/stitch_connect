@@ -1,0 +1,199 @@
+# Stitch Connect: Project Decisions
+
+**The source of truth for technical and architectural direction.** If something breaks or a choice is questioned later, look here first. Each entry says what was decided, why, and what it affects.
+
+## Rules
+
+- Every significant decision gets an ID (`AD-xx`). Product decisions live in `docs/specs/PRODUCT_SPEC.md` (§15, §17) and are referenced, not copied.
+- Status is one of: **proposed** → **approved** / **rejected** → later **superseded by AD-yy**.
+- Approved decisions are never edited silently. A change is a new entry that supersedes the old one, with the consequences stated.
+- Cross-module impact is listed under *Affects*. The specs it touches must be updated in the same change.
+
+**Approval states used below:**
+
+- *Owner-approved*: the owner chose it in Phase 3 Q&A (2026-12-02).
+- *Proposed*: a technical choice by Claude, pending the owner's approval of the architecture document.
+
+---
+
+## Index
+
+| ID | Decision | Status |
+|---|---|---|
+| AD-01 | Running cost: $0 target, $10/month ceiling | Approved (owner) |
+| AD-02 | Built and maintained by the owner with Claude Code | Approved (owner) |
+| AD-03 | PWA first on iPhone + Android; APK later | Approved (owner) |
+| AD-04 | Reuse the anthro-collect stack and way of working | Approved (owner) |
+| AD-05 | Vite + React + TS + Tailwind; replace Next.js/Payload | Approved (owner, via AD-04) |
+| AD-06 | Real URLs with a small client router | Proposed |
+| AD-07 | English/French UI with in-house dictionaries | Proposed (language choice owner-approved) |
+| AD-08 | APK via Trusted Web Activity after own domain | Proposed |
+| AD-09 | Supabase for Auth, Postgres + RLS, Realtime | Approved (owner) |
+| AD-10 | New free Supabase project in a separate account/org | Approved (owner) |
+| AD-11 | Database region: Europe (Frankfurt or London) | Approved (owner), pending OPEN-03 |
+| AD-12 | Weekly encrypted backups to R2 via GitHub Action | Proposed |
+| AD-13 | One Cloudflare Worker for app + `/api` | Approved (owner, via AD-04) |
+| AD-14 | Files in Cloudflare R2: public / private / backup buckets | Proposed |
+| AD-15 | Phone + PIN on Supabase Auth with hidden login id and peppered password | Proposed |
+| AD-16 | WhatsApp ownership check: user sends a code to us ($0) | Approved (owner) |
+| AD-17 | Meta test number for development; permanent business SIM before launch | Approved (owner) |
+| AD-18 | Order summary: Workers AI, keyword rules as fallback | Approved (owner) |
+| AD-19 | Translation: Workers AI, upgrade later if needed | Approved (owner) |
+| AD-20 | Push: standard Web Push (VAPID) | Proposed |
+| AD-21 | Measurement-engine slot; `estimate-v0` now, `bodym-r4` later | Approved (owner) |
+| AD-22 | Camera flow moves to the BodyM pose now; adds weight + sex | Approved (owner) |
+| AD-23 | Model assets self-hosted, downloaded on first camera use, hash-checked | Approved (owner) |
+| AD-24 | GitHub flow: branch → PR → owner approves merge | Proposed |
+| AD-25 | Local + production only; DB pushes need owner approval | Proposed |
+| AD-26 | Free workers.dev address now; own domain before launch | Approved (owner) |
+
+---
+
+## Decisions
+
+### AD-01: Running cost ceiling
+- **Context:** Student-run project; anthro-collect runs at $0.
+- **Options:** strictly $0 · ≤$30/month · ≤$100/month.
+- **Decision:** **$0 target, $10/month worst case.** The Supabase project will be kept active.
+- **Consequences:** Free tiers only. No Supabase Pro (no automatic backups, so AD-12). WhatsApp verification must be free (AD-16). Growth beyond free limits needs a new decision.
+- **Affects:** every infrastructure choice. **Status:** approved (owner, 2026-12-02).
+
+### AD-02: Team
+- **Decision:** Owner (Patience) with Claude Code.
+- **Consequences:** One language (TypeScript). Managed services only. Spec-driven with tests and CI as safety nets.
+- **Status:** approved (owner).
+
+### AD-03: App format
+- **Context:** Native-app design intent. The owner has an iPhone and no Android device. Android dominates in Cameroon.
+- **Options:** PWA first · Capacitor now · React Native.
+- **Decision:** **PWA first** (installable from a link on iPhone and Android). **APK later** from the same app (AD-08).
+- **Consequences:** Testable on the owner's iPhone. Android is tested with the emulator and testers. iPhone push requires Home Screen install (AD-20).
+- **Status:** approved (owner).
+
+### AD-04: Reuse the anthro-collect stack
+- **Decision:** Vite + React PWA, one Cloudflare Worker, R2, Supabase Auth + Postgres RLS, Turnstile, Vitest/PGlite, GitHub Actions. Same spec-driven process.
+- **Why:** proven by the owner, $0, shared patterns (login lockout, hidden login id), and the shared mask code S9/F9 requires.
+- **Rejected:** keep Next.js + add Supabase. That needs a server host (Vercel's free plan forbids commercial use) and splits ways of working.
+- **Status:** approved (owner).
+
+### AD-05: Frontend framework
+- **Decision:** Vite + React 19 + TypeScript + Tailwind v4. **Port** the screens and design from `StitchFlow.tsx`; do not port the orphaned prototype.
+- **Consequences:** Next.js, Payload and `@payloadcms/figma` are removed. The Figma version stays in git history (baseline `1198c37`).
+- **Status:** approved (via AD-04).
+
+### AD-06: Routing
+- **Decision:** Real URLs with a small router library (chosen at implementation; one dependency).
+- **Why:** back button (FB-T1), shared links (P1), deep links.
+- **Status:** proposed.
+
+### AD-07: Interface languages
+- **Decision:** EN/FR selectable by the user (owner). Implemented with typed dictionaries, no i18n library (proposed).
+- **Status:** language choice approved; implementation proposed.
+
+### AD-08: APK path
+- **Decision:** Wrap the PWA as a Trusted Web Activity (PWABuilder or Bubblewrap) once the own domain exists.
+- **Rejected for now:** Capacitor, React Native.
+- **Status:** proposed.
+
+### AD-09 / AD-10 / AD-11: Supabase project
+- **Decision:** A **new free project** under a separate account/org (the free-project limit is used by anthro-collect and Set 2). Region **Europe (Frankfurt or London)**.
+- **Consequences:** Research data and app data stay fully apart. Cross-border storage must be checked against Cameroon's law (OPEN-03) before production launch.
+- **Status:** approved (owner).
+
+### AD-12: Backups
+- **Decision:** Weekly encrypted `pg_dump` to a private R2 bucket via GitHub Action. Restore tested before launch.
+- **Status:** proposed.
+
+### AD-13: Cloudflare Worker
+- **Decision:** One Worker serves static assets and all `/api` routes. Secrets live only in Worker secrets.
+- **Status:** approved (via AD-04).
+
+### AD-14: File storage
+- **Decision:** R2 buckets `sc-public` (catalogue, avatars), `sc-private` (chat, measurements; Worker-checked access) and `sc-backup`. Magic-byte type checks; SVG refused.
+- **Why:** 10 GB free with no download fees, versus Supabase's 1 GB. Fixes audit S-1/S-6.
+- **Status:** proposed.
+
+### AD-15: Phone + PIN authentication
+- **Decision:**
+  - The hidden login id is `<digits>@phone.stitchconnect.invalid`.
+  - The Supabase password is `HMAC(PIN_PEPPER, phone:pin)`, computed in the Worker.
+  - Lockout per account and per IP; Turnstile; one generic sign-in error.
+  - 90-day inactivity sign-out; sign-out of other sessions on PIN or phone change.
+- **Why:** keeps 4–6 digit PINs (spec), makes stolen data useless for PIN guessing, closes audit S-2/S-5/S-18 and FB-T9.
+- **Consequences:** Sign-in must go through the Worker. Losing `PIN_PEPPER` would lock everyone out: **back it up offline.**
+- **Status:** proposed.
+
+### AD-16: WhatsApp ownership check
+- **Context:** Sending codes costs money per message. Messages users send to a business are free ⚠.
+- **Options:** user sends the code to us · we send codes (paid) · both.
+- **Decision:** **The user sends the code to the business number** via a prefilled WhatsApp link; the webhook confirms it.
+- **Consequences:** One extra tap. Requires a Meta app, webhook and business number (AD-17). Used for sign-up, PIN reset and change number.
+- **Status:** approved (owner).
+
+### AD-17: WhatsApp number
+- **Decision:** Development uses the existing Meta app and test number from the Figma version (≤5 testers). A dedicated prepaid business SIM, kept active permanently, is registered before launch.
+- **Risk:** a recycled business number can be taken over. Keep the SIM topped up.
+- **Status:** approved (owner). OPEN-04 to confirm test-number behaviour.
+
+### AD-18: Order summary engine
+- **Decision:** Cloudflare Workers AI multilingual model (reads French and English). Keyword rules (+French) as automatic fallback. Engine recorded per order. Reference images are separate (FB-C6).
+- **Upgrade path:** paid API (e.g. Claude Haiku) inside the same Worker route.
+- **Status:** approved (owner).
+
+### AD-19: Translation
+- **Decision:** Workers AI EN↔FR translation with a database cache.
+- **Upgrade path:** DeepL Free or Azure Translator if quality is insufficient.
+- **Status:** approved (owner).
+
+### AD-20: Push notifications
+- **Decision:** Web Push (VAPID) from the Worker.
+- **Limitation:** iPhone needs the app installed to the Home Screen (iOS 16.4+).
+- **Status:** proposed.
+
+### AD-21 / AD-22 / AD-23: Body M
+- **Decision:**
+  - A `MeasurementEngine` interface. `estimate-v0` (current method, self-hosted, labelled as an estimate) ships first. `bodym-r4` follows the S9 pipeline when the model is delivered.
+  - The capture flow adopts the BodyM pose now and adds optional weight and sex.
+  - Model assets (about 30–35 MB) are self-hosted, downloaded on first camera use, SHA-256 checked, cached offline and updated by manifest.
+- **Open:** OPEN-01 (ONNX Runtime Web approval), OPEN-02 (`anthro-output/1` document), OPEN-06 (licence).
+- **Status:** approved (owner).
+
+### AD-24 / AD-25: Delivery process and environments
+- **Decision:**
+  - Feature branches with pull requests that the owner approves. CI gates every change. Deploy on merge.
+  - Local + production only, because there is just one free cloud project. Production database changes only on the owner's explicit "approve db push".
+- **Status:** proposed.
+
+### AD-26: Web address
+- **Decision:** Free `workers.dev` address now; own domain before public launch (also required for AD-08).
+- **Status:** approved (owner).
+
+---
+
+## Outstanding decisions
+
+See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
+
+## Deferred decisions
+
+- P17 Body M outputs (awaiting the model).
+- Ratings/reviews (P14).
+- SMS fallback (P4).
+- In-app payments (P5).
+
+## Rejected approaches
+
+| Approach | Why rejected |
+|---|---|
+| Keep Payload on Figma Cloud | Locked to Figma's platform; owner is leaving Figma hosting |
+| Next.js + Supabase | Needs a server host; doesn't match anthro-collect (AD-04) |
+| Sending WhatsApp codes to users | Per-message cost (AD-16) |
+| Supabase Storage for files | Smaller free allowance than R2 (AD-14) |
+| Loading ML code/models from public CDNs | Supply-chain risk, breaks offline use (audit S-13) |
+| Paid Supabase Pro at launch | Above budget (AD-01) |
+
+## Change history
+
+| Date | Change |
+|---|---|
+| 2026-12-02 | Created from Phase 3 Q&A. AD-01 to AD-26 recorded |
