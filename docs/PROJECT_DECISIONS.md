@@ -46,6 +46,12 @@
 | AD-24 | GitHub flow: branch → PR → owner approves merge | Proposed |
 | AD-25 | Local + production only; DB pushes need owner approval | Proposed |
 | AD-26 | Free workers.dev address now; own domain before launch | Approved (owner) |
+| AD-27 | ONNX Runtime Web is the on-phone ML runtime | Approved (owner) |
+| AD-28 | `anthro-output/1` is the measurement contract and its codes are the app's measurement catalogue; camera uses front + side only | Approved (owner, via architecture v1.0) |
+| AD-29 | `bodym-r4` used only in non-commercial operation until the BodyM licence is resolved | Approved (owner acknowledged) |
+| AD-30 | Supabase is the database (not Cloudflare D1); region changeable later by migration | Approved (owner) |
+
+> **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
 
 ---
 
@@ -168,6 +174,38 @@
 - **Decision:** Free `workers.dev` address now; own domain before public launch (also required for AD-08).
 - **Status:** approved (owner).
 
+### AD-27: ONNX Runtime Web
+- **Decision:** ONNX Runtime Web (JavaScript + WebAssembly) runs the cut-out model and BodyM r4 on the phone. It is self-hosted and hash-checked (AD-23).
+- **Status:** approved (owner, 2026-12-02).
+
+### AD-28: Measurement contract and catalogue
+- **Context:** The model document (25 Nov 2026) defines `anthro-output/1`:
+  - 24 measurements for women and 18 for men;
+  - quality, source, definition match, error and flags per value;
+  - retake, warnings and refusals;
+  - inputs: front + side photos, height + kind, sex, age range (adults only), optional weight + kind, tilt.
+- **Decision:**
+  - These codes become the app's single measurement catalogue, mapped from the current camelCase names.
+  - Every engine returns `anthro-output/1`, so `estimate-v0` reports `rough` / `geometry`.
+  - The camera takes **front + side** only, and asks height kind, weight + kind and age range.
+  - Under-18s cannot use the camera.
+  - The app checks the `schema` value and handles the four screen states.
+- **Consequences:**
+  - The size tags (P19) and tailor tape entries use the same codes.
+  - The model's numbers will change, so nothing is hard-coded.
+  - The waist definition may change and a "belly girth" code may be added, which would need a catalogue update.
+- **Affects:** product spec §9 and P17 (now resolved: outputs known; weight optional), data model `measurements`, the camera flow.
+- **Status:** approved.
+
+### AD-29: BodyM licence
+- **Context:** The BodyM training data is licensed **non-commercial** (owner, confirmed).
+- **Decision:** `bodym-r4` may run in Stitch Connect only while the service is operated non-commercially (no fees, ads or paid tiers). Before any commercial step, the licence must be resolved: permission, retraining on owned data, or removing `bodym-r4`. `estimate-v0` is unaffected.
+- **Status:** approved (owner acknowledged).
+
+### AD-30: Database location and product
+- **Decision:** Supabase Postgres is the database. Cloudflare D1/KV are not used for app data (no built-in auth, RLS or realtime). The region (Europe) can be changed later by migrating to a new project. The legal check (OPEN-03) is deferred until before public launch.
+- **Status:** approved (owner).
+
 ---
 
 ## Outstanding decisions
@@ -176,7 +214,8 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 
 ## Deferred decisions
 
-- P17 Body M outputs (awaiting the model).
+- ~~P17 Body M outputs~~: resolved by AD-28.
+- OPEN-03 legal check of EU data location (before public launch).
 - Ratings/reviews (P14).
 - SMS fallback (P4).
 - In-app payments (P5).
@@ -197,3 +236,4 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | Date | Change |
 |---|---|
 | 2026-12-02 | Created from Phase 3 Q&A. AD-01 to AD-26 recorded |
+| 2026-12-02 | Architecture approved; proposed entries approved; AD-27 to AD-30 added (ONNX Runtime Web, `anthro-output/1`, licence, database location) |

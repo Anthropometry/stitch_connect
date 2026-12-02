@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft v0.1: awaiting owner approval.** |
+| **Status** | **v1.0: APPROVED by the owner on 2026-12-02** (open queries answered; "let us move on"). Proposed items AD-06/07/08/12/14/15/20/24/25 approved with it. |
 | **Date** | 2026-12-02 |
 | **Phase** | Three (architecture) |
 | **Governs** | How the approved `docs/specs/PRODUCT_SPEC.md` v1.0 will be built |
@@ -89,6 +89,26 @@ Free-tier limits quoted here are **as last known and must be re-checked when eac
   - The project **pauses after ~7 days with no activity** ⚠. Real use prevents this, and a weekly GitHub Action does a harmless read as a safety net.
   - **No automatic backups** on free. A weekly GitHub Action takes an encrypted database dump into a private R2 bucket (AD-12), as anthro-collect does.
   - Limits ⚠: 500 MB database, 50,000 monthly active users, 200 concurrent Realtime connections, 2 million Realtime messages per month. Ample for launch.
+
+### 4.1a Why the database is Supabase, and where data lives
+
+**Cloudflare does have database products:**
+
+- **D1:** a SQLite-based database with a free tier.
+- **KV:** a key-value store.
+- **Durable Objects.**
+
+They are not used as the main database because they offer **no built-in login, no row-level access rules and no live updates for chat**. We would have to hand-write all of that. That is exactly what made the Figma version's backend fragile (audit S-8). Supabase provides login, Postgres with row-level security and realtime chat in one free project. **Division of work:** Supabase holds the database and accounts; Cloudflare runs the app, server code, file storage (R2) and AI.
+
+**Location:**
+
+| Part | Where it runs | Can it change later? |
+|---|---|---|
+| Supabase database + accounts | **One region, chosen at project creation** (Europe: Frankfurt or London) | Yes, by **migration**: create a new project in the new region, copy the database (dump + restore) and switch the app's settings. With a small database this takes hours, not weeks. Users must sign in again |
+| Cloudflare Worker (app + server code) | Cloudflare's global network, close to each user automatically | Nothing to choose |
+| R2 files | A location chosen when the bucket is created (can be pinned to the EU) | Yes, by copying files to a new bucket |
+
+The owner chose to defer the legal check (OPEN-03). The design keeps a move cheap: all access goes through Supabase's standard tools and the Worker's settings, and nothing is tied to one region.
 
 ### 4.2 Cloudflare Worker (AD-13)
 
@@ -281,8 +301,13 @@ interface MeasurementEngine {
 
 ### 9.2 Capture flow changes now (AD-22)
 
-- Poses follow the **BodyM pose** (front/back: arms a little away from the body, feet apart; side: arms close, feet together), with the same drawings as anthro-collect.
-- New inputs: **weight (optional, kg)** and **sex**, taken from the measurement set in the profile.
+- Poses follow the **BodyM pose** (front: arms a little away from the body, feet apart; side: arms hanging by the sides, feet together), with the same drawings as anthro-collect.
+- **Two photos: front and side.** The back photo is dropped (§9.4a).
+- New inputs:
+  - **height kind** (tape-measured or stated);
+  - **weight (optional, kg)** with its kind (scale or stated);
+  - **age range** (adults only);
+  - **sex**, taken from the measurement set in the profile.
 - The tilt, whole-body and one-person checks match S9 step 2.
 - Saved results record `engine_id` and `engine_version`. The measurement editor keeps "estimated" flags.
 - **Photos never leave the phone.** Only numbers (and the generated PDF) are saved.
@@ -300,12 +325,51 @@ interface MeasurementEngine {
 - **Updates:** a small manifest (`models/manifest.json`) lists the current engine version and hashes. A new version downloads only after the user agrees, and the old one is removed.
 - **Model weights are not secret.** The protection is integrity (hashes) and licence compliance. Checkpoint files (`best.pt`) never enter this repo.
 
+### 9.4a The model contract: `anthro-output/1`
+
+Source: the model project's document *"Body measurement model: what goes in and what comes out"* (25 Nov 2026). The machine-readable schema is `anthro-output-1.schema.json` in the model repository (`src/anthro/data/`). A copy is to be vendored into this repo as a test fixture.
+
+**Inputs the app must collect** (this changes the capture flow, AD-28):
+
+| Input | Required | App source |
+|---|---|---|
+| Front photo, side photo | yes | Camera (on device only). **No back photo**: r4 does not use one |
+| Height (cm, 100–230) + kind (`measured` tape / `stated`) | yes | Asked at capture |
+| Sex (`female` / `male`) | yes | Measurement set in the profile |
+| Age range (`18-24` … `65+`) | expected | Asked once and stored on the profile. **Under 18 is refused**: those people use typed or tape measurements only |
+| Weight (kg) + kind (`scale` / `stated`) | optional | Asked at capture. If missing, values are flagged `weight_assumed` |
+| Phone tilt | optional | From the phone's motion sensor. Above 5° the photo is refused |
+
+**Output the app must handle:**
+
+- one JSON object per person, with `schema`, `catalogue`, `model_version`, `person`, `retake{flag,reasons}`, `warnings[]` and `measurements{code → value_cm, quality, source, definition_match, expected_error_cm, error_basis, flags}`;
+- 24 codes for women and 18 for men (for example `waist_girth`, `inseam`).
+
+**Screen rules taken from the contract:**
+
+1. **Four states:**
+   - success;
+   - success with retake recommended (offer the retake first);
+   - partial (show `not_available` rows as "not available, measure by hand"; never hide them);
+   - refused (return to the failing photo step with every message at once).
+2. Show the **quality level** on every value. **Never show `rough` as if it were measured.** Show a small marker for `definition_match` = `differs` / `presumed`. Show `expected_error_cm` when present (e.g. "± 2.4 cm").
+3. Show `warnings` as written, to both client and tailor.
+4. **Check `schema === "anthro-output/1"`**; anything else is shown as a clear error. Do not hard-code qualities or error figures, because they arrive with each result.
+5. Show a loading state of several seconds.
+
+**Consequences for the rest of the app (AD-28):**
+
+- The **measurement codes from this contract become the app's single measurement catalogue**. The current camelCase field names (e.g. `shoulderWidth`, `bust`) map onto them. This catalogue is used for typed and uploaded measurements, the tailor's tape entries and the ready-to-buy size tags (P19).
+- Measurements are stored as the full `anthro-output/1` result (for the camera) plus any edits. Each edited value keeps its original and is marked "edited".
+- `estimate-v0` must also return `anthro-output/1`, marking all its values `quality: rough`, `source: geometry`, so the screens are built once.
+- The model's standing warning says it is **not yet validated on Ghanaian bodies**. Stitch Connect's first market is **Cameroon**, so the app adds its own line ("not yet checked on Cameroonian users") until validation data exists.
+
 ### 9.4 Before `bodym-r4` can be built
 
 These items are carried over from the model plan:
 
-- **OPEN-01:** owner approval of **ONNX Runtime Web** as a dependency.
-- **OPEN-02:** the `anthro-output/1` format document, which the front end must implement.
+- ~~OPEN-01~~ **ONNX Runtime Web approved** by the owner (AD-27).
+- ~~OPEN-02~~ **`anthro-output/1` document received** (§9.4a).
 - Exact-match fixtures: JavaScript `to_bodym` and the 25 outline measurements against Python.
 - Phone-outline validation results.
 - Resolution of the **BodyM licence** question before any commercial use (audit §14.3).
@@ -407,12 +471,12 @@ Each of these is a good problem and is visible in the dashboards.
 
 | ID | Item | Owner | Blocks |
 |---|---|---|---|
-| OPEN-01 | Approve **ONNX Runtime Web** as a dependency | Owner | `bodym-r4` engine |
-| OPEN-02 | Provide the **`anthro-output/1`** format document from the model project | Owner | Engine interface finalisation |
-| OPEN-03 | Check Cameroon's data-protection law on storing personal data in the EU (and any registration with the national authority) | Owner / Ashesi legal | Production launch (not development) |
+| ~~OPEN-01~~ | ONNX Runtime Web: **approved** (AD-27) | n/a | n/a |
+| ~~OPEN-02~~ | `anthro-output/1`: **received** (§9.4a) | n/a | n/a |
+| OPEN-03 | Cameroon's rules on storing personal data in the EU. **Deferred by the owner.** The region can be changed later by migration (§4.1a) | Owner / Ashesi legal | Public launch only |
 | OPEN-04 | Confirm Meta's test number receives inbound messages from allow-listed testers | Implementation spike | Verification in development |
 | OPEN-05 | Verify current free-tier limits (⚠ items) and Meta pricing at account setup | Implementation | None (record actual figures) |
-| OPEN-06 | BodyM dataset licence for commercial use | Owner / Ashesi | Commercial launch |
+| OPEN-06 | BodyM dataset licence is **non-commercial** (acknowledged by the owner). Stitch Connect may use `bodym-r4` only for non-commercial/research operation until resolved (AD-29) | Owner / Ashesi | Any commercial use (fees, ads, paid tiers) |
 | OPEN-07 | Choose the Workers AI models (summary, translation) after a quick EN/FR quality test | Implementation | AI features |
 
 ---
@@ -421,4 +485,5 @@ Each of these is a good problem and is visible in the dashboards.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 | 2026-12-02 | Approved. Added §4.1a (Cloudflare databases, region changes), §9.4a (`anthro-output/1` contract); front + side photos only; ORT Web approved; licence acknowledged |
 | 0.1 | 2026-12-02 | First draft from Phase 3 owner answers (budget, team, platforms, stack, WhatsApp, AI, translation, Body M, Supabase, region, domain) |
