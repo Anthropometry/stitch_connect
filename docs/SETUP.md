@@ -15,7 +15,7 @@ Step-by-step setup for the accounts the app uses. Each step is done **by the own
 
 Project: `ntrcppaqtisomiwteycd` (AD-38).
 
-1. **Region.** Dashboard → Project Settings → General. Confirm the region is in Europe (Frankfurt or London) (AD-11). If not, tell Claude before anything is stored. The project can still be recreated cheaply now.
+1. **Region.** Dashboard → Project Settings → General. Region: **West EU (Ireland, `eu-west-1`)**, confirmed by the owner on 2026-12-04 (AD-11).
 2. **Public values.** Project Settings → API keys. Copy the **publishable** key. It starts with `sb_publishable_` and is safe to share. The Project URL is `https://ntrcppaqtisomiwteycd.supabase.co`.
 3. **Link the CLI** on your PC (once). In a terminal, from the repository folder:
    ```powershell

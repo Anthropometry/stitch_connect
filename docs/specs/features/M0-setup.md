@@ -83,7 +83,7 @@ Package manager: **npm** (as anthro-collect; `npm ci` in CI).
 
 ## What the owner does (written out step by step in SETUP.md)
 
-1. **Supabase:** confirm the project's region is in Europe (Frankfurt or London). Dashboard → Settings → API: copy the **Project URL** and the **publishable key** into chat or straight into `app/wrangler.jsonc`. Both are public by design. **Never share the secret (service-role) key or the database password in chat.** For migrations, run `npx supabase login` and `npx supabase link --project-ref ntrcppaqtisomiwteycd` yourself (it asks for the database password locally).
+1. **Supabase:** region confirmed: West EU (Ireland, `eu-west-1`). Dashboard → Settings → API: copy the **Project URL** and the **publishable key** into chat or straight into `app/wrangler.jsonc`. Both are public by design. **Never share the secret (service-role) key or the database password in chat.** For migrations, run `npx supabase login` and `npx supabase link --project-ref ntrcppaqtisomiwteycd` yourself (it asks for the database password locally).
 2. **Cloudflare:** run `npx wrangler login` once on your PC. Create an API token (template "Edit Cloudflare Workers") and add it to GitHub → repo → Settings → Secrets → Actions as `CLOUDFLARE_API_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID` next to it.
 3. **GitHub:** turn on branch protection for `main` (require pull request and passing checks).
 4. Say **"approve db push"** when the first migration is ready.

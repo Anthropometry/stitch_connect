@@ -59,7 +59,7 @@ We share data only as needed to run the service:
 | Who | What for | Where |
 |---|---|---|
 | **The other users you deal with** | A tailor you message sees your name, phone number and what you share with them. Clients see a tailor's public workshop | In the app |
-| **Supabase** (database and sign-in) | Storing accounts and app data | European Union (e.g. Frankfurt) [confirm region] |
+| **Supabase** (database and sign-in) | Storing accounts and app data | European Union (Ireland) |
 | **Cloudflare** (hosting, file storage, AI for order summaries and translation) | Running the app; storing files; **processing message text to fill in order details and translate** | Global network / EU storage [confirm] |
 | **Meta (WhatsApp)** | Receiving the verification message you send to confirm your number | Meta's servers |
 

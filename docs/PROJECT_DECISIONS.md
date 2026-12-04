@@ -30,7 +30,7 @@
 | AD-08 | APK via Trusted Web Activity after own domain | Proposed |
 | AD-09 | Supabase for Auth, Postgres + RLS, Realtime | Approved (owner) |
 | AD-10 | New free Supabase project in a separate account/org | Approved (owner) |
-| AD-11 | Database region: Europe (Frankfurt or London) | Approved (owner), pending OPEN-03 |
+| AD-11 | Database region: Europe, West EU (Ireland, eu-west-1) | Approved (owner), pending OPEN-03 |
 | AD-12 | Weekly encrypted backups to R2 via GitHub Action | Proposed |
 | AD-13 | One Cloudflare Worker for app + `/api` | Approved (owner, via AD-04) |
 | AD-14 | Files in Cloudflare R2: public / private / backup buckets | Proposed |
@@ -111,7 +111,7 @@
 - **Status:** proposed.
 
 ### AD-09 / AD-10 / AD-11: Supabase project
-- **Decision:** A **new free project** under a separate account/org (the free-project limit is used by anthro-collect and Set 2). Region **Europe (Frankfurt or London)**.
+- **Decision:** A **new free project** under a separate account/org (the free-project limit is used by anthro-collect and Set 2). Region **Europe: West EU (Ireland, `eu-west-1`)**, as created by the owner (2026-12-04). Frankfurt or London would have been equivalent; any nearby European region meets the aim of short network distance to Cameroon.
 - **Consequences:** Research data and app data stay fully apart. Cross-border storage must be checked against Cameroon's law (OPEN-03) before production launch.
 - **Status:** approved (owner).
 
