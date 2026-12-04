@@ -26,10 +26,12 @@ Project: `ntrcppaqtisomiwteycd` (AD-38).
    npx.cmd supabase link --project-ref ntrcppaqtisomiwteycd
    ```
    `link` asks for the **database password**. Type it there, never in chat.
+
+   Always add `--remote` to database commands (`db push --remote`): this version of the Supabase CLI otherwise targets a local Docker database, which this project does not use.
 4. **Applying database changes.** When Claude reports a migration is ready and you have said **"approve db push"**:
    ```powershell
    cd app
-   npx.cmd supabase db push
+   npx.cmd supabase db push --remote
    ```
    Claude may run this for you only after your "approve db push".
 

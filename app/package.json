@@ -17,7 +17,7 @@
     "test:db": "vitest run supabase/tests",
     "preview:worker": "npm run build && wrangler dev",
     "check:worker": "wrangler deploy --dry-run",
-    "db:push": "supabase db push"
+    "db:push": "supabase db push --remote"
   },
   "dependencies": {
     "@fontsource/dm-serif-display": "^5.2.5",
