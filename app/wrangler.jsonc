@@ -13,6 +13,7 @@
   "vars": {
     // Public values by design. The secret (service-role) key is never placed here:
     // it is set with `wrangler secret put` when a route first needs it (M1).
-    "SUPABASE_URL": "https://ntrcppaqtisomiwteycd.supabase.co"
+    "SUPABASE_URL": "https://ntrcppaqtisomiwteycd.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_zjR2ftF1QZU8rJ5PmbaAsA_8OyKMQfG"
   }
 }

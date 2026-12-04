@@ -10,6 +10,8 @@ import { isForeignOrigin, isTooLarge, json } from './lib/http'
 export interface Env {
   ASSETS: Fetcher
   SUPABASE_URL: string
+  /** Public by design (Supabase "publishable" key); used by sign-in routes from M1. */
+  SUPABASE_PUBLISHABLE_KEY: string
 }
 
 type Handler = (request: Request, env: Env) => Response | Promise<Response>

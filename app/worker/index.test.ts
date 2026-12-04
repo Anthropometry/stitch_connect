@@ -9,6 +9,7 @@ const ORIGIN = 'https://stitch-connect.example.workers.dev'
 
 const env: Env = {
   SUPABASE_URL: 'https://example.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   ASSETS: { fetch: async () => new Response('<html>app</html>', { status: 200 }) } as unknown as Fetcher,
 }
 
