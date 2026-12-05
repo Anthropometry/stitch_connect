@@ -1,0 +1,61 @@
+{
+  "name": "stitch-connect",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Stitch Connect: clients and tailors, together.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run src worker",
+    "test:coverage": "vitest run --coverage src worker",
+    "test:db": "vitest run supabase/tests",
+    "preview:worker": "npm run build && wrangler dev",
+    "check:worker": "wrangler deploy --dry-run",
+    "db:push": "supabase db push --remote"
+  },
+  "dependencies": {
+    "@fontsource/dm-serif-display": "^5.2.5",
+    "@fontsource/manrope": "^5.2.5",
+    "@supabase/supabase-js": "^2.119.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.7.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261104.1",
+    "@electric-sql/pglite": "^0.5.15",
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "@vitest/coverage-v8": "^5.1.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.0",
+    "supabase": "^3.0.0",
+    "tailwindcss": "^4.3.4",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.157.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1",
+    "workbox-build": {
+      "glob": "^15.0.0"
+    }
+  }
+}

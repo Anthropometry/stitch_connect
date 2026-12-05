@@ -1,0 +1,12 @@
+# Gitleaks settings for Stitch Connect (used by CI's secret scan, SEC-32).
+# All default rules stay on. The only exception: Supabase *publishable* keys, which are
+# public by design (shipped in the app; SECURITY_SPEC SEC-21). Supabase *secret* keys
+# (sb_secret_…) and service-role keys are still reported.
+title = "Stitch Connect gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Supabase publishable keys are public by design"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']

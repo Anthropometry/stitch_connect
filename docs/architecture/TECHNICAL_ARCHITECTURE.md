@@ -82,7 +82,7 @@ Free-tier limits quoted here are **as last known and must be re-checked when eac
 
 ### 4.1 Supabase (AD-09)
 
-- **New free project under a separate Supabase account or organisation** (AD-10). Region: **Europe, Frankfurt or London** (AD-11). Pending a check of Cameroon's rules on storing personal data abroad (OPEN-03).
+- **New free project under a separate Supabase account or organisation** (AD-10). Region: **Europe, West EU (Ireland, `eu-west-1`)** (AD-11). Pending a check of Cameroon's rules on storing personal data abroad (OPEN-03).
 - **Used for:** Auth, Postgres with RLS on every table, Realtime, and SQL functions for guarded operations.
 - **Not used for:** Storage (R2 is used instead: 10 GB free vs 1 GB ⚠), phone/SMS auth (paid), or Edge Functions (the Worker covers this).
 - **Free-tier realities:**
@@ -104,7 +104,7 @@ They are not used as the main database because they offer **no built-in login, n
 
 | Part | Where it runs | Can it change later? |
 |---|---|---|
-| Supabase database + accounts | **One region, chosen at project creation** (Europe: Frankfurt or London) | Yes, by **migration**: create a new project in the new region, copy the database (dump + restore) and switch the app's settings. With a small database this takes hours, not weeks. Users must sign in again |
+| Supabase database + accounts | **One region, chosen at project creation** (Europe: Ireland, `eu-west-1`) | Yes, by **migration**: create a new project in the new region, copy the database (dump + restore) and switch the app's settings. With a small database this takes hours, not weeks. Users must sign in again |
 | Cloudflare Worker (app + server code) | Cloudflare's global network, close to each user automatically | Nothing to choose |
 | R2 files | A location chosen when the bucket is created (can be pinned to the EU) | Yes, by copying files to a new bucket |
 
