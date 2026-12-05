@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); checked at set widths before every release | Approved (owner requirement, 2026-12-05) |
 | AD-41 | **WhatsApp check on hold:** open sign-up for testers, numbers marked "not verified", forgot PIN and change number paused; one switch (`PHONE_CHECK`) turns it back on | Approved (owner, 2026-12-05); **must be reversed before release to other testers** |
 | AD-40 | Roles: one role at sign-up; the role step stays at sign-in; a second role only via Profile; tailor verification method open (OPEN-08) | Approved (owner, 2026-12-05) |
 | AD-39 | **Design fidelity:** the new app reproduces the Figma Make design exactly: verbatim CSS, same markup and class names, same images and copy, verified side by side | Approved (owner, 2026-12-02) |
@@ -286,6 +287,16 @@
   5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
+
+### AD-42: The app fits the screen of any device
+- **Context:** Owner: "the application should be able to adjust to the screen of the device accessing it". It had not been written down as a requirement.
+- **Decision:**
+  - **Phones** (narrowest supported width 320 px, e.g. small Android phones; up to large phones about 430 px): the app fills the screen width. Nothing is cut off, there is no sideways scrolling, and buttons stay at least 44 px tall.
+  - **Tablets and computers:** the app keeps the prototype's phone-width column (max 480 px) centred on the page, exactly as the Figma prototype does (AD-39).
+  - **Device details:** iPhone notch and home-bar areas are respected; heights use `dvh`, so the browser bars don't hide buttons. Typing must not make the page zoom (form text ≥ 16 px where the prototype allows).
+- **Verification (T-F-27):** before each release, every new or changed screen is checked at **320, 360, 375, 390 and 430 px** (phones), **768 px** (tablet) and **1280 px** (computer): no sideways scrolling, nothing overlapping or cut off. Automated checks run in CI once Playwright end-to-end tests are added (M7). Until then the check is run in the browser and noted in the pull request.
+- **Open:** whether tablets and computers should later get their own wider layout instead of the centred phone column. That would be a new design beyond the prototype.
+- **Status:** approved (owner requirement).
 
 ### AD-41: WhatsApp ownership check on hold (temporary)
 - **Context:** The owner put the Meta/WhatsApp setup on hold to keep progressing, and chose open sign-up for testers. They will fix it before the product goes to other testers.

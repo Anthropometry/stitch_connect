@@ -39,18 +39,21 @@ function loadTurnstile(): Promise<TurnstileApi> {
 /** Returns the widget element, the current token, and a reset for after each use (tokens are single-use). */
 export function useTurnstile() {
   const { lang } = useI18n()
-  const box = useRef<HTMLDivElement>(null)
+  // The spot for the check is tracked as state, so the check is created whenever that spot
+  // appears on screen (e.g. on "Welcome back" after the role step), not only on first render.
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
   const widget = useRef<string | null>(null)
   const [token, setToken] = useState('')
 
   useEffect(() => {
+    if (!box) return
     let live = true
     void publicConfig()
       .then(async (cfg) => {
-        if (!cfg.turnstileSiteKey || !box.current) return
+        if (!cfg.turnstileSiteKey) return
         const ts = await loadTurnstile()
-        if (!live || !box.current) return
-        widget.current = ts.render(box.current, {
+        if (!live) return
+        widget.current = ts.render(box, {
           sitekey: cfg.turnstileSiteKey,
           appearance: 'interaction-only',
           language: lang,
@@ -65,11 +68,11 @@ export function useTurnstile() {
       if (widget.current && window.turnstile) window.turnstile.remove(widget.current)
       widget.current = null
     }
-  }, [lang])
+  }, [box, lang])
 
   const reset = () => {
     setToken('')
     if (widget.current && window.turnstile) window.turnstile.reset(widget.current)
   }
-  return { node: <div ref={box} className="turnstile" />, token, reset }
+  return { node: <div ref={setBox} className="turnstile" />, token, reset }
 }
