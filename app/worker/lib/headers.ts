@@ -8,7 +8,9 @@ const SUPABASE_HOST = 'ntrcppaqtisomiwteycd.supabase.co'
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   // 'wasm-unsafe-eval' lets the on-phone ML runtimes (MediaPipe, ONNX Runtime Web) run WebAssembly.
-  "script-src 'self' 'wasm-unsafe-eval'",
+  // Turnstile (bot check, M1) loads its script and frame from challenges.cloudflare.com.
+  "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+  'frame-src https://challenges.cloudflare.com',
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",

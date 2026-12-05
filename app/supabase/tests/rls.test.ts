@@ -17,9 +17,9 @@ beforeEach(async () => {
   await seed(
     db,
     `insert into auth.users (id) values ('${A}'), ('${B}');
-     insert into public.profiles (id, phone, name, is_client) values
-       ('${A}', '+237600000001', 'Client A', true),
-       ('${B}', '+237600000002', 'Client B', true);
+     insert into public.profiles (id, phone, name, is_client, gender_set) values
+       ('${A}', '+237600000001', 'Client A', true, 'female'),
+       ('${B}', '+237600000002', 'Client B', true, 'male');
      insert into public.consents (profile_id, kind, version) values
        ('${A}', 'terms_privacy', '0.1'), ('${B}', 'terms_privacy', '0.1');
      insert into public.audit_log (actor, action) values ('${A}', 'test')`,

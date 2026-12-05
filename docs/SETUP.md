@@ -50,10 +50,66 @@ Project: `ntrcppaqtisomiwteycd` (AD-38).
 2. **Production approval.** Settings → Environments → New environment `production` → Required reviewers → add yourself. Every deploy then waits for your click.
 3. **Protect `main`.** Settings → Branches → Add rule for `main`: require a pull request before merging; require status checks to pass (select `ci`); do not allow bypassing.
 
-## 4. Later milestones (not needed for M0)
+## 4. M1: sign-up and sign-in
+
+Run every command from the `app` folder. When a command asks for a value, type or paste it **there**, never in chat.
+
+### 4.1 Server secrets (Cloudflare Worker)
+
+1. **Supabase secret key:** Supabase → Project Settings → API keys → **Secret keys** → copy the `sb_secret_…` key, then:
+   ```powershell
+   npx.cmd wrangler secret put SUPABASE_SECRET_KEY
+   ```
+2. **PIN pepper:** a long random value that protects PINs. Create one with:
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+   Copy the output, then run:
+   ```powershell
+   npx.cmd wrangler secret put PIN_PEPPER
+   ```
+   **Keep an offline copy** (e.g. a password manager). If it is lost, every PIN stops working.
+
+### 4.2 Cloudflare Turnstile (bot check)
+
+1. Cloudflare dashboard → **Turnstile** → **Add widget**. Name: `stitch-connect`. Hostnames: `stitch-connect.patience-sombang.workers.dev` and `localhost`. Mode: **Managed**. Create.
+2. Copy the **Site key** (public) into `app/wrangler.jsonc` → `"TURNSTILE_SITE_KEY": "…"`, or tell Claude and it will add it.
+3. Copy the **Secret key**, then:
+   ```powershell
+   npx.cmd wrangler secret put TURNSTILE_SECRET_KEY
+   ```
+
+### 4.3 Meta WhatsApp (test number, AD-17): **ON HOLD (AD-41)**
+
+Skip this section for now: the WhatsApp check is switched off (`"PHONE_CHECK": "off"` in `app/wrangler.jsonc`). When you're ready, do the steps below, set `"PHONE_CHECK": "whatsapp"`, and deploy.
+
+1. developers.facebook.com → **My Apps** → the app used for the Figma version → **WhatsApp** → **API Setup**.
+2. Note the **test number** (public) and give it to Claude for `WHATSAPP_BUSINESS_NUMBER`. Under **To**, add up to 5 tester WhatsApp numbers (each gets a confirmation code).
+3. Copy the **Phone number ID**, then:
+   ```powershell
+   npx.cmd wrangler secret put META_PHONE_NUMBER_ID
+   ```
+4. Create a **permanent access token**: Business settings → System users → add a system user with access to the app → Generate token with `whatsapp_business_messaging`. Then:
+   ```powershell
+   npx.cmd wrangler secret put META_ACCESS_TOKEN
+   ```
+5. App settings → Basic → **App secret** → Show. Then:
+   ```powershell
+   npx.cmd wrangler secret put META_APP_SECRET
+   ```
+6. Choose a **verify token**: any long word you make up. Then:
+   ```powershell
+   npx.cmd wrangler secret put META_VERIFY_TOKEN
+   ```
+7. WhatsApp → **Configuration** → Webhook → Edit. Callback URL: `https://stitch-connect.patience-sombang.workers.dev/api/whatsapp`. Verify token: the same word as step 6. Then **Verify and save**, and under Webhook fields **subscribe to `messages`**. This works only after M1 is deployed.
+
+### 4.4 Database
+
+Say **"approve db push"** for migration `20261205000000_m1_identity`, then run `npx.cmd supabase db push --remote`.
+
+## 5. Later milestones
 
 | When | What |
 |---|---|
-| M1 | Meta developer app + test number (from the Figma setup); webhook URL `https://<worker address>/api/whatsapp`; Worker secrets via `npx.cmd wrangler secret put <NAME>`; Cloudflare Turnstile site |
 | M2 | R2 buckets `sc-public`, `sc-private`; later `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

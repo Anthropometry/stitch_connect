@@ -1,0 +1,93 @@
+import type { MessageKey } from '../i18n/en'
+
+/** Calls to the Worker's /api routes. Errors carry the server's code, turned into text by the screen. */
+
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    public extra: Record<string, unknown> = {},
+  ) {
+    super(code)
+  }
+}
+
+export interface ServerSession {
+  access_token: string
+  refresh_token: string
+  expires_in: number
+}
+
+export async function api<T>(path: string, body?: unknown, accessToken?: string): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch('/api/' + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    })
+  } catch {
+    throw new ApiError('network')
+  }
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+  if (!res.ok || !data || data.error) {
+    const { error, ...extra } = (data ?? {}) as { error?: string }
+    throw new ApiError(error || 'server_error', extra)
+  }
+  return data
+}
+
+const CODES: Record<string, MessageKey> = {
+  human: 'err.human',
+  rate: 'err.rate',
+  phone: 'err.phoneEnter',
+  not_configured: 'err.notConfigured',
+  verify_first: 'err.verifyFirst',
+  exists: 'err.exists',
+  no_account: 'err.noAccount',
+  signin: 'err.signin',
+  locked: 'err.locked',
+  current_pin: 'err.currentPin',
+  number_taken: 'err.numberTaken',
+  same_number: 'err.sameNumber',
+  pin: 'err.pinLength',
+  name: 'err.name',
+  workshop: 'err.workshop',
+  specialties: 'err.specialties',
+  gender: 'err.gender',
+  place: 'err.city',
+  network: 'err.network',
+  paused: 'err.paused',
+}
+
+/** The translated message for any error thrown by api() (or anything else). */
+export function errorText(e: unknown, t: (k: MessageKey) => string): string {
+  // A plain Error carries an already-translated message from the screen itself.
+  if (!(e instanceof ApiError) && e instanceof Error && e.message) return e.message
+  const code = e instanceof ApiError ? e.code : 'server_error'
+  const text = t(CODES[code] ?? 'err.generic')
+  return code === 'locked' ? text.replace('{m}', String((e as ApiError).extra.minutes ?? 15)) : text
+}
+
+export interface PublicConfig {
+  turnstileSiteKey: string
+  whatsappNumber: string
+  termsVersion: string
+  phoneCheck: 'whatsapp' | 'off'
+}
+
+let configPromise: Promise<PublicConfig> | null = null
+/** Forgets the cached settings (tests, or after the server settings change). */
+export const resetPublicConfig = () => {
+  configPromise = null
+}
+export function publicConfig(): Promise<PublicConfig> {
+  configPromise ??= api<PublicConfig>('config').catch((e) => {
+    configPromise = null
+    throw e
+  })
+  return configPromise
+}

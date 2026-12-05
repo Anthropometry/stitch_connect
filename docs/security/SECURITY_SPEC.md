@@ -189,6 +189,7 @@ Each row lists the threat, attack scenario, affected component, preventive contr
 
 | Risk | Why accepted | Revisit when |
 |---|---|---|
+| **Temporary (AD-41): WhatsApp check off.** Anyone can register a number that isn't theirs, and sign-up reveals whether a number has an account. Mitigations: testers only, Turnstile, numbers marked not verified, PIN reset and number change paused (no account takeover) | Owner chose to progress without the Meta setup | **Before release to other testers** (switch `PHONE_CHECK` on) |
 | Recycled phone numbers can reach dormant accounts via PIN reset | Inherent to phone-only identity; mitigated by inactivity sign-out | Users report it, or an optional extra factor is added |
 | Short PINs (4 digits) | Product choice for usability; mitigated by lockout, Turnstile and the pepper | Abuse is seen |
 | Chat text processed by Cloudflare Workers AI | Same provider as hosting; disclosed | A privacy complaint, or moving to rules-only |

@@ -10,7 +10,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/lib/**/*.ts', 'src/i18n/**/*.{ts,tsx}', 'worker/**/*.ts'],
-      exclude: ['**/*.test.{ts,tsx}'],
+      // Real network connectors (Supabase, Turnstile, Meta) are exercised by integration tests
+      // against local Supabase (TEST_STRATEGY §1), not unit tests; test fakes are not app code.
+      exclude: ['**/*.test.{ts,tsx}', 'worker/test/**', 'worker/lib/supabase.ts', 'src/lib/supabase.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
       reporter: ['text', 'json-summary'],
     },
