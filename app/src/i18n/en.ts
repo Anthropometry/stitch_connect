@@ -98,6 +98,7 @@ export const en = {
   // Phone
   'phone.title': 'Your WhatsApp number',
   'phone.intro': 'Enter your WhatsApp number. You will confirm it by sending us a short WhatsApp message.',
+  'phone.introNoCheck': 'Enter your WhatsApp number.',
   'phone.label': 'WhatsApp number',
   'phone.placeholder': 'Phone number',
   'phone.countryCode': 'Country code',
@@ -157,6 +158,10 @@ export const en = {
   'err.numberTaken': 'That number is already used by another account.',
   'err.sameNumber': 'That is already your number.',
   'err.human': 'Please complete the security check and try again.',
+  'err.paused': 'This will be available soon.',
+  'forgot.paused': 'Resetting a PIN will be available soon. Until then, ask the Stitch Connect team for help.',
+  'profile.notVerified': 'not verified',
+  'profile.numberChangePaused': 'Changing your number will be available soon.',
 
   // Profile
   'profile.title': 'Profile',

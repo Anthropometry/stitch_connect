@@ -5,6 +5,7 @@ import { isLanguage } from '../../i18n/language'
 import { api, errorText, type ServerSession } from '../../lib/api'
 import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
+import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
 import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
 import {
@@ -51,6 +52,7 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
   const [, navigate] = useLocation()
   const s = useSession()
   const me = s.profile!
+  const phoneCheck = usePhoneCheck()
   const [draft, setDraft] = useState<Draft>(() => draftOf(me, s.tailor, asTailor))
   const [busy, setBusy] = useState('')
   const [saveNote, setSaveNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -320,18 +322,24 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
         <div className="setting">
           <span className="row-text">
             <b>{t('profile.phone')}</b>
-            <small>{prettyPhone(me.phone)}</small>
+            <small>
+              {prettyPhone(me.phone)}
+              {!me.phone_verified && ` · ${t('profile.notVerified')}`}
+            </small>
           </span>
-          <button
-            className="link small"
-            onClick={() => {
-              setPanel(panel === 'phone' ? '' : 'phone')
-              setError('')
-            }}
-          >
-            {panel === 'phone' ? t('common.cancel') : t('common.change')}
-          </button>
+          {phoneCheck !== 'off' && (
+            <button
+              className="link small"
+              onClick={() => {
+                setPanel(panel === 'phone' ? '' : 'phone')
+                setError('')
+              }}
+            >
+              {panel === 'phone' ? t('common.cancel') : t('common.change')}
+            </button>
+          )}
         </div>
+        {phoneCheck === 'off' && <small className="hint">{t('profile.numberChangePaused')}</small>}
         {panel === 'phone' && (
           <div className="panel">
             <PinInput label={t('profile.currentPin')} value={phonePin} onChange={setPhonePin} />

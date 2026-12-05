@@ -47,7 +47,10 @@ export function placeOf(v: unknown): Place | null {
 }
 
 export interface SignupInput {
+  /** WhatsApp check id (phone check on), or '' when the check is off (AD-41). */
   challengeId: string
+  /** The typed number (phone check off), or '' when it comes from the check. */
+  phone: string
   role: Role
   name: string
   workshop: string
@@ -61,8 +64,9 @@ export interface SignupInput {
 }
 
 /** Validates the sign-up body; returns the clean input or an error code. */
-export function signupInput(b: Record<string, unknown>): SignupInput | { error: string } {
-  if (!isUuid(b.challengeId)) return { error: 'verify_first' }
+export function signupInput(b: Record<string, unknown>, phoneCheck: 'whatsapp' | 'off' = 'whatsapp'): SignupInput | { error: string } {
+  const phone = phoneCheck === 'off' ? normalisePhone(b.phone) : ''
+  if (phoneCheck === 'off' ? !phone : !isUuid(b.challengeId)) return { error: phoneCheck === 'off' ? 'phone' : 'verify_first' }
   if (!isRole(b.role)) return { error: 'bad_request' }
   const name = text(b.name, 80)
   if (!name || name.length > 80) return { error: 'name' }
@@ -80,7 +84,8 @@ export function signupInput(b: Record<string, unknown>): SignupInput | { error: 
   if (!isPin(b.pin)) return { error: 'pin' }
   if (b.termsVersion !== TERMS_VERSION) return { error: 'terms' }
   return {
-    challengeId: b.challengeId,
+    challengeId: phoneCheck === 'off' ? '' : (b.challengeId as string),
+    phone: phone ?? '',
     role: b.role,
     name,
     workshop,

@@ -89,6 +89,7 @@ export const fr: Messages = {
 
   'phone.title': 'Votre numéro WhatsApp',
   'phone.intro': 'Entrez votre numéro WhatsApp. Vous le confirmerez en nous envoyant un court message WhatsApp.',
+  'phone.introNoCheck': 'Entrez votre numéro WhatsApp.',
   'phone.label': 'Numéro WhatsApp',
   'phone.placeholder': 'Numéro de téléphone',
   'phone.countryCode': 'Indicatif du pays',
@@ -146,6 +147,10 @@ export const fr: Messages = {
   'err.numberTaken': 'Ce numéro est déjà utilisé par un autre compte.',
   'err.sameNumber': "C'est déjà votre numéro.",
   'err.human': 'Veuillez terminer la vérification de sécurité et réessayer.',
+  'err.paused': 'Bientôt disponible.',
+  'forgot.paused': "La réinitialisation du code PIN sera bientôt disponible. En attendant, demandez de l'aide à l'équipe Stitch Connect.",
+  'profile.notVerified': 'non vérifié',
+  'profile.numberChangePaused': 'Le changement de numéro sera bientôt disponible.',
 
   'profile.title': 'Profil',
   'profile.aboutClient': 'À propos de vous',

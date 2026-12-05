@@ -81,6 +81,7 @@ export const config = (deps: Deps) =>
 
 /** POST /api/verify/start: create a WhatsApp ownership check (AD-16). */
 export async function verifyStart(deps: Deps, request: Request, b: Body) {
+  if (deps.config.phoneCheck === 'off') return fail(503, 'paused')
   if (!deps.config.whatsappNumber) return fail(503, 'not_configured')
   const purpose = b.purpose as Purpose
   if (!['signup', 'reset', 'change'].includes(purpose)) return fail(400, 'bad_request')
@@ -174,18 +175,27 @@ export async function whatsappInbound(deps: Deps, request: Request, wait: (p: Pr
   return json(200, { ok: true })
 }
 
-/** POST /api/signup */
-export async function signup(deps: Deps, b: Body) {
-  const input = signupInput(b)
+/**
+ * POST /api/signup. With the WhatsApp check on, the number comes from a confirmed check.
+ * With it off (AD-41, testers only), the typed number is used, marked not verified, and the bot
+ * check is required here instead.
+ */
+export async function signup(deps: Deps, request: Request, b: Body) {
+  const open = deps.config.phoneCheck === 'off'
+  const input = signupInput(b, deps.config.phoneCheck)
   if ('error' in input) return fail(400, input.error)
-  const phone = await deps.store.useChallenge(input.challengeId, 'signup', ago(deps, CONFIRMED_VALID_MS), iso(deps.now()))
+  if (open && !(await deps.human(b.turnstileToken, clientIp(request)))) return fail(403, 'human')
+  const phone = open
+    ? input.phone
+    : await deps.store.useChallenge(input.challengeId, 'signup', ago(deps, CONFIRMED_VALID_MS), iso(deps.now()))
   if (!phone) return fail(400, 'verify_first')
   const password = await derivePassword(deps.config.pepper, phone, input.pin)
   const userId = await deps.auth.createUser(loginIdFor(phone), password)
-  // The person proved they own this number, so saying it already has an account reveals nothing.
+  // With the check on, the person proved they own this number, so saying it has an account reveals
+  // nothing. With it off this does reveal it: an accepted, temporary risk for testing (AD-41).
   if (userId === 'exists') return fail(409, 'exists')
   try {
-    await deps.store.createAccountRows({ id: userId, phone, ...input })
+    await deps.store.createAccountRows({ ...input, id: userId, phone, phoneVerified: !open })
   } catch (e) {
     await deps.auth.deleteUser(userId)
     throw e
@@ -212,6 +222,8 @@ export async function login(deps: Deps, request: Request, b: Body) {
 
 /** POST /api/pin/reset: confirmed WhatsApp check + new PIN. */
 export async function pinReset(deps: Deps, b: Body) {
+  // Without the WhatsApp check anyone could reset someone else's PIN (account takeover): paused.
+  if (deps.config.phoneCheck === 'off') return fail(503, 'paused')
   if (!isUuid(b.challengeId)) return fail(400, 'verify_first')
   if (!isPin(b.pin)) return fail(400, 'pin')
   const phone = await deps.store.useChallenge(b.challengeId, 'reset', ago(deps, CONFIRMED_VALID_MS), iso(deps.now()))
@@ -249,6 +261,7 @@ export async function pinChange(deps: Deps, request: Request, b: Body) {
 
 /** POST /api/phone/change: current PIN + confirmed check from the new number (signed in). */
 export async function phoneChange(deps: Deps, request: Request, b: Body) {
+  if (deps.config.phoneCheck === 'off') return fail(503, 'paused')
   const me = await signedInUser(deps, request)
   if (!me) return fail(401, 'signed_out')
   if (!isUuid(b.challengeId)) return fail(400, 'verify_first')

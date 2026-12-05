@@ -60,6 +60,7 @@ const CODES: Record<string, MessageKey> = {
   gender: 'err.gender',
   place: 'err.city',
   network: 'err.network',
+  paused: 'err.paused',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */
@@ -75,9 +76,14 @@ export interface PublicConfig {
   turnstileSiteKey: string
   whatsappNumber: string
   termsVersion: string
+  phoneCheck: 'whatsapp' | 'off'
 }
 
 let configPromise: Promise<PublicConfig> | null = null
+/** Forgets the cached settings (tests, or after the server settings change). */
+export const resetPublicConfig = () => {
+  configPromise = null
+}
 export function publicConfig(): Promise<PublicConfig> {
   configPromise ??= api<PublicConfig>('config').catch((e) => {
     configPromise = null

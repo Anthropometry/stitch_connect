@@ -11,7 +11,10 @@ alter table public.profiles
   add column gender_set    text check (gender_set in ('female', 'male')),
   add column chat_language text not null default 'en' check (chat_language in ('en', 'fr')),
   add column last_role     text check (last_role in ('client', 'tailor')),
-  add column last_seen_at  timestamptz not null default now();
+  add column last_seen_at  timestamptz not null default now(),
+  -- True only when the number was proven by the WhatsApp check. False while the check is on hold
+  -- (AD-41: open sign-up for testers). Not changeable by the app user.
+  add column phone_verified boolean not null default false;
 
 alter table public.profiles
   -- Every account holds at least one role (AD-40).
@@ -129,19 +132,19 @@ create function public.create_account(
   p_id uuid, p_phone text, p_role text, p_name text,
   p_country text, p_region text, p_city text, p_area text,
   p_gender text, p_chat text, p_ui text,
-  p_workshop text, p_specialties text[], p_terms_version text
+  p_workshop text, p_specialties text[], p_terms_version text, p_phone_verified boolean
 ) returns void
 language plpgsql security definer set search_path = ''
 as $$
 begin
   insert into public.profiles
     (id, phone, name, is_client, is_tailor, gender_set, country, region, city, area,
-     chat_language, ui_language, last_role)
+     chat_language, ui_language, last_role, phone_verified)
   values
     (p_id, p_phone, btrim(p_name), p_role = 'client', p_role = 'tailor',
      case when p_role = 'client' then p_gender end,
      p_country, coalesce(p_region, ''), btrim(p_city), case when p_role = 'tailor' then coalesce(p_area, '') else '' end,
-     p_chat, p_ui, p_role);
+     p_chat, p_ui, p_role, coalesce(p_phone_verified, false));
   if p_role = 'tailor' then
     insert into public.tailor_profiles (profile_id, workshop_name, specialties, country, region, city, area)
     values (p_id, btrim(p_workshop), p_specialties, p_country, coalesce(p_region, ''), btrim(p_city), coalesce(p_area, ''));
@@ -150,8 +153,8 @@ begin
   insert into public.audit_log (actor, action, detail) values (p_id, 'signup', jsonb_build_object('role', p_role));
 end;
 $$;
-revoke all on function public.create_account(uuid, text, text, text, text, text, text, text, text, text, text, text, text[], text) from public;
-grant execute on function public.create_account(uuid, text, text, text, text, text, text, text, text, text, text, text, text[], text) to service_role;
+revoke all on function public.create_account(uuid, text, text, text, text, text, text, text, text, text, text, text, text[], text, boolean) from public;
+grant execute on function public.create_account(uuid, text, text, text, text, text, text, text, text, text, text, text, text[], text, boolean) to service_role;
 
 -- 7. Daily job: sign out accounts inactive for `days` (server key only).
 create function public.revoke_inactive_sessions(days integer) returns integer

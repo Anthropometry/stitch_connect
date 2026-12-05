@@ -79,7 +79,9 @@ Run every command from the `app` folder. When a command asks for a value, type o
    npx.cmd wrangler secret put TURNSTILE_SECRET_KEY
    ```
 
-### 4.3 Meta WhatsApp (test number, AD-17)
+### 4.3 Meta WhatsApp (test number, AD-17): **ON HOLD (AD-41)**
+
+Skip this section for now: the WhatsApp check is switched off (`"PHONE_CHECK": "off"` in `app/wrangler.jsonc`). When you're ready, do the steps below, set `"PHONE_CHECK": "whatsapp"`, and deploy.
 
 1. developers.facebook.com → **My Apps** → the app used for the Figma version → **WhatsApp** → **API Setup**.
 2. Note the **test number** (public) and give it to Claude for `WHATSAPP_BUSINESS_NUMBER`. Under **To**, add up to 5 tester WhatsApp numbers (each gets a confirmation code).

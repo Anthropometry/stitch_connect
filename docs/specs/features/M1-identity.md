@@ -11,6 +11,11 @@ People can create an account with their WhatsApp number and a PIN, sign in, rese
 
 ---
 
+> **Amendment (owner, 2026-12-05): WhatsApp check on hold (AD-41).** M1 ships with `PHONE_CHECK = "off"`.
+> - **Sign-up:** About you → WhatsApp number → **Set your PIN** (no Verify step). The number is saved as **not verified**.
+> - **Paused:** "Forgot PIN?" and Profile → change number show "available soon".
+> - **Built and tested, but switched off:** everything about the WhatsApp check below. It comes back with `PHONE_CHECK = "whatsapp"`.
+
 ## 1. Screens and flows
 
 All screens are **ported from the prototype** (`StitchFlow.tsx`) with the same markup, classes and wording (AD-39). Components ported verbatim:

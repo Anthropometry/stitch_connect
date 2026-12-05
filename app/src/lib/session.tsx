@@ -18,6 +18,8 @@ export interface Profile {
   gender_set: 'female' | 'male' | null
   chat_language: 'en' | 'fr'
   last_role: 'client' | 'tailor' | null
+  /** False while the WhatsApp check is on hold (AD-41). */
+  phone_verified: boolean
 }
 
 export interface TailorProfile {

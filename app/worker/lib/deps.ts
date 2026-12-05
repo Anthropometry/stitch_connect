@@ -54,6 +54,7 @@ export interface Store {
     workshop: string
     specialties: string[]
     termsVersion: string
+    phoneVerified: boolean
   }): Promise<void>
   updateProfile(id: string, patch: Partial<{ phone: string; last_role: Role; last_seen_at: string }>): Promise<void>
   audit(actor: string | null, action: string, detail?: Record<string, unknown>): Promise<void>
@@ -93,5 +94,7 @@ export interface Deps {
     metaVerifyToken: string
     whatsappNumber: string
     turnstileSiteKey: string
+    /** "whatsapp": numbers proven by the WhatsApp check. "off": open sign-up, numbers not verified (AD-41). */
+    phoneCheck: "whatsapp" | "off"
   }
 }

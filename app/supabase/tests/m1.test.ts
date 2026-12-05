@@ -86,6 +86,12 @@ describe('profiles (M1 columns)', () => {
     await expect(as(C, `update public.profiles set last_role = 'tailor' where id = $1`, [C])).rejects.toThrow(/check constraint/)
   })
 
+  it('DENY: marking one\'s own number as verified', async () => {
+    await expect(as(C, 'update public.profiles set phone_verified = true where id = $1', [C])).rejects.toThrow(
+      /permission denied/,
+    )
+  })
+
   it('DENY: changing roles or phone directly', async () => {
     await expect(as(C, 'update public.profiles set is_tailor = true where id = $1', [C])).rejects.toThrow(/permission denied/)
     await expect(as(C, 'update public.profiles set is_client = false where id = $1', [C])).rejects.toThrow(/permission denied/)
@@ -127,13 +133,15 @@ describe('create_account (sign-up, server only)', () => {
   const N = '00000000-0000-4000-8000-0000000000e1'
   const call = (role: string, gender: string | null, workshop: string, specialties: string) =>
     `select public.create_account('${N}', '+237690000009', '${role}', 'New Person', 'CM', 'Littoral', 'Douala', 'Akwa',
-       ${gender ? `'${gender}'` : 'null'}, 'fr', 'fr', '${workshop}', ${specialties}, '0.1')`
+       ${gender ? `'${gender}'` : 'null'}, 'fr', 'fr', '${workshop}', ${specialties}, '0.1', false)`
 
   it('creates a tailor with workshop and terms consent in one go', async () => {
     await seed(db, `insert into auth.users (id) values ('${N}')`)
     await seed(db, call('tailor', null, 'Atelier N', `array['Bridal']`))
     const p = await db.query('select is_client, is_tailor, last_role, chat_language from public.profiles where id = $1', [N])
     expect(p.rows[0]).toEqual({ is_client: false, is_tailor: true, last_role: 'tailor', chat_language: 'fr' })
+    const v = await db.query('select phone_verified from public.profiles where id = $1', [N])
+    expect(v.rows[0]).toEqual({ phone_verified: false })
     const c = await db.query('select kind, version from public.consents where profile_id = $1', [N])
     expect(c.rows).toEqual([{ kind: 'terms_privacy', version: '0.1' }])
     const tp = await db.query('select workshop_name, city, area from public.tailor_profiles where profile_id = $1', [N])

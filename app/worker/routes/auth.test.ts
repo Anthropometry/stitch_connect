@@ -89,7 +89,7 @@ describe('setup guard', () => {
     const e = { ...env, TURNSTILE_SITE_KEY: 'site', WHATSAPP_BUSINESS_NUMBER: '+1 555 000 1234', SUPABASE_SECRET_KEY: 'sb_secret_x' } as Env
     const res = await handleApi(new Request(ORIGIN + '/api/config'), e, null)
     const body = await res.json()
-    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1' })
+    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp' })
     expect(JSON.stringify(body)).not.toContain('sb_secret')
   })
 })
@@ -353,6 +353,51 @@ describe('signed-in changes (T-F-04, T-F-22)', () => {
     expect((await call('/api/account/delete', { pin: '1234' }, bearer())).status).toBe(200)
     expect(f.auth.users.size).toBe(0)
     expect((await login(PHONE, '1234')).body).toEqual({ error: 'signin' })
+  })
+})
+
+describe('WhatsApp check on hold (AD-41)', () => {
+  const openSignup = (phone = PHONE, extra: Record<string, unknown> = {}) => {
+    const { challengeId: _ignored, ...rest } = clientSignup('')
+    void _ignored
+    return call('/api/signup', { ...rest, phone, turnstileToken: 'human-ok', ...extra }).then(read)
+  }
+  beforeEach(() => {
+    f.deps.config.phoneCheck = 'off'
+  })
+
+  it('signs up with the typed number, marked not verified', async () => {
+    const r = await openSignup()
+    expect(r.status).toBe(200)
+    expect(f.store.profiles[0]).toMatchObject({ phone: PHONE, extra: { phoneVerified: false } })
+    expect((await login(PHONE, '1234')).status).toBe(200)
+  })
+
+  it('still needs the bot check, a real number and the terms version', async () => {
+    expect((await openSignup(PHONE, { turnstileToken: '' })).body).toEqual({ error: 'human' })
+    expect((await openSignup('+237 12')).body).toEqual({ error: 'phone' })
+    expect((await openSignup(PHONE, { termsVersion: 'x' })).body).toEqual({ error: 'terms' })
+  })
+
+  it('a number already used gets "exists"', async () => {
+    await openSignup()
+    expect((await openSignup()).body).toEqual({ error: 'exists' })
+  })
+
+  it('PIN reset, number change and new checks are paused (no takeover without the check)', async () => {
+    await openSignup()
+    expect((await read(await call('/api/pin/reset', { challengeId: crypto.randomUUID(), pin: '5678' }))).body).toEqual({ error: 'paused' })
+    expect((await startCheck()).body).toEqual({ error: 'paused' })
+    const token = ((await login(PHONE, '1234')).body.session as { access_token: string }).access_token
+    expect(
+      (await read(await call('/api/phone/change', { challengeId: crypto.randomUUID(), currentPin: '1234' }, { authorization: `Bearer ${token}` }))).body,
+    ).toEqual({ error: 'paused' })
+  })
+
+  it('with the check on, sign-ups are marked verified', async () => {
+    f.deps.config.phoneCheck = 'whatsapp'
+    await signUp()
+    expect(f.store.profiles[0]).toMatchObject({ extra: { phoneVerified: true } })
   })
 })
 

@@ -146,6 +146,7 @@ export function fakeDeps(overrides: Partial<Deps> = {}) {
       metaVerifyToken: 'verify-me',
       whatsappNumber: '15550001234',
       turnstileSiteKey: 'site-key',
+      phoneCheck: 'whatsapp',
     },
     ...overrides,
   }

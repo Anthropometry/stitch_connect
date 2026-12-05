@@ -9,6 +9,7 @@ import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { I18nProvider } from '../../i18n/I18nProvider'
 import { SessionProvider } from '../../lib/session'
+import { resetPublicConfig } from '../../lib/api'
 import { Auth } from './Auth'
 
 const sessionState = { session: null as null | { access_token: string; user: { id: string } } }
@@ -43,6 +44,7 @@ let calls: { path: string; body: unknown }[]
 
 beforeEach(() => {
   window.localStorage.clear()
+  resetPublicConfig()
   sessionState.session = null
   calls = []
   replies = {
@@ -188,6 +190,46 @@ describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {
     toDetails()
     const select = screen.getByLabelText('Language you chat in') as HTMLSelectElement
     expect([...select.options].map((o) => o.value)).toEqual(['en', 'fr'])
+  })
+})
+
+describe('WhatsApp check on hold (AD-41)', () => {
+  beforeEach(() => {
+    replies.config = { status: 200, body: { turnstileSiteKey: '', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
+  })
+
+  it('goes from the number straight to the PIN and signs up with the typed number', async () => {
+    replies.signup = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } } }
+    const loc = renderAuth('signup')
+    click('Continue')
+    type('Your name', 'Awa Client')
+    fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Littoral' } })
+    type('City or town', 'Douala')
+    fireEvent.click(screen.getByRole('radio', { name: 'Woman' }))
+    fireEvent.click(screen.getByRole('checkbox'))
+    click('Continue')
+    expect(await screen.findByText('Enter your WhatsApp number.')).toBeTruthy()
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    click('Continue')
+    expect(await screen.findByRole('heading', { name: 'Set your PIN' })).toBeTruthy()
+    expect(calls.some((c) => c.path === 'verify/start')).toBe(false)
+    fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
+    fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
+    click('Create account')
+    await waitFor(() => expect(loc.history.at(-1)).toBe('/profile'))
+    const body = calls.find((c) => c.path === 'signup')?.body as Record<string, unknown>
+    expect(body).toMatchObject({ phone: '237690000001', role: 'client' })
+    expect(body.challengeId).toBeUndefined()
+  })
+
+  it('Forgot PIN says it is coming soon instead of opening the reset', async () => {
+    renderAuth('signin')
+    click('Continue')
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 0))
+    click('Forgot PIN?')
+    expect(screen.getByText(/Resetting a PIN will be available soon/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back')
   })
 })
 

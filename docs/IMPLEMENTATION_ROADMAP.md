@@ -65,6 +65,8 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 
 ### M1: Identity and account
 
+> **WhatsApp check on hold (AD-41):** M1 runs with open sign-up ("not verified" numbers); forgot PIN and change number paused. **Switch the check back on (`PHONE_CHECK = "whatsapp"`) before the product goes to other testers**, at the latest before M7.
+
 **Depends on:** M0.
 
 **Features:**

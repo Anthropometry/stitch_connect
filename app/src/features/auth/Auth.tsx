@@ -3,6 +3,7 @@ import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { api, errorText, type ServerSession } from '../../lib/api'
 import { useSession } from '../../lib/session'
+import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
 import { fmt, toast, TopBar } from '../../ui/chrome'
 import {
@@ -114,6 +115,9 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const [, navigate] = useLocation()
   const session = useSession()
   const human = useTurnstile()
+  const phoneCheck = usePhoneCheck()
+  // With the WhatsApp check on hold (AD-41), the bot-check token from the number step is used at sign-up.
+  const [signupToken, setSignupToken] = useState('')
   const [mode, setMode] = useState(initialMode)
   const [step, setStep] = useState<Step>('role')
   const [role, setRole] = useState<Role>('client')
@@ -297,6 +301,13 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           onSubmit={(e) => {
             e.preventDefault()
             void run(async () => {
+              if (!forgot && phoneCheck === 'off') {
+                // WhatsApp check on hold (AD-41): straight to the PIN; the number is saved as not verified.
+                setPhoneTried(true)
+                if (!phoneOk) throw new Error(phoneProblem(dialCountry, number, t, lang))
+                setSignupToken(human.token)
+                return go('pin')
+              }
               await startCheck(forgot ? 'reset' : 'signup')
               go(forgot ? 'forgotVerify' : 'verify')
             })
@@ -304,7 +315,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
         >
           {!forgot && <p className="kicker">{kicker(2)}</p>}
           <h1 className="serif h1">{t(forgot ? 'forgot.title' : 'phone.title')}</h1>
-          <p className="muted">{t(forgot ? 'forgot.intro' : 'phone.intro')}</p>
+          <p className="muted">{t(forgot ? 'forgot.intro' : phoneCheck === 'off' ? 'phone.introNoCheck' : 'phone.intro')}</p>
           <PhoneField
             label={t('phone.label')}
             country={dialCountry}
@@ -348,7 +359,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
         button={t('pin.create')}
         onSave={async (newPin) => {
           const r = await api<{ session: ServerSession }>('signup', {
-            challengeId,
+            ...(phoneCheck === 'off' ? { phone, turnstileToken: signupToken } : { challengeId }),
             role,
             name,
             workshop: studio,
@@ -411,7 +422,11 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
         <button className="btn primary" disabled={busy} type="submit">
           {busy ? t('signin.busy') : t('signin.button')}
         </button>
-        <button type="button" className="link small center" onClick={() => go('forgot')}>
+        <button
+          type="button"
+          className="link small center"
+          onClick={() => (phoneCheck === 'off' ? setError(t('forgot.paused')) : go('forgot'))}
+        >
           {t('signin.forgot')}
         </button>
         <p className="switch">

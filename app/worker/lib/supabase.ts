@@ -17,6 +17,8 @@ export interface SecretsEnv {
   WHATSAPP_BUSINESS_NUMBER?: string
   TURNSTILE_SITE_KEY?: string
   TURNSTILE_SECRET_KEY?: string
+  /** "whatsapp" or "off" (AD-41). Anything else counts as "whatsapp". */
+  PHONE_CHECK?: string
 }
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
@@ -122,6 +124,7 @@ export function supabaseStore(db: SupabaseClient): Store {
           p_workshop: a.workshop,
           p_specialties: a.specialties,
           p_terms_version: a.termsVersion,
+          p_phone_verified: a.phoneVerified,
         }),
         'createAccountRows',
       )
@@ -229,6 +232,7 @@ export function makeDeps(env: SecretsEnv): Deps | null {
       metaVerifyToken: env.META_VERIFY_TOKEN ?? '',
       whatsappNumber: (env.WHATSAPP_BUSINESS_NUMBER ?? '').replace(/\D/g, ''),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '',
+      phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
     },
   }
 }
