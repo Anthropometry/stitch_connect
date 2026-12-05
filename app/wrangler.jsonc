@@ -20,7 +20,7 @@
     // Public values for M1, filled in during the owner's setup (SETUP.md §4):
     // the WhatsApp business (test) number that people message, and the Turnstile site key.
     "WHATSAPP_BUSINESS_NUMBER": "",
-    "TURNSTILE_SITE_KEY": ""
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGg2MR0n8Oe5AG2n"
   }
   // Secrets (never here): SUPABASE_SECRET_KEY, PIN_PEPPER, META_APP_SECRET, META_VERIFY_TOKEN,
   // META_ACCESS_TOKEN, META_PHONE_NUMBER_ID, TURNSTILE_SECRET_KEY, set with `npx.cmd wrangler secret put`.
