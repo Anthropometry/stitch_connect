@@ -41,7 +41,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 - [x] Supabase project created (`ntrcppaqtisomiwteycd`); the owner's Cloudflare account will be used (AD-38).
 - [ ] **Meta test number access** (needed in M1, not M0). Claude writes a step-by-step guide in M0. The owner enters every credential directly into the dashboards or the Worker secret store, never into chat.
 
-### M0: Setup and CI
+### M0: Setup and CI ✅ (done 2026-12-05: PR #1 merged, deployed to stitch-connect.patience-sombang.workers.dev)
 
 **Depends on:** approval of this roadmap.
 
