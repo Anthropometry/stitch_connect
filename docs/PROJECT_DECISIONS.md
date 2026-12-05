@@ -58,7 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
-| AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); checked at set widths before every release | Approved (owner requirement, 2026-12-05) |
+| AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); tablets and computers get their own responsive layout, not a phone-sized column; it turns upright or sideways; checked at set sizes before every release | Approved (owner requirement, 2026-12-05; tablet layout and rotation 2026-12-05) |
 | AD-41 | **WhatsApp check on hold:** open sign-up for testers, numbers marked "not verified", forgot PIN and change number paused; one switch (`PHONE_CHECK`) turns it back on | Approved (owner, 2026-12-05); **must be reversed before release to other testers** |
 | AD-40 | Roles: one role at sign-up; the role step stays at sign-in; a second role only via Profile; tailor verification method open (OPEN-08) | Approved (owner, 2026-12-05) |
 | AD-39 | **Design fidelity:** the new app reproduces the Figma Make design exactly: verbatim CSS, same markup and class names, same images and copy, verified side by side | Approved (owner, 2026-12-02) |
@@ -292,10 +292,10 @@
 - **Context:** Owner: "the application should be able to adjust to the screen of the device accessing it". It had not been written down as a requirement.
 - **Decision:**
   - **Phones** (narrowest supported width 320 px, e.g. small Android phones; up to large phones about 430 px): the app fills the screen width. Nothing is cut off, there is no sideways scrolling, and buttons stay at least 44 px tall.
-  - **Tablets and computers:** the app keeps the prototype's phone-width column (max 480 px) centred on the page, exactly as the Figma prototype does (AD-39).
+  - **Tablets and computers (768 px and wider):** owner: "what does a responsive screen mean. That is what I want". The layout rearranges to use the whole screen instead of the prototype's phone-width column: the welcome photo and text sit side by side; other screens fill the width with their content in a centred column wide enough to read; the two role cards sit side by side; pop-up sheets become a centred dialog. Colours, fonts, images and wording stay the prototype's. This is the one deliberate exception to AD-39, which still applies in full to phones.
+  - **Rotation:** owner chose "Allow both". The installed app turns upright and sideways (manifest `orientation: any`); phones turned sideways (e.g. 812 × 375) use the wide layout.
   - **Device details:** iPhone notch and home-bar areas are respected; heights use `dvh`, so the browser bars don't hide buttons. Typing must not make the page zoom (form text ≥ 16 px where the prototype allows).
-- **Verification (T-F-27):** before each release, every new or changed screen is checked at **320, 360, 375, 390 and 430 px** (phones), **768 px** (tablet) and **1280 px** (computer): no sideways scrolling, nothing overlapping or cut off. Automated checks run in CI once Playwright end-to-end tests are added (M7). Until then the check is run in the browser and noted in the pull request.
-- **Open:** whether tablets and computers should later get their own wider layout instead of the centred phone column. That would be a new design beyond the prototype.
+- **Verification (T-F-27):** before each release, every new or changed screen is checked at **320, 360, 375, 390 and 430 px** (phones), **812 × 375** (phone sideways), **768 × 1024** and **1024 × 768** (tablet upright and sideways) and **1280 px** (computer): no sideways scrolling, nothing overlapping or cut off. Automated checks run in CI once Playwright end-to-end tests are added (M7). Until then the check is run in the browser and noted in the pull request.
 - **Status:** approved (owner requirement).
 
 ### AD-41: WhatsApp ownership check on hold (temporary)

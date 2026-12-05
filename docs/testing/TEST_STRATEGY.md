@@ -68,7 +68,7 @@ Ids `T-F-xx` are functional tests. Each feature spec, written before code, refin
 | T-F-23 | Push notifications (P13) | New message → push on Android Chrome and installed iPhone PWA | Manual device test |
 | T-F-24 | Terms, privacy and data settings (AD-34/35/36) | The "I have read the Privacy Policy and Terms of Use" box starts unticked. Continue is disabled until it is ticked. Exit leaves sign-up with no account created. On continue, the accepted version is stored. "Keep my photos" starts unticked; stored photos are deleted with the account | RLS + component + integration |
 | T-F-25 | Admin (P15) | Admin can hide listings, suspend users and see counts; cannot read private chats unless a report is attached | RLS + component |
-| T-F-27 | Fits every screen (AD-42) | At 320, 360, 375, 390, 430 px (phones), 768 px (tablet) and 1280 px (computer): no sideways scrolling, nothing cut off or overlapping, buttons ≥ 44 px tall. Phones fill the width; larger screens show the centred phone column as in the prototype | Browser check per PR now; Playwright viewport tests in CI from M7 |
+| T-F-27 | Fits every screen (AD-42) | At 320, 360, 375, 390, 430 px (phones), 812 × 375 (phone sideways), 768 × 1024 and 1024 × 768 (tablet) and 1280 px (computer): no sideways scrolling, nothing cut off or overlapping, buttons ≥ 44 px tall, form text ≥ 16 px. Phones match the prototype; 768 px and wider use the responsive layout (AD-42) | Browser check per PR now; Playwright viewport tests in CI from M7 |
 | T-F-26 | Install and offline | Installs on Android and iPhone; the app shell opens offline with a clear "offline" state | Manual + Lighthouse PWA checks |
 
 ---
