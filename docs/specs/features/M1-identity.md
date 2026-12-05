@@ -1,6 +1,6 @@
 # M1: Identity and account
 
-**Status:** draft, awaiting owner approval <!-- draft | approved | built | verified — only the owner sets "approved" -->
+**Status:** approved by the owner, 2026-12-05, with changes: **the role step stays at sign-in** (D1 withdrawn), a second role is added **only from Profile**, the terms box goes on *About you*, chat language is EN/FR, photos come in M2, and the in-app legal text is the English drafts for testing <!-- draft | approved | built | verified — only the owner sets "approved" -->
 **Milestone:** M1 (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m1-identity`
 **Implements:** F1–F6 · AD-15 (phone + PIN), AD-16 (WhatsApp check: user sends us the code), AD-17 (Meta test number), AD-34 (terms checkbox + Exit), AD-39 (design fidelity) · spec P2, P3, P7, P12, P20, P23 · feedback FB-T8, FB-T9, FB-T10, FB-C4/AD (change number with PIN + code), FB-C5
@@ -46,9 +46,9 @@ Each screen is compared side by side with `/reference/` at 375 × 812 before the
 
 ### 1.2 Sign-in
 
-**Welcome → Sign in** ("Welcome back": phone + PIN, "Forgot PIN?", "New here? Create an account").
+**Welcome → Role ("Sign in as": I need a tailor / I am a tailor) → Sign in** ("Welcome back": phone + PIN, "Forgot PIN?", "New here? Create an account"). This is **exactly as in the prototype** (owner, 2026-12-05).
 
-- **D1:** there is no role step before sign-in. One account can be both client and tailor (P2), so the app opens the role the person last used.
+- **Role check after the PIN.** Every account starts with **one** role, the one chosen at sign-up. If the PIN is right but the account doesn't have the role chosen (e.g. a client picks "I am a tailor"), the person is signed in and told: "This account is a client account. To also work as a tailor, add a tailor profile in Profile." This message appears **only after a correct PIN**, so it reveals nothing to someone guessing numbers.
 - **D6:** every failed sign-in shows one message: **"Check your phone number and PIN and try again."** (FB-T9). After 5 failures: "Too many attempts. Try again in N minutes."
 
 ### 1.3 Forgot PIN
@@ -80,13 +80,13 @@ The real home tabs (Tailors / Workshop …) arrive in M2. In M1, signing in open
 | FB-T8 | **Save changes** shows "Saving…" then **"Profile saved"** or the error **right under the button**. Fields with a problem are marked where they are, and the form returns to view state after saving. Accounts missing a location are asked to complete it | FB-T8 |
 | D8 | **Change number** needs the **current PIN**, then **Verify on WhatsApp** from the new number. The old number is notified, and other devices are signed out | AD-36 / P23 |
 | D9 | **Interface language** (English / Français) and **Units** (cm / in) rows | AD-07, P7 |
-| D10 | **Also use Stitch Connect as a tailor / as a client**: adds the second role (a tailor fills workshop, place and specialties). With both roles, a switch at the top of Profile | P2 |
+| D10 | **Add a second role from Profile only:** "Also use Stitch Connect as a tailor" (fills workshop, place and specialties) or "…as a client" (measurement set). Nobody gets two roles automatically. With two roles, a switch at the top of Profile. **Tailor accounts are self-declared in M1; how tailors are verified is an open owner decision (OPEN-08, AD-40)** | P2, owner 2026-12-05 |
 | D11 | **Delete account** at the bottom: confirm with PIN → deleted → back to Welcome | FB-C5 |
 | D12 | **Profile and cover photos come in M2.** File storage is built there. Until then the prototype's initials avatar shows | Roadmap |
 
 ### 1.6 Deliberate differences from the prototype (D-list)
 
-- **D1:** no role step at sign-in (P2).
+- ~~D1: no role step at sign-in~~: **withdrawn by the owner.** The role step stays, as in the prototype.
 - **D2:** Verify on WhatsApp replaces "Enter verification code" (AD-16).
 - **D3:** **"I have read the Privacy Policy and Terms of Use."** checkbox, unticked, at the bottom of *About you*. Both document names are links that open them in an in-app sheet. **Continue** works only when the box is ticked. **Exit** returns to Welcome and saves nothing (AD-34).
 - **D4:** default country **Cameroon (+237)** everywhere a country is chosen (FB-T10). The prototype guessed from the phone, falling back to Ghana.

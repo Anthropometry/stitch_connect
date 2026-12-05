@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-40 | Roles: one role at sign-up; the role step stays at sign-in; a second role only via Profile; tailor verification method open (OPEN-08) | Approved (owner, 2026-12-05) |
 | AD-39 | **Design fidelity:** the new app reproduces the Figma Make design exactly: verbatim CSS, same markup and class names, same images and copy, verified side by side | Approved (owner, 2026-12-02) |
 
 > **2026-12-02:** The owner approved the architecture ("let us move on"). All entries marked *Proposed* above are now **approved** (AD-06, 07, 08, 12, 14, 15, 20, 24, 25).
@@ -284,6 +285,16 @@
   5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
+
+### AD-40: Roles and tailor trust
+- **Context:** The owner does not want every person to automatically hold both client and tailor roles. Tailors should eventually be verifiable as real tailors.
+- **Decision:**
+  - Each account starts with the one role chosen at sign-up.
+  - The prototype's role step stays at sign-in.
+  - A second role is added only deliberately, from Profile.
+  - In M1, tailor accounts are **self-declared**.
+- **Open (OPEN-08):** how a tailor is verified (options in the M1 discussion: admin check of a shop photo or short WhatsApp video call → "Verified" badge; vouching by a tailors' association; business registration; later, client reviews). Decide before public launch. The admin side fits M6.
+- **Status:** approved (owner, 2026-12-05). Refines P2.
 
 ---
 
