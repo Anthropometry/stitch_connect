@@ -1,0 +1,97 @@
+/**
+ * Everything the M1 routes need from the outside world, behind small interfaces so the routes
+ * can be tested with in-memory fakes (worker/test/fakes.ts). Real implementations: supabase.ts.
+ */
+import type { Place, Role } from './validate'
+
+export type Purpose = 'signup' | 'reset' | 'change'
+
+export interface Challenge {
+  id: string
+  phone: string
+  purpose: Purpose
+  code_hash: string
+  created_at: string
+  expires_at: string
+  confirmed_at: string | null
+  used_at: string | null
+}
+
+export interface ProfileRow {
+  id: string
+  phone: string
+  is_client: boolean
+  is_tailor: boolean
+}
+
+export interface Store {
+  createChallenge(c: { phone: string; purpose: Purpose; codeHash: string; ipHash: string; expiresAt: string }): Promise<string>
+  /** Challenges created since `sinceIso` for this phone or this IP hash. */
+  recentChallenges(by: { phone?: string; ipHash?: string }, sinceIso: string): Promise<{ created_at: string }[]>
+  getChallenge(id: string): Promise<Challenge | null>
+  /** Open (unconfirmed, unexpired) challenge for this phone and code, newest first. */
+  findOpenChallenge(phone: string, codeHash: string, nowIso: string): Promise<Challenge | null>
+  confirmChallenge(id: string, nowIso: string): Promise<void>
+  /** Marks a confirmed, unused, fresh challenge of this purpose as used. Returns its phone, or null. */
+  useChallenge(id: string, purpose: Purpose, confirmedAfterIso: string, nowIso: string): Promise<string | null>
+  deleteOldChallenges(beforeIso: string): Promise<void>
+
+  guardGet(key: string): Promise<{ failures: number; locked_until: string | null } | null>
+  guardSet(key: string, failures: number, lockedUntil: string | null): Promise<void>
+  guardClear(key: string): Promise<void>
+
+  profileByPhone(phone: string): Promise<ProfileRow | null>
+  profileById(id: string): Promise<ProfileRow | null>
+  createAccountRows(a: {
+    id: string
+    phone: string
+    role: Role
+    name: string
+    place: Place
+    genderSet: 'female' | 'male' | null
+    chatLanguage: 'en' | 'fr'
+    uiLanguage: 'en' | 'fr'
+    workshop: string
+    specialties: string[]
+    termsVersion: string
+  }): Promise<void>
+  updateProfile(id: string, patch: Partial<{ phone: string; last_role: Role; last_seen_at: string }>): Promise<void>
+  audit(actor: string | null, action: string, detail?: Record<string, unknown>): Promise<void>
+  revokeInactive(days: number): Promise<number>
+}
+
+export interface Session {
+  access_token: string
+  refresh_token: string
+  expires_in: number
+  expires_at?: number
+}
+
+export interface AuthService {
+  signIn(email: string, password: string): Promise<{ session: Session; userId: string } | null>
+  /** Creates a confirmed user; 'exists' when the login id is taken. */
+  createUser(email: string, password: string): Promise<string | 'exists'>
+  updateUser(userId: string, patch: { email?: string; password?: string }): Promise<void>
+  deleteUser(userId: string): Promise<void>
+  /** The user id behind a valid access token, or null. */
+  userIdFromToken(accessToken: string): Promise<string | null>
+  /** Ends every other session of this user, keeping the one behind `accessToken`. */
+  signOutOthers(accessToken: string): Promise<void>
+}
+
+export interface Deps {
+  store: Store
+  auth: AuthService
+  /** Cloudflare Turnstile check; false when missing, invalid or not configured. */
+  human(token: unknown, ip: string): Promise<boolean>
+  /** Sends a free-form WhatsApp reply (only inside the 24 h window). Never throws. */
+  whatsapp(to: string, text: string): Promise<void>
+  now(): Date
+  config: {
+    pepper: string
+    metaAppSecret: string
+    metaVerifyToken: string
+    whatsappNumber: string
+    turnstileSiteKey: string
+  }
+}

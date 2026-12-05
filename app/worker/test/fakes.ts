@@ -1,0 +1,161 @@
+/** In-memory stand-ins for Store and AuthService, for route tests. No network, no real data. */
+import type { AuthService, Challenge, Deps, ProfileRow, Session, Store } from '../lib/deps'
+
+export class MemoryStore implements Store {
+  challenges: (Challenge & { ip_hash: string })[] = []
+  guard = new Map<string, { failures: number; locked_until: string | null }>()
+  profiles: (ProfileRow & { last_role?: string; last_seen_at?: string; extra?: unknown })[] = []
+  audits: { actor: string | null; action: string }[] = []
+  failNextAccount = false
+  revoked = 0
+  constructor(private clock: () => Date) {}
+
+  async createChallenge(c: { phone: string; purpose: Challenge['purpose']; codeHash: string; ipHash: string; expiresAt: string }) {
+    const id = crypto.randomUUID()
+    this.challenges.push({
+      id,
+      phone: c.phone,
+      purpose: c.purpose,
+      code_hash: c.codeHash,
+      ip_hash: c.ipHash,
+      created_at: this.clock().toISOString(),
+      expires_at: c.expiresAt,
+      confirmed_at: null,
+      used_at: null,
+    })
+    return id
+  }
+  async recentChallenges(by: { phone?: string; ipHash?: string }, sinceIso: string) {
+    return this.challenges
+      .filter((c) => c.created_at > sinceIso && (!by.phone || c.phone === by.phone) && (!by.ipHash || c.ip_hash === by.ipHash))
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      .map((c) => ({ created_at: c.created_at }))
+  }
+  async getChallenge(id: string) {
+    return this.challenges.find((c) => c.id === id) ?? null
+  }
+  async findOpenChallenge(phone: string, codeHash: string, nowIso: string) {
+    return (
+      [...this.challenges]
+        .reverse()
+        .find((c) => c.phone === phone && c.code_hash === codeHash && !c.confirmed_at && c.expires_at > nowIso) ?? null
+    )
+  }
+  async confirmChallenge(id: string, nowIso: string) {
+    const c = this.challenges.find((x) => x.id === id)
+    if (c) c.confirmed_at = nowIso
+  }
+  async useChallenge(id: string, purpose: Challenge['purpose'], confirmedAfterIso: string, nowIso: string) {
+    const c = this.challenges.find((x) => x.id === id)
+    if (!c || c.purpose !== purpose || c.used_at || !c.confirmed_at || c.confirmed_at <= confirmedAfterIso) return null
+    c.used_at = nowIso
+    return c.phone
+  }
+  async deleteOldChallenges(beforeIso: string) {
+    this.challenges = this.challenges.filter((c) => c.expires_at >= beforeIso)
+  }
+  async guardGet(key: string) {
+    return this.guard.get(key) ?? null
+  }
+  async guardSet(key: string, failures: number, lockedUntil: string | null) {
+    this.guard.set(key, { failures, locked_until: lockedUntil })
+  }
+  async guardClear(key: string) {
+    this.guard.delete(key)
+  }
+  async profileByPhone(phone: string) {
+    return this.profiles.find((p) => p.phone === phone) ?? null
+  }
+  async profileById(id: string) {
+    return this.profiles.find((p) => p.id === id) ?? null
+  }
+  async createAccountRows(a: Parameters<Store['createAccountRows']>[0]) {
+    if (this.failNextAccount) {
+      this.failNextAccount = false
+      throw new Error('db down')
+    }
+    this.profiles.push({ id: a.id, phone: a.phone, is_client: a.role === 'client', is_tailor: a.role === 'tailor', extra: a })
+  }
+  async updateProfile(id: string, patch: Record<string, unknown>) {
+    const p = this.profiles.find((x) => x.id === id)
+    if (p) Object.assign(p, patch)
+  }
+  async audit(actor: string | null, action: string) {
+    this.audits.push({ actor, action })
+  }
+  async revokeInactive() {
+    return this.revoked
+  }
+}
+
+export class FakeAuth implements AuthService {
+  users = new Map<string, { id: string; email: string; password: string }>()
+  tokens = new Map<string, string>() // access token → user id
+  signedOutOthers: string[] = []
+  private n = 0
+
+  async signIn(email: string, password: string) {
+    const u = [...this.users.values()].find((x) => x.email === email)
+    if (!u || u.password !== password) return null
+    const token = `tok-${++this.n}`
+    this.tokens.set(token, u.id)
+    const session: Session = { access_token: token, refresh_token: `ref-${this.n}`, expires_in: 3600 }
+    return { session, userId: u.id }
+  }
+  async createUser(email: string, password: string) {
+    if ([...this.users.values()].some((u) => u.email === email)) return 'exists' as const
+    const id = crypto.randomUUID()
+    this.users.set(id, { id, email, password })
+    return id
+  }
+  async updateUser(userId: string, patch: { email?: string; password?: string }) {
+    const u = this.users.get(userId)
+    if (u) Object.assign(u, patch)
+  }
+  async deleteUser(userId: string) {
+    this.users.delete(userId)
+  }
+  async userIdFromToken(token: string) {
+    const id = this.tokens.get(token)
+    return id && this.users.has(id) ? id : null
+  }
+  async signOutOthers(token: string) {
+    const keep = this.tokens.get(token)
+    for (const [t, id] of this.tokens) if (id === keep && t !== token) this.tokens.delete(t)
+    this.signedOutOthers.push(token)
+  }
+}
+
+export function fakeDeps(overrides: Partial<Deps> = {}) {
+  let now = new Date('2026-12-05T10:00:00Z')
+  const clock = () => now
+  const store = new MemoryStore(clock)
+  const auth = new FakeAuth()
+  const sent: { to: string; text: string }[] = []
+  const deps: Deps = {
+    store,
+    auth,
+    human: async (token) => token === 'human-ok',
+    whatsapp: async (to, text) => {
+      sent.push({ to, text })
+    },
+    now: clock,
+    config: {
+      pepper: 'test-pepper',
+      metaAppSecret: 'meta-secret',
+      metaVerifyToken: 'verify-me',
+      whatsappNumber: '15550001234',
+      turnstileSiteKey: 'site-key',
+    },
+    ...overrides,
+  }
+  return {
+    deps,
+    store,
+    auth,
+    sent,
+    advance: (ms: number) => {
+      now = new Date(now.getTime() + ms)
+    },
+  }
+}

@@ -7,6 +7,24 @@ import { App } from './App'
 import { SPLASH_MS } from './features/welcome/Splash'
 import { SLIDE_MS, SLIDES } from './features/welcome/slides'
 
+// Signed-out visitor: the session loads instantly with no account (M1 SessionProvider).
+vi.mock('./lib/supabase', () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    rpc: async () => ({ data: null, error: null }),
+  },
+}))
+
+/** Moves the clock while letting the session finish loading (promises). */
+const tick = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
 const renderAt = (path: string) => {
   const { hook } = memoryLocation({ path })
   return render(
@@ -17,9 +35,9 @@ const renderAt = (path: string) => {
 }
 
 /** Opens the app and lets the 1.7 s splash finish. */
-const openApp = (path = '/') => {
+const openApp = async (path = '/') => {
   renderAt(path)
-  act(() => vi.advanceTimersByTime(SPLASH_MS))
+  await tick(SPLASH_MS)
 }
 
 const visiblePhoto = () => document.querySelector<HTMLImageElement>('.welcome-photo .slide.on')
@@ -34,26 +52,26 @@ afterEach(() => {
 })
 
 describe('splash (prototype parity)', () => {
-  it('shows the logo first, then the welcome screen after 1.7 s', () => {
+  it('shows the logo first, then the welcome screen after 1.7 s', async () => {
     renderAt('/')
     expect(document.querySelector('.splash img')?.getAttribute('src')).toBe('/brand/stitch-logo.png')
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
-    act(() => vi.advanceTimersByTime(SPLASH_MS))
+    await tick(SPLASH_MS)
     expect(document.querySelector('.splash')).toBeNull()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tailors and clients,together.')
   })
 })
 
 describe('welcome screen (prototype parity)', () => {
-  it('has the prototype title and both buttons', () => {
-    openApp()
+  it('has the prototype title and both buttons', async () => {
+    await openApp()
     expect(screen.getByRole('heading', { level: 1 }).querySelector('i')?.textContent).toBe('together.')
     expect(screen.getByRole('link', { name: 'Create an account' }).className).toBe('btn primary')
     expect(screen.getByRole('link', { name: 'Sign in' }).className).toBe('btn ghost')
   })
 
-  it('shows all five carousel photos in the prototype order, the first one on screen', () => {
-    openApp()
+  it('shows all five carousel photos in the prototype order, the first one on screen', async () => {
+    await openApp()
     const imgs = [...document.querySelectorAll<HTMLImageElement>('.welcome-photo .slide')]
     expect(imgs.map((i) => i.getAttribute('src'))).toEqual(SLIDES.map((s) => s.src))
     expect(visiblePhoto()?.getAttribute('src')).toBe('/carousel/carousel-1.jpg')
@@ -64,8 +82,8 @@ describe('welcome screen (prototype parity)', () => {
     expect(imgs.filter((i) => i.getAttribute('aria-hidden') === 'true')).toHaveLength(4)
   })
 
-  it('moves to the next photo every 4.5 s and wraps around', () => {
-    openApp()
+  it('moves to the next photo every 4.5 s and wraps around', async () => {
+    await openApp()
     act(() => vi.advanceTimersByTime(SLIDE_MS))
     expect(visiblePhoto()?.getAttribute('src')).toBe('/carousel/carousel-2.jpg')
     expect(document.querySelector('.slide-line')?.textContent).toBe('Measured with care, fitted in person')
@@ -78,15 +96,15 @@ describe('welcome screen (prototype parity)', () => {
     expect(visiblePhoto()?.getAttribute('src')).toBe('/carousel/carousel-1.jpg')
   })
 
-  it('a dot jumps straight to its photo', () => {
-    openApp()
+  it('a dot jumps straight to its photo', async () => {
+    await openApp()
     fireEvent.click(screen.getByRole('button', { name: 'Show photo 4' }))
     expect(visiblePhoto()?.getAttribute('src')).toBe('/carousel/carousel-4.jpg')
     expect(document.querySelector('.slide-dots button.on')).toBe(screen.getByRole('button', { name: 'Show photo 4' }))
   })
 
-  it('pauses while the app is hidden and resumes when shown', () => {
-    openApp()
+  it('pauses while the app is hidden and resumes when shown', async () => {
+    await openApp()
     const setVisibility = (state: string) => {
       Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
       act(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -101,8 +119,8 @@ describe('welcome screen (prototype parity)', () => {
 })
 
 describe('English / French (AD-07)', () => {
-  it('switches to French, translating captions, and remembers it', () => {
-    openApp()
+  it('switches to French, translating captions, and remembers it', async () => {
+    await openApp()
     fireEvent.click(screen.getByRole('button', { name: 'Français' }))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tailleurs et clients,ensemble.')
     expect(document.querySelector('.slide-tag')?.textContent).toBe('Pour les tailleurs')
@@ -110,20 +128,14 @@ describe('English / French (AD-07)', () => {
     expect(document.documentElement.lang).toBe('fr')
 
     cleanup()
-    openApp()
+    await openApp()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tailleurs et clients,ensemble.')
   })
 })
 
 describe('other addresses', () => {
-  it('sign-up and sign-in say they arrive in M1, with a way back', () => {
-    openApp('/join')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Coming in the next update')
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/')
-  })
-
-  it('unknown addresses show the not-found screen', () => {
-    openApp('/no-such-page')
+  it('unknown addresses show the not-found screen', async () => {
+    await openApp('/no-such-page')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Page not found')
     expect(screen.getByRole('link', { name: 'Back to home' }).getAttribute('href')).toBe('/')
   })

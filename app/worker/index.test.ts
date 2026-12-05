@@ -14,7 +14,7 @@ const env: Env = {
 }
 
 const call = (path: string, init?: RequestInit) =>
-  worker.fetch(new Request(ORIGIN + path, init) as never, env)
+  worker.fetch(new Request(ORIGIN + path, init) as never, env, { waitUntil: () => {} } as unknown as ExecutionContext)
 
 const expectSecurityHeaders = (res: Response) => {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(res.headers.get(name), name).toBe(value)

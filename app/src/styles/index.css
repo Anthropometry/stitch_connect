@@ -2,6 +2,24 @@
 /* The prototype's own stylesheet, verbatim (AD-39). Ported screens use its classes. */
 @import './stitchflow.css';
 
+/*
+ * New elements with no prototype equivalent (AD-39: new pieces follow the prototype's look).
+ */
+.sf .turnstile:empty { display: none; }
+.sf .turnstile { display: flex; justify-content: center; margin: 4px 0; }
+.sf .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.sf .check .link { display: inline; font-size: inherit; }
+.sf .legal-sheet { max-height: 78dvh; overflow-y: auto; }
+.sf .legal-doc { font-size: 14px; line-height: 1.6; color: var(--ink); }
+.sf .legal-doc h3 { font-size: 15px; font-weight: 700; margin: 14px 0 4px; }
+.sf .legal-doc p, .sf .legal-doc ul { margin: 0 0 10px; }
+.sf .legal-doc ul { padding-left: 18px; list-style: disc; }
+.sf .legal-doc hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.sf .legal-table p { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+
 /* Page around the app, as in the prototype's layout (body: min-h-screen bg-white text-zinc-950 antialiased). */
 body {
   min-height: 100vh;
