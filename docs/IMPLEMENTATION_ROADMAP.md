@@ -21,6 +21,7 @@ These rules come from the owner's brief and the anthro-collect way of working.
    - decisions needed;
    - what to test on the phone.
 6. Any discovery that conflicts with an approved decision becomes a **proposed** entry in `PROJECT_DECISIONS.md` before work continues.
+7. **No prototype detail is missed** (owner, 2026-12-05): each milestone spec lists its items from `specs/PROTOTYPE_INVENTORY.md`, and the milestone is finished only when they are ticked or changed by a recorded owner decision.
 
 ---
 
