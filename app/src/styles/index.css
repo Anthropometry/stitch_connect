@@ -1,5 +1,11 @@
 @import 'tailwindcss';
-/* The prototype's own stylesheet, verbatim (AD-39). Ported screens use its classes. */
+/*
+ * The prototype's two stylesheets, verbatim and in the prototype's order (AD-39):
+ * 1. its global stylesheet (some rules leak into the live screens),
+ * 2. its own screen stylesheet (the `.sf` rules). Ported screens use these classes.
+ * The page body uses the prototype's Tailwind classes (see index.html).
+ */
+@import './prototype-global.css';
 @import './stitchflow.css';
 
 /*
@@ -19,11 +25,3 @@
 .sf .legal-doc ul { padding-left: 18px; list-style: disc; }
 .sf .legal-doc hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .sf .legal-table p { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
-
-/* Page around the app, as in the prototype's layout (body: min-h-screen bg-white text-zinc-950 antialiased). */
-body {
-  min-height: 100vh;
-  background: #fff;
-  color: var(--color-zinc-950);
-  -webkit-font-smoothing: antialiased;
-}

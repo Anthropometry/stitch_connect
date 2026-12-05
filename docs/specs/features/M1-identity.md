@@ -78,7 +78,7 @@ The real home tabs (Tailors / Workshop …) arrive in M2. In M1, signing in open
 | ID | Change | Source |
 |---|---|---|
 | FB-T8 | **Save changes** shows "Saving…" then **"Profile saved"** or the error **right under the button**. Fields with a problem are marked where they are, and the form returns to view state after saving. Accounts missing a location are asked to complete it | FB-T8 |
-| D8 | **Change number** needs the **current PIN**, then **Verify on WhatsApp** from the new number. The old number is notified, and other devices are signed out | AD-36 / P23 |
+| D8 | **Change number** needs the **current PIN**, then **Verify on WhatsApp** from the new number. Other devices are signed out (old-number notice: see D15) | AD-36 / P23 |
 | D9 | **Interface language** (English / Français) and **Units** (cm / in) rows | AD-07, P7 |
 | D10 | **Add a second role from Profile only:** "Also use Stitch Connect as a tailor" (fills workshop, place and specialties) or "…as a client" (measurement set). Nobody gets two roles automatically. With two roles, a switch at the top of Profile. **Tailor accounts are self-declared in M1; how tailors are verified is an open owner decision (OPEN-08, AD-40)** | P2, owner 2026-12-05 |
 | D11 | **Delete account** at the bottom: confirm with PIN → deleted → back to Welcome | FB-C5 |
@@ -94,6 +94,9 @@ The real home tabs (Tailors / Workshop …) arrive in M2. In M1, signing in open
 - **D6:** generic sign-in error (FB-T9).
 - **D7:** "Language you chat in" offers **English and Français** (P12: translation EN↔FR at launch). The prototype listed 12 languages.
 - **D8–D12:** Profile changes above.
+- **D13:** Cameroonian placeholders: city "Douala" (prototype "Accra"); area "Akwa, Bonapriso, Bastos…" (prototype "Osu, Madina, Adum…").
+- **D14 (found while building):** the prototype's **global** stylesheet affects the live screens (padding on `.page` and `.topbar`), so it is ported verbatim too (AD-39). Without it the screens were 16 px wider than the prototype's.
+- **D15 (found while building):** **old number not notified** on change number. A WhatsApp message to the old number would be business-initiated (outside the free 24-hour window), so it would need a paid template. The change is recorded in the audit log instead, and every other device is signed out.
 
 ---
 

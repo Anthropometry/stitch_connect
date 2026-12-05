@@ -68,7 +68,10 @@ jobs:
         run: npm run build
 
       - name: No secret keys in the built app (SEC-21)
+        # Looks for real key values: a Supabase secret key (sb_secret_ + its characters) or any
+        # embedded JWT (legacy service_role keys are JWTs). The bare prefix "sb_secret_" appears in
+        # supabase-js's own key-format check and is not a key.
         run: |
-          if grep -rlE "service_role|sb_secret_" dist; then
+          if grep -rlE "sb_secret_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\." dist; then
             echo "::error::A secret key pattern was found in the built app"; exit 1
           fi
