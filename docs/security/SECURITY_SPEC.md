@@ -204,6 +204,7 @@ Every release must pass these, recorded in the pull request template:
 
 - [ ] CI green: typecheck, lint (incl. no `dangerouslySetInnerHTML`), unit, RLS matrix, Worker tests, `npm audit`, gitleaks.
 - [ ] Every new table has RLS and tests (T-SEC-01).
+- [ ] New or changed screens checked at 320–430, 768 and 1280 px: no sideways scrolling or cut-off content (AD-42, T-F-27).
 - [ ] New `/api` routes: input validation, size cap, auth, rate limit, generic errors, no personal-data logging.
 - [ ] Headers test passes (T-SEC-20).
 - [ ] No new third-party host in CSP or network calls without a decision entry.

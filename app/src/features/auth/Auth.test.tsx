@@ -107,6 +107,9 @@ describe('sign-in (prototype steps, D6)', () => {
   it('shows one generic message whatever went wrong', async () => {
     replies.login = { status: 401, body: { error: 'signin' } }
     renderAuth('signin')
+    // Like a real person: settings finish loading while the role step is on screen.
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 30))
     click('Continue')
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
@@ -190,6 +193,68 @@ describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {
     toDetails()
     const select = screen.getByLabelText('Language you chat in') as HTMLSelectElement
     expect([...select.options].map((o) => o.value)).toEqual(['en', 'fr'])
+  })
+})
+
+describe('bot check (Turnstile) appears on the step that needs it', () => {
+  // Regression: the check was created only when the role step first showed, so on
+  // "Welcome back" there was no check and sign-in was refused (found on the owner's iPhone).
+  let rendered: HTMLElement[]
+  beforeEach(() => {
+    rendered = []
+    replies.config = { status: 200, body: { turnstileSiteKey: 'site', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
+    window.turnstile = {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => {
+        rendered.push(el)
+        ;(opts.callback as (t: string) => void)('token-from-turnstile')
+        return 'w1'
+      },
+      reset: () => {},
+      remove: () => {},
+    }
+  })
+  afterEach(() => {
+    delete window.turnstile
+  })
+
+  it('sign-in: the check is created on "Welcome back" and its token is sent', async () => {
+    replies.login = { status: 401, body: { error: 'signin' } }
+    renderAuth('signin')
+    // Like a real person: settings finish loading while the role step is on screen.
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 30))
+    click('Continue')
+    await waitFor(() => expect(rendered).toHaveLength(1))
+    expect(rendered[0].isConnected).toBe(true)
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
+    click('Sign in')
+    await screen.findByText('Check your phone number and PIN and try again.')
+    expect(calls.find((c) => c.path === 'login')?.body).toMatchObject({ turnstileToken: 'token-from-turnstile' })
+  })
+
+  it('sign-up: the check is created on the number step and its token reaches sign-up', async () => {
+    replies.signup = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } } }
+    renderAuth('signup')
+    // Like a real person: settings finish loading while the role step is on screen.
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 30))
+    click('Continue')
+    type('Your name', 'Awa Client')
+    fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Littoral' } })
+    type('City or town', 'Douala')
+    fireEvent.click(screen.getByRole('radio', { name: 'Woman' }))
+    fireEvent.click(screen.getByRole('checkbox'))
+    click('Continue')
+    await waitFor(() => expect(rendered).toHaveLength(1))
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    click('Continue')
+    await screen.findByRole('heading', { name: 'Set your PIN' })
+    fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
+    fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
+    click('Create account')
+    await waitFor(() => expect(calls.some((c) => c.path === 'signup')).toBe(true))
+    expect(calls.find((c) => c.path === 'signup')?.body).toMatchObject({ turnstileToken: 'token-from-turnstile' })
   })
 })
 

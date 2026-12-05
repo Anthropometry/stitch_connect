@@ -170,6 +170,7 @@ Every route also gets the M0 protections: security headers, size cap, same-origi
 - [ ] Delete account: after confirming with the PIN, signing in with that number fails generically, and the profile, tailor profile and consents are gone.
 - [ ] Default country is Cameroon. Specialties have no "Bags and accessories". Chat language is EN/FR.
 - [ ] Every ported screen matches `/reference/` at 375 × 812, except the listed D-items. Differences are noted in the pull request.
+- [ ] Every screen fits phones (320–430 px), tablets (768 px) and computers (1280 px) with no sideways scrolling (AD-42, T-F-27).
 - [ ] CI is green. RLS tests cover every new table (deny cases first). There are no phone numbers, PINs or codes in logs (test).
 
 ## 5. Tests to write (from `TEST_STRATEGY.md`)
