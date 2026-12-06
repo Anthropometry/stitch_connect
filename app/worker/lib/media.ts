@@ -99,6 +99,8 @@ export interface FileStore {
   forget(ids: string[]): Promise<void>
   /** A message's private file, only if `userId` takes part in its conversation (SEC-03). */
   messageFile(userId: string, messageId: string): Promise<{ key: string; mime: FileMime } | null>
+  /** A measurement set's file, only for its owner, the tailor who took it, or one it is shared with (SEC-05). */
+  measurementFile(userId: string, measurementId: string): Promise<{ key: string; mime: FileMime } | null>
 }
 
 export function supabaseFiles(db: SupabaseClient): FileStore {
@@ -127,6 +129,13 @@ export function supabaseFiles(db: SupabaseClient): FileStore {
     },
     async messageFile(userId, messageId) {
       const rows = ok(await db.rpc('message_file', { p_user: userId, p_message: messageId }), 'messageFile') as {
+        key: string
+        mime: FileMime
+      }[]
+      return rows[0] ?? null
+    },
+    async measurementFile(userId, measurementId) {
+      const rows = ok(await db.rpc('measurement_file', { p_user: userId, p_measurement: measurementId }), 'measurementFile') as {
         key: string
         mime: FileMime
       }[]

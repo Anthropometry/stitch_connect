@@ -21,7 +21,7 @@ export interface Target {
   conversationId: string
   role: 'client' | 'tailor'
   senderName: string
-  kind: 'text' | 'photo' | 'pdf' | 'voice'
+  kind: 'text' | 'photo' | 'pdf' | 'voice' | 'measurement'
   body: string
   lang: 'en' | 'fr'
   preview: boolean
@@ -84,6 +84,7 @@ export function subscriptionOf(b: Record<string, unknown>): Subscription | null 
 }
 
 const TEXT = { en, fr }
+const KIND_WORD = { voice: 'chat.voice', photo: 'chat.photo', pdf: 'chat.pdf', measurement: 'chat.measurements' } as const
 const PREVIEW_CHARS = 120
 
 /** "New message from Amina" and, unless the person hid it, the first words or the file kind. */
@@ -95,7 +96,7 @@ export function noticeFor(t: Target): Notice {
       ? t.body.length > PREVIEW_CHARS
         ? t.body.slice(0, PREVIEW_CHARS - 1).trimEnd() + '…'
         : t.body
-      : words[t.kind === 'voice' ? 'chat.voice' : t.kind === 'photo' ? 'chat.photo' : 'chat.pdf']
+      : words[KIND_WORD[t.kind]]
   return {
     title: words['push.title'].replace('{name}', t.senderName || words['chat.deletedUser']),
     body,

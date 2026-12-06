@@ -34,6 +34,8 @@ import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
 import { NotFound } from '../not-found/NotFound'
+import { ChatSetCard, useMySets } from '../measurements/Measurements'
+import { onMeasurementChanges, sendSet } from '../../lib/measurements'
 
 /**
  * Messages (M3a): inbox and thread ported from the prototype (Inbox, Thread, TextBubble, FileBubble,
@@ -231,7 +233,9 @@ function Preview({ c }: { c: Conversation }) {
         ? t('chat.photo')
         : c.last_kind === 'pdf'
           ? t('chat.pdf')
-          : (c.last_body ?? '')
+          : c.last_kind === 'measurement'
+            ? t('chat.measurements')
+            : (c.last_body ?? '')
   return (
     <small>
       {c.last_mine ? t('chat.you') : ''}
@@ -264,6 +268,8 @@ export function ThreadPage({ id }: { id: string }) {
   const [acting, setActing] = useState<Message | null>(null)
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null)
   const [pdf, setPdf] = useState<Message | null>(null)
+  const [measVersion, setMeasVersion] = useState(0)
+  const mySets = useMySets(attach && role === 'client')
   const endRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -310,11 +316,16 @@ export function ThreadPage({ id }: { id: string }) {
         })
         if (m.sender_id !== me.id) void markRead(id).catch(() => {})
       },
-      conversation: () => void loadConv().catch(() => {}),
+      conversation: () => {
+        void loadConv().catch(() => {})
+        setMeasVersion((v) => v + 1)
+      },
     })
+    const stopMeas = onMeasurementChanges(() => setMeasVersion((v) => v + 1))
     return () => {
       live = false
       stop()
+      stopMeas()
     }
   }, [id, me.id, findConv, loadConv, t])
 
@@ -498,6 +509,17 @@ export function ThreadPage({ id }: { id: string }) {
                   <TextBubble m={m} mine={mine} myLang={me.chat_language} />
                 ) : m.kind === 'photo' ? (
                   <PhotoBubble m={m} onOpen={(src) => setViewing({ src, title: m.file_name || t('chat.photo') })} />
+                ) : m.kind === 'measurement' ? (
+                  m.measurement_id ? (
+                    <ChatSetCard
+                      setId={m.measurement_id}
+                      role={role}
+                      tailorId={role === 'tailor' ? me.id : (conv.other_id ?? '')}
+                      version={measVersion}
+                    />
+                  ) : (
+                    <p className="bubble deleted">{t('chat.measurementsRemoved')}</p>
+                  )
                 ) : m.kind === 'pdf' ? (
                   <button className={'file-chip' + (mine ? ' mine' : '')} onClick={() => setPdf(m)}>
                     <Icon name="file" size={22} />
@@ -578,6 +600,32 @@ export function ThreadPage({ id }: { id: string }) {
         <Sheet onClose={() => setAttach(false)}>
           <div className="sheet-body">
             <h2 className="serif h2">{t('chat.sendSomething')}</h2>
+            {role === 'client' && mySets && mySets.length > 0 && (
+              <>
+                <p className="kicker">{t('chat.yourMeasurements')}</p>
+                <div className="list">
+                  {mySets.map((ms) => (
+                    <button
+                      key={ms.id}
+                      className="row"
+                      onClick={() => {
+                        setAttach(false)
+                        void run(() => sendSet(id, ms.id))
+                      }}
+                    >
+                      <span className="row-icon">
+                        <Icon name="ruler" />
+                      </span>
+                      <span className="row-text">
+                        <b>{ms.label}</b>
+                        <small>{t(ms.source === 'upload' ? 'meas.source.upload' : 'meas.source.typed')}</small>
+                      </span>
+                      <Icon name="send" size={16} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>
               <Icon name="upload" size={18} /> {t('chat.photoOrPdf')}
             </button>

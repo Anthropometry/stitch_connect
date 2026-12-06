@@ -213,6 +213,8 @@ describe('notice text', () => {
   it('uses the reader\'s language, the file kind, and hides the text when asked', () => {
     expect(noticeFor(target({ lang: 'en' })).title).toBe('New message from Client One')
     expect(noticeFor(target({ kind: 'photo', body: '' })).body).toBe('Photo')
+    expect(noticeFor(target({ kind: 'measurement', body: '' })).body).toBe('Mesures')
+    expect(noticeFor(target({ kind: 'measurement', body: '', lang: 'en' })).body).toBe('Measurements')
     expect(noticeFor(target({ kind: 'voice', body: '', lang: 'en' })).body).toBe('Voice note')
     expect(noticeFor(target({ kind: 'pdf', body: '' })).body).toBe('PDF')
     expect(noticeFor(target({ preview: false })).body).toBe('')

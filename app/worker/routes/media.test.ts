@@ -28,6 +28,8 @@ class MemFiles implements FileStore {
   rows: { id: string; key: string; owner: string; size: number; at: string; dead?: boolean; bucket?: string; mime?: string }[] = []
   /** message id → who may read its file, and which file (stands in for the database check). */
   access = new Map<string, { users: string[]; fileId: string }>()
+  /** measurement set id → who may read its file now (owner, active shares). */
+  sets = new Map<string, { users: string[]; fileId: string }>()
   failInsert = false
   constructor(private clock: () => Date) {}
   async usage(owner: string, since: string) {
@@ -48,6 +50,11 @@ class MemFiles implements FileStore {
   }
   async messageFile(userId: string, messageId: string) {
     const a = this.access.get(messageId)
+    const row = a && a.users.includes(userId) ? this.rows.find((r) => r.id === a.fileId) : undefined
+    return row ? { key: row.key, mime: row.mime as FileMime } : null
+  }
+  async measurementFile(userId: string, setId: string) {
+    const a = this.sets.get(setId)
     const row = a && a.users.includes(userId) ? this.rows.find((r) => r.id === a.fileId) : undefined
     return row ? { key: row.key, mime: row.mime as FileMime } : null
   }
@@ -252,9 +259,9 @@ const uploadPrivate = (body: BodyInit, headers: Record<string, string> = {}) =>
     () => {},
     media,
   )
-const getFile = (message: string, bearer = token) =>
+const getFile = (message: string, bearer = token, param = 'm') =>
   handleApi(
-    new Request(`${ORIGIN}/api/file?m=${message}`, { headers: { authorization: `Bearer ${bearer}` } }),
+    new Request(`${ORIGIN}/api/file?${param}=${message}`, { headers: { authorization: `Bearer ${bearer}` } }),
     {} as Env,
     f.deps,
     () => {},
@@ -331,6 +338,16 @@ describe('GET /api/file (T-SEC-03)', () => {
     expect((await getFile(MSG, 'nope')).status).toBe(401)
     expect((await getFile('../etc')).status).toBe(404)
     expect((await getFile('22222222-2222-4222-8222-222222222222')).status).toBe(404)
+  })
+
+  it('a measurement file goes to its owner and tailors it is shared with; a message id is not a set id (T-SEC-05)', async () => {
+    const SET = '33333333-3333-4333-8333-333333333333'
+    media.files.sets.set(SET, { users: [userId], fileId: media.files.rows[0].id })
+    expect((await getFile(SET, token, 's')).status).toBe(200)
+    expect((await getFile(SET, otherToken, 's')).status).toBe(404)
+    expect((await getFile(MSG, token, 's')).status).toBe(404)
+    expect((await getFile(SET, token, 'm')).status).toBe(404)
+    expect((await getFile('../x', token, 's')).status).toBe(404)
   })
 
   it('DENY: private files are not reachable through /media', async () => {

@@ -11,6 +11,7 @@ import { ProfilePage, useProfileLanguage } from './features/profile/ProfilePage'
 import { Splash, SPLASH_MS } from './features/welcome/Splash'
 import { Welcome } from './features/welcome/Welcome'
 import { NotFound } from './features/not-found/NotFound'
+import { MeasurementsPage, SetFormPage } from './features/measurements/Measurements'
 import { ToastHost } from './ui/chrome'
 
 /**
@@ -101,8 +102,20 @@ function Screens() {
       </Route>
       <Route path="/measurements">
         <SignedInOnly>
-          <ComingSoon title="tab.measurements" />
+          <MeasurementsPage />
         </SignedInOnly>
+      </Route>
+      <Route path="/measurements/new">
+        <SignedInBare>
+          <SetFormPage />
+        </SignedInBare>
+      </Route>
+      <Route path="/measurements/:id/edit">
+        {(p) => (
+          <SignedInBare>
+            <SetFormPage key={p.id} id={p.id} />
+          </SignedInBare>
+        )}
       </Route>
       <Route path="/requests">
         <SignedInOnly>
