@@ -61,6 +61,10 @@ const CODES: Record<string, MessageKey> = {
   place: 'err.city',
   network: 'err.network',
   paused: 'err.paused',
+  not_an_image: 'err.notImage',
+  too_large: 'err.tooLarge',
+  quota: 'err.quota',
+  rate_limited: 'err.uploadRate',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */

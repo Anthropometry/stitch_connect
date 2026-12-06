@@ -170,7 +170,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const signedIn = async (s: ServerSession, roleMissing = false) => {
     await session.adopt(s)
     if (roleMissing) session.setNotice(t(role === 'tailor' ? 'signin.roleMissingClient' : 'signin.roleMissingTailor'))
-    navigate('/profile', { replace: true })
+    navigate('/home', { replace: true })
   }
 
   const onConfirmed = useCallback((id: string) => {

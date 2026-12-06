@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Redirect, Route, Switch } from 'wouter'
+import { Redirect, Route, Switch, useSearch } from 'wouter'
 import { I18nProvider } from './i18n/I18nProvider'
-import { SessionProvider, useSession } from './lib/session'
+import { homePath, SessionProvider, useSession } from './lib/session'
+import { ComingSoon, WithTabs } from './features/app/AppFrame'
+import { Tailors } from './features/tailors/Tailors'
+import { OwnWorkshop, TailorWorkshopPage } from './features/workshop/WorkshopPages'
 import { Auth } from './features/auth/Auth'
 import { ProfilePage, useProfileLanguage } from './features/profile/ProfilePage'
 import { Splash, SPLASH_MS } from './features/welcome/Splash'
@@ -14,10 +17,29 @@ import { ToastHost } from './ui/chrome'
  * and the splash shows for 1.7 s while the session loads (AD-39). Real URLs per screen (AD-06).
  */
 function SignedOutOnly({ children }: { children: ReactNode }) {
-  return useSession().status === 'in' ? <Redirect to="/profile" replace /> : <>{children}</>
+  const s = useSession()
+  return s.status === 'in' && s.profile ? <Redirect to={homePath(s.profile)} replace /> : <>{children}</>
 }
 function SignedInOnly({ children }: { children: ReactNode }) {
-  return useSession().status === 'in' ? <>{children}</> : <Redirect to="/" replace />
+  return useSession().status === 'in' ? <WithTabs>{children}</WithTabs> : <Redirect to="/" replace />
+}
+/** Open to everyone (P1); signed-in people keep their tab bar. */
+function Anyone({ children }: { children: ReactNode }) {
+  return useSession().status === 'in' ? <WithTabs>{children}</WithTabs> : <>{children}</>
+}
+/** The prototype's shared-link form /?t=<id> still works (spec §1.4). */
+function Start() {
+  const linked = new URLSearchParams(useSearch()).get('t')
+  if (linked && /^[0-9a-f-]{36}$/i.test(linked)) return <Redirect to={`/t/${linked}`} replace />
+  return (
+    <SignedOutOnly>
+      <Welcome />
+    </SignedOutOnly>
+  )
+}
+function Home() {
+  const s = useSession()
+  return <Redirect to={s.status === 'in' && s.profile ? homePath(s.profile) : '/'} replace />
 }
 
 function Screens() {
@@ -32,11 +54,8 @@ function Screens() {
   if (splash || session.status === 'loading') return <Splash />
   return (
     <Switch>
-      <Route path="/">
-        <SignedOutOnly>
-          <Welcome />
-        </SignedOutOnly>
-      </Route>
+      <Route path="/" component={Start} />
+      <Route path="/home" component={Home} />
       <Route path="/join">
         <SignedOutOnly>
           <Auth mode="signup" />
@@ -50,6 +69,37 @@ function Screens() {
       <Route path="/profile">
         <SignedInOnly>
           <ProfilePage />
+        </SignedInOnly>
+      </Route>
+      <Route path="/tailors">
+        <Anyone>
+          <Tailors />
+        </Anyone>
+      </Route>
+      <Route path="/t/:id">{(p) => <TailorWorkshopPage key={p.id} id={p.id} />}</Route>
+      <Route path="/workshop">
+        <SignedInOnly>
+          <OwnWorkshop />
+        </SignedInOnly>
+      </Route>
+      <Route path="/messages">
+        <SignedInOnly>
+          <ComingSoon title="tab.messages" />
+        </SignedInOnly>
+      </Route>
+      <Route path="/measurements">
+        <SignedInOnly>
+          <ComingSoon title="tab.measurements" />
+        </SignedInOnly>
+      </Route>
+      <Route path="/requests">
+        <SignedInOnly>
+          <ComingSoon title="tab.requests" />
+        </SignedInOnly>
+      </Route>
+      <Route path="/clients">
+        <SignedInOnly>
+          <ComingSoon title="tab.clients" />
         </SignedInOnly>
       </Route>
       <Route component={NotFound} />

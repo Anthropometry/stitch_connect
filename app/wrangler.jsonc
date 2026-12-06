@@ -5,13 +5,15 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
-  // Daily at 03:00 UTC: expired WhatsApp checks, 90-day inactivity sign-out (M1, P3).
+  // Daily at 03:00 UTC: expired WhatsApp checks, 90-day inactivity sign-out (M1, P3), file clean-up (M2).
   "triggers": { "crons": ["0 3 * * *"] },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/media/*"]
   },
+  // Public catalogue images (M2, AD-14). The owner creates the bucket first (SETUP.md §5).
+  "r2_buckets": [{ "binding": "PUBLIC_BUCKET", "bucket_name": "sc-public" }],
   "vars": {
     // Public values by design. The secret (service-role) key is never placed here:
     // it is set with `wrangler secret put` when a route first needs it (M1).

@@ -128,14 +128,14 @@ describe('sign-in (prototype steps, D6)', () => {
     expect(await screen.findByText('Too many attempts. Try again in 15 minutes.')).toBeTruthy()
   })
 
-  it('a successful sign-in opens the profile', async () => {
+  it('a successful sign-in opens the home screen', async () => {
     replies.login = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 }, roleMissing: false } }
     const loc = renderAuth('signin')
     click('Continue')
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     click('Sign in')
-    await waitFor(() => expect(loc.history.at(-1)).toBe('/profile'))
+    await waitFor(() => expect(loc.history.at(-1)).toBe('/home'))
   })
 })
 
@@ -281,7 +281,7 @@ describe('WhatsApp check on hold (AD-41)', () => {
     fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
     fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
     click('Create account')
-    await waitFor(() => expect(loc.history.at(-1)).toBe('/profile'))
+    await waitFor(() => expect(loc.history.at(-1)).toBe('/home'))
     const body = calls.find((c) => c.path === 'signup')?.body as Record<string, unknown>
     expect(body).toMatchObject({ phone: '237690000001', role: 'client' })
     expect(body.challengeId).toBeUndefined()
@@ -326,7 +326,7 @@ describe('sign-up: WhatsApp check, then PIN (D2)', () => {
     fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
     fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
     click('Create account')
-    await waitFor(() => expect(loc.history.at(-1)).toBe('/profile'))
+    await waitFor(() => expect(loc.history.at(-1)).toBe('/home'))
     expect(calls.find((c) => c.path === 'signup')?.body).toMatchObject({
       challengeId: '11111111-1111-4111-8111-111111111111',
       role: 'client',

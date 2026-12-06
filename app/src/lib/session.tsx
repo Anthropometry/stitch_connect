@@ -20,6 +20,11 @@ export interface Profile {
   last_role: 'client' | 'tailor' | null
   /** False while the WhatsApp check is on hold (AD-41). */
   phone_verified: boolean
+  /** The person's colour (one of the prototype's eight browns), set by the server (M2). */
+  tone: string
+  avatar_file: string | null
+  /** Storage key of the profile photo, for mediaUrl(). */
+  avatar_key: string | null
 }
 
 export interface TailorProfile {
@@ -30,6 +35,9 @@ export interface TailorProfile {
   region: string
   city: string
   area: string
+  cover_file: string | null
+  cover_key: string | null
+  created_at: string
 }
 
 interface SessionState {
@@ -63,8 +71,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return
     }
     const [p, tp] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', data.session.user.id).maybeSingle(),
-      supabase.from('tailor_profiles').select('*').eq('profile_id', data.session.user.id).maybeSingle(),
+      supabase.from('profiles').select('*, avatar:files!avatar_file(key)').eq('id', data.session.user.id).maybeSingle(),
+      supabase.from('tailor_profiles').select('*, cover:files!cover_file(key)').eq('profile_id', data.session.user.id).maybeSingle(),
     ])
     if (!p.data) {
       // Signed in but the account is gone (e.g. deleted elsewhere).
@@ -72,8 +80,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setStatus('out')
       return
     }
-    setProfile(p.data as Profile)
-    setTailor((tp.data as TailorProfile) ?? null)
+    const { avatar, ...profileRow } = p.data as Omit<Profile, 'avatar_key'> & { avatar: { key: string } | null }
+    setProfile({ ...profileRow, avatar_key: avatar?.key ?? null })
+    if (tp.data) {
+      const { cover, ...tailorRow } = tp.data as Omit<TailorProfile, 'cover_key'> & { cover: { key: string } | null }
+      setTailor({ ...tailorRow, cover_key: cover?.key ?? null })
+    } else setTailor(null)
     setStatus('in')
   }, [])
 
@@ -122,3 +134,10 @@ export function useSession(): SessionState {
   if (!ctx) throw new Error('useSession must be used inside SessionProvider')
   return ctx
 }
+
+/** The role the person is using now (AD-40): the last one used, else the one they hold. */
+export const activeRole = (p: Profile): 'client' | 'tailor' =>
+  p.last_role ?? (p.is_tailor && !p.is_client ? 'tailor' : 'client')
+
+/** Where each role lands after sign-in (M2 spec §1.1): tailors on Workshop, clients on Tailors. */
+export const homePath = (p: Profile) => (activeRole(p) === 'tailor' ? '/workshop' : '/tailors')

@@ -24,6 +24,10 @@ export function Welcome() {
         <Link href="/sign-in" className="btn ghost">
           {t('welcome.signIn')}
         </Link>
+        {/* Owner answer Q1: browse before signing up (P1). */}
+        <Link href="/tailors" className="link look-around">
+          {t('welcome.lookAround')}
+        </Link>
       </div>
     </div>
   )
