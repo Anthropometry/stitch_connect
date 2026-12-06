@@ -211,3 +211,13 @@
 .sf .tracker.cancelled { opacity: 0.7; }
 .sf .tracker .link { margin-top: 8px; }
 .sf .sheet-body .tracker { margin: 0 0 10px; }
+
+/* Empty lists (owner design request, M4b): centred icon, title, one line and the main action. */
+.sf .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 24px 28px 48px; }
+.sf .empty-badge { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 8px; color: var(--teal2); background: #efe6db; box-shadow: 0 0 0 10px rgba(239, 230, 219, .45); }
+.sf .empty-title { margin: 0; font-size: 26px; line-height: 1.2; color: var(--ink); font-weight: 400; }
+.sf .empty-state p { margin: 0; max-width: 300px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.sf .empty-state .btn { margin-top: 14px; max-width: 320px; }
+.sf .empty-state.compact { flex: none; gap: 6px; padding: 32px 20px; }
+.sf .empty-state.compact .empty-badge { width: 52px; height: 52px; margin-bottom: 4px; box-shadow: none; }
+.sf .empty-title.small { font-family: inherit; font-size: 16px; font-weight: 700; }

@@ -29,7 +29,7 @@ import {
 } from '../../lib/orders'
 import { useSession } from '../../lib/session'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
-import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
+import { Avatar, EmptyState, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { GenderPicker, PhoneField, phoneProblem } from '../../ui/fields'
 import { Icon } from '../../ui/Icon'
@@ -119,11 +119,11 @@ export function ClientsPage() {
     <div className="page fade-in">
       <div className="pad">
         <h1 className="serif h1 top">{t('tab.clients')}</h1>
-        <button className="btn primary add-client" onClick={() => navigate('/clients/new')}>
-          <Icon name="plus" size={18} /> {t('clients.add')}
-        </button>
         {data && data.clients.length > 0 && (
           <>
+            <button className="btn primary add-client" onClick={() => navigate('/clients/new')}>
+              <Icon name="plus" size={18} /> {t('clients.add')}
+            </button>
             <div className="segment inline top-gap" role="tablist">
               <button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')} role="tab" aria-selected={filter === 'open'}>
                 {t('clients.open')} <em>{open.length}</em>
@@ -147,7 +147,12 @@ export function ClientsPage() {
       {data === null ? (
         <Loading />
       ) : data.clients.length === 0 ? (
-        <p className="muted pad">{t('clients.empty')}</p>
+        <EmptyState
+          icon="people"
+          title={t('clients.emptyTitle')}
+          text={t('clients.empty')}
+          action={{ label: t('clients.add'), icon: 'plus', onClick: () => navigate('/clients/new') }}
+        />
       ) : (
         <div className="list pad top-gap">
           {shown.map(({ c, top }) => {
@@ -195,7 +200,12 @@ export function ClientsPage() {
               </div>
             )
           })}
-          {shown.length === 0 && <p className="muted">{needle ? t('clients.noMatch') : t('clients.noOpen')}</p>}
+          {shown.length === 0 &&
+            (needle ? (
+              <EmptyState compact icon="search" title={t('clients.noMatch')} />
+            ) : (
+              <EmptyState compact icon="clock" title={t('clients.noOpen')} text={t('clients.noOpenText')} />
+            ))}
         </div>
       )}
       {viewing && (

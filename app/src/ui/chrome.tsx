@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/I18nProvider'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 
 /** Small building blocks ported verbatim from the prototype (TopBar, Sheet, toast, Avatar), AD-39. */
 
@@ -18,6 +18,40 @@ export function TopBar({ title, onBack, right }: { title?: string; onBack?: () =
       <span className="topbar-title">{title}</span>
       <span className="topbar-right">{right || <span style={{ width: 40 }} />}</span>
     </header>
+  )
+}
+
+/**
+ * An empty list (owner design request, M4b): icon, title, one line and the main action, centred in the
+ * space between the page title and the tab bar. When the list has entries the action moves back to the
+ * top of the page. `compact` is for an empty filter or search inside a list that has entries.
+ */
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+  compact = false,
+}: {
+  icon: IconName
+  title: string
+  text?: string
+  action?: { label: string; icon?: IconName; onClick: () => void }
+  compact?: boolean
+}) {
+  return (
+    <div className={'empty-state' + (compact ? ' compact' : '')}>
+      <span className="empty-badge" aria-hidden="true">
+        <Icon name={icon} size={compact ? 22 : 30} />
+      </span>
+      <h2 className={compact ? 'empty-title small' : 'serif empty-title'}>{title}</h2>
+      {text && <p>{text}</p>}
+      {action && (
+        <button className="btn primary" onClick={action.onClick}>
+          {action.icon && <Icon name={action.icon} size={18} />} {action.label}
+        </button>
+      )}
+    </div>
   )
 }
 

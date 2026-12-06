@@ -30,7 +30,7 @@ import {
 } from '../../lib/chat'
 import { enablePush, markPushAsked, pushAsked, pushState, type PushState } from '../../lib/push'
 import { activeRole, useSession } from '../../lib/session'
-import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
+import { Avatar, EmptyState, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
 import { NotFound } from '../not-found/NotFound'
@@ -229,7 +229,21 @@ export function Inbox() {
       {list === null ? (
         <Loading />
       ) : list.length === 0 ? (
-        <p className="muted pad">{t(role === 'tailor' ? 'chat.empty.tailor' : 'chat.empty.client')}</p>
+        role === 'tailor' ? (
+          <EmptyState
+            icon="inbox"
+            title={t('chat.emptyTitle.tailor')}
+            text={t('chat.empty.tailor')}
+            action={{ label: t('chat.emptyAction.tailor'), onClick: () => navigate('/workshop') }}
+          />
+        ) : (
+          <EmptyState
+            icon="chat"
+            title={t('chat.emptyTitle.client')}
+            text={t('chat.empty.client')}
+            action={{ label: t('chat.emptyAction.client'), icon: 'search', onClick: () => navigate('/tailors') }}
+          />
+        )
       ) : (
         <div className="list pad">
           {shown.map((c) => (
@@ -253,7 +267,7 @@ export function Inbox() {
               </span>
             </button>
           ))}
-          {searching && shown.length === 0 && <p className="muted">{fmt(t('chat.noFound'), { q: term })}</p>}
+          {searching && shown.length === 0 && <EmptyState compact icon="search" title={fmt(t('chat.noFound'), { q: term })} />}
           {!searching && !showArchived && archivedCount > 0 && (
             <button className="link center" onClick={() => setShowArchived(true)}>
               {fmt(t('chat.archived'), { n: archivedCount })}
