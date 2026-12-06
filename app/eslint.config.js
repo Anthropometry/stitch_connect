@@ -29,8 +29,13 @@ export default tseslint.config(
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['supabase/**/*.ts', '*.config.{js,ts}'],
+    files: ['supabase/**/*.ts', '*.config.{js,ts}', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // M3b: push handlers loaded by the generated service worker.
+    files: ['public/push-sw.js'],
+    languageOptions: { globals: globals.serviceworker },
   },
   {
     // SEC-81: never log personal data. Console is off in app and Worker code.

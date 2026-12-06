@@ -32,8 +32,10 @@
     // WhatsApp ownership check: "off" while it is on hold (AD-41, open sign-up for testers,
     // numbers marked not verified, forgot PIN and change number paused). Set to "whatsapp" to
     // switch it back on before the product goes to other testers.
-    "PHONE_CHECK": "off"
+    "PHONE_CHECK": "off",
+    // M3b: public push key (VAPID), public by design; its private half is the secret VAPID_PRIVATE_KEY.
+    "VAPID_PUBLIC_KEY": "BPFdgog1cYyIyh3U5YbYkO6dA_Vwf0NSrQIbAjYY7BaGk_1cdBJiqXNIoYFikK-_rLJJZF3M78odRPrcK02QNoI"
   }
-  // Secrets (never here): SUPABASE_SECRET_KEY, PIN_PEPPER, META_APP_SECRET, META_VERIFY_TOKEN,
+  // Secrets (never here): VAPID_PRIVATE_KEY, PUSH_WEBHOOK_SECRET, SUPABASE_SECRET_KEY, PIN_PEPPER, META_APP_SECRET, META_VERIFY_TOKEN,
   // META_ACCESS_TOKEN, META_PHONE_NUMBER_ID, TURNSTILE_SECRET_KEY, set with `npx.cmd wrangler secret put`.
 }

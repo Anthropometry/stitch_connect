@@ -33,5 +33,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     // that is already on testers' phones.
     skipWaiting: true,
     clientsClaim: true,
+    // M3b: push notifications (public/push-sw.js), added to the generated worker; no custom build.
+    importScripts: ['/push-sw.js'],
   },
 }

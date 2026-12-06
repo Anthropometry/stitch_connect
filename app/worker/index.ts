@@ -11,9 +11,11 @@ import { isForeignOrigin, isTooLarge, json } from './lib/http'
 import { makeDeps, type SecretsEnv } from './lib/supabase'
 import { supabaseFiles } from './lib/media'
 import { type AiBinding, supabaseChat, workersAiTranslator } from './lib/chat'
+import { supabasePush, webPushSender } from './lib/push'
 import * as auth from './routes/auth'
 import * as chats from './routes/chat'
 import * as files from './routes/media'
+import * as pushes from './routes/push'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
@@ -23,6 +25,12 @@ export interface Env extends SecretsEnv {
   PRIVATE_BUCKET?: R2Bucket
   /** Workers AI (M3): EN↔FR translation (AD-19). */
   AI?: AiBinding
+  /** M3b: public push key (VAPID), given to the app. */
+  VAPID_PUBLIC_KEY?: string
+  /** M3b secret: private push key, base64url (wrangler secret put VAPID_PRIVATE_KEY). */
+  VAPID_PRIVATE_KEY?: string
+  /** M3b secret: shared with the Supabase database webhook (wrangler secret put PUSH_WEBHOOK_SECRET). */
+  PUSH_WEBHOOK_SECRET?: string
 }
 
 type Wait = (p: Promise<unknown>) => void
@@ -33,6 +41,7 @@ interface Ctx {
   deps: Deps | null
   media: files.Media | null
   chat: chats.Chat | null
+  push: pushes.Push | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -68,6 +77,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
         whatsappNumber: (env.WHATSAPP_BUSINESS_NUMBER ?? '').replace(/\D/g, ''),
         termsVersion: '0.1',
         phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
+        vapidPublicKey: env.VAPID_PUBLIC_KEY ?? '',
       }),
   },
   '/api/verify/start': { POST: needs((d, c, b) => auth.verifyStart(d, c.request, b)) },
@@ -94,6 +104,16 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   '/api/translate': {
     POST: needs((d, c, b) => (c.chat ? chats.translate(d, c.chat, c.request, b) : json(503, { error: 'not_configured' }))),
   },
+  // M3b: this device's push subscription, and the database webhook for new messages.
+  '/api/push/subscribe': {
+    POST: needs((d, c, b) => (c.push ? pushes.subscribe(d, c.push, c.request, b) : json(503, { error: 'not_configured' }))),
+  },
+  '/api/push/unsubscribe': {
+    POST: needs((d, c, b) => (c.push ? pushes.unsubscribe(d, c.push, c.request, b) : json(503, { error: 'not_configured' }))),
+  },
+  '/api/push/send': {
+    POST: needs((_d, c, b) => (c.push ? pushes.send(c.push, c.request, b, c.wait) : json(503, { error: 'not_configured' }))),
+  },
 }
 
 export async function handleApi(
@@ -103,6 +123,7 @@ export async function handleApi(
   wait: Wait = () => {},
   media: files.Media | null = null,
   chat: chats.Chat | null = null,
+  push: pushes.Push | null = null,
 ): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
@@ -116,7 +137,7 @@ export async function handleApi(
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, media, chat, wait })
+    return await handler({ request, url, env, deps, media, chat, push, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
@@ -145,6 +166,22 @@ function chatFor(env: Env): chats.Chat | null {
   return { store: supabaseChat(admin), translate: env.AI ? workersAiTranslator(env.AI) : null }
 }
 
+/** Push, or null until the server key is set. Sending also needs the private push key. */
+function pushFor(env: Env): pushes.Push | null {
+  if (!env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return {
+    store: supabasePush(admin),
+    send:
+      env.VAPID_PRIVATE_KEY?.trim() && env.VAPID_PUBLIC_KEY
+        ? webPushSender({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY.trim() })
+        : null,
+    webhookSecret: env.PUSH_WEBHOOK_SECRET ?? '',
+  }
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
@@ -154,7 +191,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)
-    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env))
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(_event, env, ctx): Promise<void> {

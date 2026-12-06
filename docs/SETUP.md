@@ -135,10 +135,55 @@ No new secrets are needed: the Worker reaches the bucket through its binding.
 
 No new secrets are needed for M3a. Push notifications (M3b) will add keys and a database webhook.
 
-## 7. Later milestones
+## 7. M3b: push notifications
+
+Three steps. No secret is ever pasted into chat or saved in a file. Run the commands in PowerShell from the `app` folder.
+
+**Step 1: push keys.** This creates a key pair on your PC, sends the private key straight to Cloudflare, and shows only the public key:
+
+```powershell
+node scripts/vapid-keys.mjs | npx.cmd wrangler secret put VAPID_PRIVATE_KEY
+```
+
+Copy the **public key** it prints (a long text starting with `B`) and paste it to Claude. It is public by design; Claude puts it in `app/wrangler.jsonc`. If you run the command again, the old keys stop working, so send Claude the new public key.
+
+**Step 2: webhook secret.** This makes a random secret that only the database and the Worker know:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Copy the text it prints (keep the window open; do not paste it in chat). Then run:
+
+```powershell
+npx.cmd wrangler secret put PUSH_WEBHOOK_SECRET
+```
+
+and paste the same text when it asks.
+
+**Step 3: the database webhook (Supabase).**
+
+1. Go to **supabase.com/dashboard**, open the Stitch Connect project.
+2. Webhooks are **not** under the Database menu. In the narrow bar of icons on the far left, click **Integrations** (near the bottom), then **Database Webhooks**. Or open `https://supabase.com/dashboard/project/ntrcppaqtisomiwteycd/integrations/webhooks/overview`, or press **Ctrl+K** and type "webhooks". If it asks to **enable** webhooks, click **Enable webhooks**.
+3. Click **Create a new hook**.
+   - **Name:** `push_new_message`
+   - **Table:** `messages` (schema `public`)
+   - **Events:** tick **Insert** only.
+   - **Type:** **HTTP Request**
+   - **Method:** `POST`
+   - **URL:** `https://stitch-connect.patience-sombang.workers.dev/api/push/send`
+   - **Timeout:** `5000`
+   - **HTTP Headers:** keep `Content-type: application/json`, then **Add a new header**: name `x-webhook-secret`, value: the text from step 2.
+   - **HTTP Parameters:** none.
+4. Click **Create webhook**. Close the PowerShell window from step 2.
+
+**Step 4:** when asked, say **"approve db push"** for `m3b_push`.
+
+The webhook sends each new message to the Worker, which refuses it without the secret. The Worker then reads the message again from the database and notifies the other person's devices.
+
+## 8. Later milestones
 
 | When | What |
 |---|---|
-| M3b | Push keys (VAPID) as a Worker secret; Supabase database webhook to the Worker |
 | M5–M6 | R2 buckets `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

@@ -432,6 +432,19 @@ export const en = {
   'err.fileGone': 'This file is no longer available.',
   'profile.showPhone': 'Show my number on my workshop',
   'profile.showPhoneHint': 'Off: clients see your number only when you share it in a conversation.',
+  'push.title': 'New message from {name}',
+  'push.ask': 'Get a notification when {name} replies',
+  'push.turnOn': 'Turn on',
+  'push.notNow': 'Not now',
+  'push.iosTitle': 'Add Stitch Connect to your Home Screen to get notifications',
+  'push.iosStep1': 'In Safari, tap the Share button.',
+  'push.iosStep2': 'Choose "Add to Home Screen", then open Stitch Connect from your Home Screen.',
+  'push.blocked': 'Notifications are blocked for Stitch Connect. Allow them in your phone or browser settings.',
+  'push.unsupported': 'This browser cannot show notifications.',
+  'profile.notifications': 'Notifications',
+  'profile.notificationsHint': 'On this phone: a notification when someone writes to you.',
+  'profile.notifyPreview': 'Hide message text',
+  'profile.notifyPreviewHint': 'Notifications then say who wrote, not what.',
 } as const
 
 export type MessageKey = keyof typeof en

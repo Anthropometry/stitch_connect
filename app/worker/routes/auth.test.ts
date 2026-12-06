@@ -86,11 +86,19 @@ describe('setup guard', () => {
   })
 
   it('GET /api/config returns only public settings', async () => {
-    const e = { ...env, TURNSTILE_SITE_KEY: 'site', WHATSAPP_BUSINESS_NUMBER: '+1 555 000 1234', SUPABASE_SECRET_KEY: 'sb_secret_x' } as Env
+    const e = {
+      ...env,
+      TURNSTILE_SITE_KEY: 'site',
+      WHATSAPP_BUSINESS_NUMBER: '+1 555 000 1234',
+      SUPABASE_SECRET_KEY: 'sb_secret_x',
+      VAPID_PUBLIC_KEY: 'BPUBLIC',
+      VAPID_PRIVATE_KEY: 'private-push-key',
+      PUSH_WEBHOOK_SECRET: 'hook-secret',
+    } as Env
     const res = await handleApi(new Request(ORIGIN + '/api/config'), e, null)
     const body = await res.json()
-    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp' })
-    expect(JSON.stringify(body)).not.toContain('sb_secret')
+    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp', vapidPublicKey: 'BPUBLIC' })
+    for (const secret of ['sb_secret', 'private-push-key', 'hook-secret']) expect(JSON.stringify(body)).not.toContain(secret)
   })
 })
 

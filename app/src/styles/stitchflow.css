@@ -449,3 +449,12 @@
 .sf .chat-gone{margin:0;padding:14px 16px 20px;border-top:1px solid var(--line);background:var(--ivory);color:var(--muted);font-size:13.5px;line-height:1.5;text-align:center}
 .sf .img-wait{display:block;width:200px;max-width:60vw;aspect-ratio:4/5;border-radius:16px;background:#e7ded3}
 .sf .break{overflow-wrap:anywhere}
+/* M3b notification offer */
+.sf .push-ask{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:13.5px;line-height:1.45}
+.sf .push-ask>svg{flex:none;margin-top:2px;color:var(--teal)}
+.sf .push-ask b{display:block;font-weight:700}
+.sf .push-ask ol{margin:6px 0 0;padding-left:18px;color:var(--muted)}
+.sf .push-ask-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sf .push-ask .btn.small{width:auto;height:40px;padding:0 16px;margin-top:0;font-size:14px}
+.sf .push-ask .btn.ghost.small{margin-top:10px}
+.sf .push-ask-actions .btn.ghost.small{margin-top:0}
