@@ -238,11 +238,11 @@ export const en = {
   'ws.call': 'Call',
   'shelf.make': 'What I make',
   'shelf.ready': 'Ready to buy',
-  'shelf.material': 'Materials in stock', // new (P18)
+  'shelf.material': 'Materials', // new (P18); shortened 2026-12-06 so the three tabs fit on one line
   'ws.add': 'Add', // new (FB-T3)
   'ws.addPiece': 'Add a piece',
   'ws.madeToMeasure': 'Made to measure',
-  'ws.empty': 'Nothing here yet.',
+  'ws.empty': 'No pieces on this shelf yet.',
   'piece.kicker.material': 'Material in stock', // new
   'piece.askReserve': 'Ask {name} to reserve it',
   'piece.askAbout': 'Ask {name} about this',
@@ -338,7 +338,7 @@ export const en = {
   'find.noResults': 'Try another word, or message a tailor and describe what you want. Many make styles they have not posted yet.',
   'find.new': 'New',
   'find.nearYou': 'near you',
-  'find.settingUp': 'Workshop is still being set up. You can already send a message.',
+  'find.settingUp': 'No pieces yet. You can already send a message.',
   'find.noMatch': 'No tailors match. Try a wider area or another style.',
   'find.none': 'No tailors yet.',
   'find.elsewhere': 'Elsewhere', // new (FB-C1)

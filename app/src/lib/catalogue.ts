@@ -4,6 +4,7 @@
  */
 import { ApiError } from './api'
 import { continentOf } from './continents'
+import { storedNamesFor } from './labels'
 import { countryByCode, COUNTRIES } from './stitchData'
 import { supabase } from './supabase'
 import type { Size } from './sizeChart'
@@ -185,13 +186,25 @@ export async function tailorPhone(id: string): Promise<string> {
   return (data as string | null) ?? ''
 }
 
-/** Search (owner answer Q8): also matches country names, in English and French. */
+/** Search (owner answer Q8): also matches country names, in English and French, and translated region and specialty names. */
 export async function searchCatalogue(q: string): Promise<{ pieceIds: string[]; tailorIds: string[] }> {
   const needle = fold(q.trim())
   const countries = needle.length >= 2 ? COUNTRIES.filter((c) => countryNames(c).some((n) => fold(n).includes(needle))).map((c) => c.code) : []
-  const { data, error } = await supabase.rpc('search_catalogue', { q, p_countries: countries })
-  fail(error)
-  const rows = (data ?? []) as { kind: 'piece' | 'tailor'; id: string }[]
+  // Translated region and specialty names ("North-West", "Mariage") also search the stored ones.
+  const terms = [q, ...storedNamesFor(needle, fold)]
+  const results = await Promise.all(
+    terms.map((term, i) => supabase.rpc('search_catalogue', { q: term, p_countries: i === 0 ? countries : [] })),
+  )
+  const seen = new Set<string>()
+  const rows: { kind: 'piece' | 'tailor'; id: string }[] = []
+  for (const { data, error } of results) {
+    fail(error)
+    for (const r of (data ?? []) as { kind: 'piece' | 'tailor'; id: string }[]) {
+      if (seen.has(r.kind + r.id)) continue
+      seen.add(r.kind + r.id)
+      rows.push(r)
+    }
+  }
   return {
     pieceIds: rows.filter((r) => r.kind === 'piece').map((r) => r.id),
     tailorIds: rows.filter((r) => r.kind === 'tailor').map((r) => r.id),

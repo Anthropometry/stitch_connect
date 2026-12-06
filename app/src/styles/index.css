@@ -125,10 +125,50 @@
 .sf .welcome-body .look-around { align-self: center; margin-top: 14px; font-size: 14.5px; }
 /* Fix: long tailor details made the card wider than the page (same CSS in the prototype); keep the column to the page width. */
 .sf .tailor-list { grid-template-columns: minmax(0, 1fr); }
-/* Tailor cards: let the details line wrap so "near you" is never cut off (with the column fix above). */
-.sf .tailor-card .row-text small { white-space: normal; }
 /*
  * Fix: the page entrance animation kept its end transform ("both"), which traps sheets and the
  * photo viewer under the M2 tab bar. Same look; the page simply returns to normal when it ends.
  */
 .sf .fade-in { animation-fill-mode: backwards; }
+
+/*
+ * Design pass (owner request 2026-12-06, departs from the prototype; AD-43). Same colours and fonts;
+ * the changes are hierarchy, grouping and wording.
+ */
+/* Tailor card: the workshop name leads (the prototype meant 20px but `.row-text b` cut it to 15px);
+   person and place get their own lines; specialties as tags like the workshop page. */
+.sf .tailor-card { gap: 14px; }
+.sf .card-id { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sf .card-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 21px; line-height: 1.15; }
+.sf .card-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sf .card-name .new-tag { flex: none; }
+.sf .card-person { margin-top: 2px; font-size: 13.5px; font-weight: 600; color: #4a3d36; }
+.sf .card-place { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.sf .card-place svg { flex: none; }
+.sf .card-place > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sf .card-place .near { flex: none; font-style: normal; font-weight: 700; color: var(--teal2); }
+.sf .card-place .near::before { content: '·'; margin: 0 4px 0 2px; font-weight: 400; color: var(--muted); }
+.sf .card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf .card-tags span { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #efe6db; color: var(--teal2); }
+.sf .card-tags .more { background: none; border: 1px solid var(--line); color: var(--muted); }
+.sf .card-empty {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border: 1.5px dashed #cdbda9; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--muted);
+}
+.sf .card-empty svg { flex: none; color: #8c7255; }
+
+/* Shelf tabs on one line; the count is quieter than the label. */
+.sf .segment.three { gap: 4px; }
+.sf .segment.three button { flex: 1 1 auto; min-width: 0; white-space: nowrap; padding: 0 6px; letter-spacing: -0.01em; }
+@media (max-width: 359px) {
+  .sf .segment.three { margin-left: 14px; margin-right: 14px; gap: 2px; }
+  .sf .segment.three button { font-size: 11.5px; padding: 0 4px; }
+  .sf .segment.three button em { font-size: 10.5px; margin-left: 2px; }
+}
+.sf .segment.three button em { opacity: 1; color: #8c7255; font-size: 11.5px; margin-left: 3px; }
+
+/* Empty shelf: the prototype's old global `.empty` (white, cool grey) leaked in; use the app's own. */
+.sf .muted.empty { margin: 0; padding: 36px 20px; text-align: center; background: none; border: 1.5px dashed #cdbda9; border-radius: 18px; }
+
+/* "Sign in" sits on the title's baseline. */
+.sf .home-head { align-items: baseline; }

@@ -16,7 +16,9 @@ import {
 } from '../../lib/catalogue'
 import { continentOf } from '../../lib/continents'
 import { useSession } from '../../lib/session'
-import { countryByCode, SPECIALTIES } from '../../lib/stitchData'
+import { SPECIALTIES } from '../../lib/stitchData'
+import { countryName } from '../../ui/fields'
+import { specialtyName } from '../../lib/labels'
 import { Avatar, fmt, toast } from '../../ui/chrome'
 import { Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
@@ -33,7 +35,7 @@ const LIMIT: Record<Near, number> = { any: 3, continent: 2, country: 1, city: 0 
 const WEEK = 7 * 24 * 3600 * 1000
 
 export function Tailors() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [, navigate] = useLocation()
   const s = useSession()
   const me = s.status === 'in' ? s.profile : null
@@ -99,13 +101,13 @@ export function Tailors() {
     .filter((x) => !style || x.specialties.includes(style))
   if (me) shown.sort((a, b) => rank(a) - rank(b))
 
-  const countryName = countryByCode(me?.country)?.name ?? ''
+  const myCountry = me?.country ? countryName(me.country, lang) : ''
   const continent = continentOf(me?.country)
   const sectionLabel = (r: number) =>
     r === 0
       ? fmt(t('find.in'), { place: me!.city })
       : r === 1
-        ? fmt(t('find.in'), { place: countryName })
+        ? fmt(t('find.in'), { place: myCountry })
         : r === 2 && continent
           ? fmt(t('find.in'), { place: t(`continent.${continent}` as MessageKey) })
           : t('find.elsewhere')
@@ -142,7 +144,7 @@ export function Tailors() {
                 <select value={near} onChange={(e) => setNear(e.target.value as Near)} aria-label={t('find.where')}>
                   <option value="any">{t('find.anywhere')}</option>
                   {me.city && <option value="city">{fmt(t('find.in'), { place: me.city })}</option>}
-                  {countryName && <option value="country">{fmt(t('find.in'), { place: countryName })}</option>}
+                  {myCountry && <option value="country">{fmt(t('find.in'), { place: myCountry })}</option>}
                   {continent && (
                     <option value="continent">{fmt(t('find.in'), { place: t(`continent.${continent}` as MessageKey) })}</option>
                   )}
@@ -156,7 +158,7 @@ export function Tailors() {
                 <option value="">{t('find.allStyles')}</option>
                 {SPECIALTIES.map((x) => (
                   <option key={x} value={x}>
-                    {x}
+                    {specialtyName(x, lang)}
                   </option>
                 ))}
               </select>
@@ -194,7 +196,7 @@ export function Tailors() {
                         <Avatar name={x.name} tone={x.tone} photo={mediaUrl(x.avatar_key)} size={44} />
                         <span className="row-text">
                           <b>{x.workshop_name || x.name}</b>
-                          <small>{[x.specialties.join(', '), shortPlace(x)].filter(Boolean).join(' · ') || x.name}</small>
+                          <small>{[x.specialties.map((s) => specialtyName(s, lang)).join(', '), shortPlace(x)].filter(Boolean).join(' · ') || x.name}</small>
                         </span>
                       </button>
                     ))}
@@ -214,19 +216,29 @@ export function Tailors() {
               <button className="tailor-card" onClick={() => navigate(`/t/${x.id}`)}>
                 <span className="tailor-top">
                   <Avatar name={x.name} tone={x.tone} photo={mediaUrl(x.avatar_key)} size={52} />
-                  <span className="row-text">
-                    <b className="serif name">
-                      {x.workshop_name || x.name}
+                  <span className="card-id">
+                    <b className="serif card-name">
+                      <span>{x.workshop_name || x.name}</span>
                       {isNew(x) && <em className="new-tag">{t('find.new')}</em>}
                     </b>
-                    <small>
-                      {x.name}
-                      {shortPlace(x) ? ' · ' + shortPlace(x) : ''}
-                      {me && rank(x) === 0 ? ' · ' + t('find.nearYou') : ''}
-                    </small>
+                    {x.workshop_name && <span className="card-person">{x.name}</span>}
+                    {shortPlace(x) && (
+                      <span className="card-place">
+                        <Icon name="pin" size={13} />
+                        <span>{shortPlace(x)}</span>
+                        {me && rank(x) === 0 && <em className="near">{t('find.nearYou')}</em>}
+                      </span>
+                    )}
                   </span>
                 </span>
-                {x.specialties.length > 0 && <span className="craft">{x.specialties.join(', ')}</span>}
+                {x.specialties.length > 0 && (
+                  <span className="card-tags">
+                    {x.specialties.slice(0, 3).map((s) => (
+                      <span key={s}>{specialtyName(s, lang)}</span>
+                    ))}
+                    {x.specialties.length > 3 && <span className="more">+{x.specialties.length - 3}</span>}
+                  </span>
+                )}
                 {(previews.get(x.id) ?? []).length > 0 ? (
                   <span className="strip">
                     {previews.get(x.id)!.map((p) => (
@@ -234,7 +246,10 @@ export function Tailors() {
                     ))}
                   </span>
                 ) : (
-                  <span className="craft muted">{t('find.settingUp')}</span>
+                  <span className="card-empty">
+                    <Icon name="chat" size={16} />
+                    {t('find.settingUp')}
+                  </span>
                 )}
               </button>
             </div>

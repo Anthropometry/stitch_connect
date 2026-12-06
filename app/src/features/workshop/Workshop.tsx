@@ -22,7 +22,8 @@ import {
 } from '../../lib/catalogue'
 import { activeRole, useSession } from '../../lib/session'
 import { CHART_ROWS, formatRange, SIZE_CHART, SIZES, type Size } from '../../lib/sizeChart'
-import { countryByCode } from '../../lib/stitchData'
+import { regionName, specialtyName } from '../../lib/labels'
+import { countryName } from '../../ui/fields'
 import { Avatar, fmt, Sheet, toast, warm } from '../../ui/chrome'
 import { CoverImg, Gallery, ImageViewer, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
@@ -97,12 +98,14 @@ export function WorkshopView({
   onAdd?: (shelf: Shelf) => void
   onOpen: (piece: Piece) => void
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [, navigate] = useLocation()
   const askPath = useAskPath()
   const [shelf, setShelf] = useState<Shelf>('make')
   const [recommend, setRecommend] = useState(false)
-  const where = [tailor.area, tailor.region, countryByCode(tailor.country)?.name].filter(Boolean).join(', ')
+  const where = [tailor.area, tailor.city, regionName(tailor.country, tailor.region, lang), tailor.country && countryName(tailor.country, lang)]
+    .filter(Boolean)
+    .join(', ')
   const shown = pieces.filter((p) => p.shelf === shelf)
   const count = (s: Shelf) => pieces.filter((p) => p.shelf === s).length
   const title = tailor.workshop_name || tailor.name
@@ -144,7 +147,7 @@ export function WorkshopView({
         {tailor.specialties.length > 0 && (
           <div className="spec-chips">
             {tailor.specialties.map((s) => (
-              <span key={s}>{s}</span>
+              <span key={s}>{specialtyName(s, lang)}</span>
             ))}
           </div>
         )}
@@ -633,9 +636,9 @@ export const workshopLink = (id: string) => `${window.location.origin}/t/${encod
  * tailor comes with chat in M3, so the sentence saying so is left out until then.
  */
 export function RecommendSheet({ tailor, onClose }: { tailor: PublicTailor; onClose: () => void }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const name = tailor.workshop_name || tailor.name
-  const where = [tailor.city, countryByCode(tailor.country)?.name].filter(Boolean).join(', ')
+  const where = [tailor.city, tailor.country && countryName(tailor.country, lang)].filter(Boolean).join(', ')
   const text = fmt(t('rec.text'), { name, where: where ? fmt(t('rec.in'), { where }) : '', link: workshopLink(tailor.id) })
   return (
     <Sheet onClose={onClose}>
