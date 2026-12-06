@@ -35,9 +35,11 @@ export type IconName =
   | 'pin'
   | 'filter'
   | 'expand'
+  | 'more'
 
 const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />,
+  more: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3} />,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   phone: <path d="M6 3h3l2 5-2 1a11 11 0 006 6l1-2 5 2v3a2 2 0 01-2 2A17 17 0 014 5a2 2 0 012-2z" />,
   ruler: (

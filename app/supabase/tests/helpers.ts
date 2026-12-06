@@ -23,6 +23,7 @@ const SUPABASE_STUB = `
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+  create publication supabase_realtime;
   -- Supabase's own default: every new table, view and function in public is granted to the API roles.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

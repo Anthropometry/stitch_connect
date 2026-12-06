@@ -1,6 +1,7 @@
 /**
- * M2 file routes (spec §2.1–2.2): POST /api/upload, GET /media/<key>, and the daily clean-up.
- * Nothing about the caller or the file content is logged.
+ * File routes: POST /api/upload (M2 public images; M3 chat files with ?private=1), GET /media/<key>
+ * (public images), GET /api/file?m=<message id> (private chat files, participants only, SEC-03),
+ * and the daily clean-up. Nothing about the caller or the file content is logged.
  */
 import type { Deps } from '../lib/deps'
 import { json } from '../lib/http'
@@ -8,11 +9,14 @@ import {
   type Bucket,
   type FileStore,
   KEY_PATTERN,
+  PRIVATE_KEY_PATTERN,
+  MAX_PRIVATE_BYTES,
   MAX_UPLOAD_BYTES,
   MIME_BY_EXT,
   newKey,
   QUOTA_BYTES,
   readCapped,
+  sniffFile,
   sniffImage,
   UPLOADS_PER_HOUR,
 } from '../lib/media'
@@ -21,22 +25,30 @@ import { signedInUser } from './auth'
 export interface Media {
   bucket: Bucket
   files: FileStore
+  /** sc-private (M3): chat files. Null until the owner creates and binds it. */
+  privateBucket?: Bucket | null
 }
 
-/** POST /api/upload: the raw image as the body. Returns the new file's id and key. */
-export async function upload(deps: Deps, media: Media, request: Request): Promise<Response> {
+/**
+ * POST /api/upload: the raw file as the body. Public images by default; with ?private=1 a chat
+ * photo, PDF or voice note into sc-private. Returns the new file's id and key.
+ */
+export async function upload(deps: Deps, media: Media, request: Request, url?: URL): Promise<Response> {
+  const isPrivate = url?.searchParams.get('private') === '1'
+  if (isPrivate && !media.privateBucket) return json(503, { error: 'not_configured' })
   const me = await signedInUser(deps, request)
   if (!me) return json(401, { error: 'signed_out' })
 
+  const max = isPrivate ? MAX_PRIVATE_BYTES : MAX_UPLOAD_BYTES
   const declared = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES) return json(413, { error: 'too_large' })
-  const body = await readCapped(request, MAX_UPLOAD_BYTES)
+  if (Number.isFinite(declared) && declared > max) return json(413, { error: 'too_large' })
+  const body = await readCapped(request, max)
   if (body === 'too_large') return json(413, { error: 'too_large' })
   if (body.byteLength === 0) return json(400, { error: 'empty' })
 
   // The declared type is ignored: only the file's own first bytes count.
-  const mime = sniffImage(body)
-  if (!mime) return json(415, { error: 'not_an_image' })
+  const mime = isPrivate ? sniffFile(body) : sniffImage(body)
+  if (!mime) return json(415, { error: isPrivate ? 'bad_file' : 'not_an_image' })
 
   const since = new Date(deps.now().getTime() - 3_600_000).toISOString()
   const use = await media.files.usage(me.userId, since)
@@ -44,14 +56,42 @@ export async function upload(deps: Deps, media: Media, request: Request): Promis
   if (use.bytes + body.byteLength > QUOTA_BYTES) return json(413, { error: 'quota' })
 
   const key = newKey(mime)
-  await media.bucket.put(key, body, { httpMetadata: { contentType: mime } })
+  const bucket = isPrivate ? media.privateBucket! : media.bucket
+  await bucket.put(key, body, { httpMetadata: { contentType: mime } })
   try {
-    const id = await media.files.insert({ key, ownerId: me.userId, mime, size: body.byteLength })
-    return json(200, { id, key })
+    const id = await media.files.insert({ key, ownerId: me.userId, mime, size: body.byteLength, bucket: isPrivate ? 'sc-private' : 'sc-public' })
+    // A private key is never needed by the app (files are fetched by message id).
+    return json(200, isPrivate ? { id, mime } : { id, key })
   } catch (e) {
-    await media.bucket.delete([key])
+    await bucket.delete([key])
     throw e
   }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** GET /api/file?m=<message id>: a chat file, only for the two people in the conversation (SEC-03). */
+export async function privateFile(deps: Deps, media: Media, request: Request, url: URL): Promise<Response> {
+  if (!media.privateBucket) return json(503, { error: 'not_configured' })
+  const me = await signedInUser(deps, request)
+  if (!me) return json(401, { error: 'signed_out' })
+  const id = url.searchParams.get('m') ?? ''
+  if (!UUID.test(id)) return json(404, { error: 'not_found' })
+  const file = await media.files.messageFile(me.userId, id)
+  // Same answer for "no such message" and "not yours": nothing to learn by guessing (SEC-03).
+  if (!file || !PRIVATE_KEY_PATTERN.test(file.key)) return json(404, { error: 'not_found' })
+  const obj = await media.privateBucket.get(file.key)
+  if (!obj) return json(404, { error: 'not_found' })
+  return new Response(obj.body, {
+    status: 200,
+    headers: {
+      // The type comes from the checked record, never from stored metadata or the request.
+      'content-type': file.mime,
+      'content-length': String(obj.size),
+      'cache-control': 'private, no-store',
+      'content-disposition': 'inline',
+    },
+  })
 }
 
 /** GET /media/<key>: a public catalogue image, served with a long cache life. */
@@ -81,9 +121,17 @@ export async function cleanFiles(media: Media, rounds = 10): Promise<number> {
   for (let i = 0; i < rounds; i++) {
     const batch = await media.files.toDelete(500)
     if (batch.length === 0) break
-    await media.bucket.delete(batch.map((f) => f.key))
-    await media.files.forget(batch.map((f) => f.id))
-    n += batch.length
+    const done: string[] = []
+    for (const [name, bucket] of [['sc-public', media.bucket], ['sc-private', media.privateBucket]] as const) {
+      const files = batch.filter((f) => (f.bucket ?? 'sc-public') === name)
+      // Private files wait until the private bucket is bound; they are never forgotten unremoved.
+      if (files.length === 0 || !bucket) continue
+      await bucket.delete(files.map((f) => f.key))
+      done.push(...files.map((f) => f.id))
+    }
+    if (done.length === 0) break
+    await media.files.forget(done)
+    n += done.length
   }
   return n
 }

@@ -65,6 +65,11 @@ const CODES: Record<string, MessageKey> = {
   too_large: 'err.tooLarge',
   quota: 'err.quota',
   rate_limited: 'err.uploadRate',
+  chat_limit: 'err.chatLimit',
+  counterpart_deleted: 'err.counterpartDeleted',
+  too_late: 'err.tooLate',
+  bad_file: 'err.badFile',
+  file_gone: 'err.fileGone',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */

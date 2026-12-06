@@ -10,13 +10,19 @@ import { withSecurityHeaders } from './lib/headers'
 import { isForeignOrigin, isTooLarge, json } from './lib/http'
 import { makeDeps, type SecretsEnv } from './lib/supabase'
 import { supabaseFiles } from './lib/media'
+import { type AiBinding, supabaseChat, workersAiTranslator } from './lib/chat'
 import * as auth from './routes/auth'
+import * as chats from './routes/chat'
 import * as files from './routes/media'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
   /** R2 bucket sc-public (M2): public catalogue images. */
   PUBLIC_BUCKET?: R2Bucket
+  /** R2 bucket sc-private (M3): chat photos, PDFs and voice notes, served only to participants. */
+  PRIVATE_BUCKET?: R2Bucket
+  /** Workers AI (M3): EN↔FR translation (AD-19). */
+  AI?: AiBinding
 }
 
 type Wait = (p: Promise<unknown>) => void
@@ -26,6 +32,7 @@ interface Ctx {
   env: Env
   deps: Deps | null
   media: files.Media | null
+  chat: chats.Chat | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -77,7 +84,15 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   '/api/account/delete': { POST: needs((d, c, b) => auth.accountDelete(d, c.request, b)) },
   '/api/upload': {
     // M2: public images; the body is the raw file (not JSON), limits in routes/media.ts.
-    POST: needs((d, c) => (c.media ? files.upload(d, c.media, c.request) : json(503, { error: 'not_configured' })), false),
+    POST: needs((d, c) => (c.media ? files.upload(d, c.media, c.request, c.url) : json(503, { error: 'not_configured' })), false),
+  },
+  // M3: a chat file by message id, only for the two participants (SEC-03).
+  '/api/file': {
+    GET: needs((d, c) => (c.media ? files.privateFile(d, c.media, c.request, c.url) : json(503, { error: 'not_configured' })), false),
+  },
+  // M3: EN↔FR translation of one message (AD-19).
+  '/api/translate': {
+    POST: needs((d, c, b) => (c.chat ? chats.translate(d, c.chat, c.request, b) : json(503, { error: 'not_configured' }))),
   },
 }
 
@@ -87,6 +102,7 @@ export async function handleApi(
   deps: Deps | null,
   wait: Wait = () => {},
   media: files.Media | null = null,
+  chat: chats.Chat | null = null,
 ): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
@@ -100,7 +116,7 @@ export async function handleApi(
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, media, wait })
+    return await handler({ request, url, env, deps, media, chat, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
@@ -113,7 +129,20 @@ function mediaFor(env: Env): files.Media | null {
   const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
-  return { bucket: env.PUBLIC_BUCKET as unknown as files.Media['bucket'], files: supabaseFiles(admin) }
+  return {
+    bucket: env.PUBLIC_BUCKET as unknown as files.Media['bucket'],
+    privateBucket: (env.PRIVATE_BUCKET as unknown as files.Media['bucket']) ?? null,
+    files: supabaseFiles(admin),
+  }
+}
+
+/** Translation, or null until the server key is set. Without the AI binding only the cache answers. */
+function chatFor(env: Env): chats.Chat | null {
+  if (!env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return { store: supabaseChat(admin), translate: env.AI ? workersAiTranslator(env.AI) : null }
 }
 
 export default {
@@ -125,7 +154,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)
-    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env))
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(_event, env, ctx): Promise<void> {

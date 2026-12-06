@@ -5,6 +5,7 @@ import type { MessageKey } from '../../i18n/en'
 import { mediaUrl } from '../../lib/catalogue'
 import { activeRole, useSession } from '../../lib/session'
 import { TabBar, type TabItem } from '../../ui/catalogue'
+import { useUnreadCount } from '../chat/Chat'
 
 /**
  * The signed-in app frame (prototype ClientApp / TailorApp): the screen above, the tab bar below.
@@ -17,19 +18,21 @@ export function WithTabs({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const [path, navigate] = useLocation()
   const me = useSession().profile
+  const role = me ? activeRole(me) : null
+  const unread = useUnreadCount(role)
   if (!me) return <>{children}</>
   const avatar = me.avatar_key ? mediaUrl(me.avatar_key) : undefined
   const items: TabItem<Tab>[] =
-    activeRole(me) === 'tailor'
+    role === 'tailor'
       ? [
           { id: 'workshop', label: t('tab.workshop'), icon: 'needle' },
-          { id: 'requests', label: t('tab.requests'), icon: 'inbox' },
+          { id: 'requests', label: t('tab.requests'), icon: 'inbox', badge: unread },
           { id: 'clients', label: t('tab.clients'), icon: 'people' },
           { id: 'profile', label: t('tab.profile'), icon: 'user', avatar },
         ]
       : [
           { id: 'tailors', label: t('tab.tailors'), icon: 'needle' },
-          { id: 'messages', label: t('tab.messages'), icon: 'chat' },
+          { id: 'messages', label: t('tab.messages'), icon: 'chat', badge: unread },
           { id: 'measurements', label: t('tab.measurements'), icon: 'ruler' },
           { id: 'profile', label: t('tab.profile'), icon: 'user', avatar },
         ]

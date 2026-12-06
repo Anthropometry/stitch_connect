@@ -38,6 +38,8 @@ export interface TailorProfile {
   cover_file: string | null
   cover_key: string | null
   created_at: string
+  /** Show my number on my workshop (AD-44); off by default. */
+  show_phone: boolean
 }
 
 interface SessionState {

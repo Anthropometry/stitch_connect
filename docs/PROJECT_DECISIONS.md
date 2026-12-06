@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-44 | **Phone numbers shared by choice:** hidden by default; "Share my number" inside a conversation; tailors may show theirs on their workshop (off by default); safety tip and a daily limit on new conversations. Replaces M2 Q2 | Approved (owner, 2026-12-06) |
 | AD-43 | **Clear wording and design pass:** words say what they mean, in the user's language; screens may depart from the prototype where its design is weak (first: tailor card, shelf tabs, empty states; place and specialty names translated) | Approved (owner, 2026-12-06) |
 | AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); tablets and computers get their own responsive layout, not a phone-sized column; it turns upright or sideways; checked at set sizes before every release | Approved (owner requirement, 2026-12-05; tablet layout and rotation 2026-12-05) |
 | AD-41 | **WhatsApp check on hold:** open sign-up for testers, numbers marked "not verified", forgot PIN and change number paused; one switch (`PHONE_CHECK`) turns it back on | Approved (owner, 2026-12-05); **must be reversed before release to other testers** |
@@ -288,6 +289,18 @@
   5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
+
+### AD-44: Phone numbers shared by choice
+- **Context:** M2 let every signed-in person see a tailor's number (M2 Q2). While planning chat, the owner raised the risk: "If someone is a fake client and wants to steal people's contact details from the platform for mobile money scams… How can we really prevent these kinds of things?" The owner wants the app to model how people already find a tailor (a friend passes on a number and you call), without a "request to connect" step.
+- **Decision (owner's choice, 2026-12-06):**
+  - Numbers are **hidden by default** for everyone.
+  - In a conversation, either person can tap **"Share my number"**; the other person then sees Call. A share can be withdrawn.
+  - A tailor may turn on **"Show my number on my workshop"** (off by default); then signed-in people see Call there, as in M2.
+  - A tailor never sees a client's number unless the client shares it.
+  - Added protections: a safety tip in each new conversation, at most 20 new conversations per account per day, and the WhatsApp check back on before other testers (AD-41). Report and block follow in M6.
+- **Not now:** calling inside the app (the owner asked about Uber-style calls). Masked phone numbers cost money per minute; internet calls need relay servers and fail on weak networks; an iPhone web app cannot ring when closed. To revisit with the Android app (M9).
+- **Consequences:** M3 spec §1.7; `tailor_phone` returns a number only when the tailor opted in; Privacy Policy §6 updated.
+- **Status:** approved (owner, 2026-12-06).
 
 ### AD-43: Clear wording and a design pass over the prototype
 - **Context:** Owner, looking at the tailor card: the text looked "loose, and verbose", with "no layers to show distinction" between pieces of information, and asked for it to be inspected "as a designer and not just a coder": "This is a fashion application, the design and the code should be on point." The owner did not want more colours. On wording: "We want the communication in this application all round to be clear, saying what it means, and meaning what it says in way that is relevant to the user we will be serving." The owner also noticed regions shown in French ("Nord-Ouest") to English users.
