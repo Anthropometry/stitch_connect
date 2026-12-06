@@ -36,7 +36,7 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 
 - **Attach sheet** gains "Measurements" for clients: the saved list; tapping one sends it.
 - **Measurement card** in the thread: name, date, the main values (bust/chest, waist, hip, height), "Open" shows all values. After un-sharing, both sides see **"Measurements (removed)"**.
-- Sharing is **live**: if the client edits the set, the tailor sees the new values (see Q6).
+- Sharing is **live**: if the client edits the set, the tailor sees the new values, marked **"Edited [date]"** with each changed value shown old → new until the tailor opens the set (owner, Q6).
 
 ### 1.4 Tailor: Clients tab (F23, inventory §7)
 
@@ -200,10 +200,22 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 | Q9 | **PDF of a typed set.** The prototype made a PDF for every saved set; the roadmap puts PDF export in M5. | (a) No PDF in M4 (values are on screen and sent in chat). (b) A printable page ("Print or save as PDF" from the phone's menu), no new dependency. (c) A PDF library now (new dependency) | (a) now, then one PDF design for both typed and camera sets in M5 |
 | Q10 | **Under-18 walk-ins** (spec A2: a parent bringing a child). | (a) Allowed for tape and upload, the parent ticks the consent; under-18 data stays out of any improvement use (AD-35). (b) Adults only | (a): children's clothes are common work; the camera stays adults-only (AD-28) |
 
+## 9. Owner answers (2026-12-06, first round)
+
+| Q | Owner's answer | Applied as |
+|---|---|---|
+| Q1, Q2 | Accepted the recommendations | Two PRs (M4a measurements, M4b clients and orders); summary runs when the tailor opens the file and there are new messages |
+| Q3 | Agreed the AI should not create an order from the first message; asked what happens if the tailor agrees with the client in chat but never taps **New order** | No order exists until the tailor creates one. Proposed in chat: a suggestion card for the tailor when the chat looks like an agreed order (still open, round 2) |
+| Q4, Q5, Q7, Q8 | Approved ("all the others") | As recommended |
+| Q6 | "The tailor should see the current values and it should be marked as edited … so that they can follow up with the client as to what changed and why" | Live sharing. A set changed after it was shared shows **"Edited [date]"** to the tailor, with the changed values marked (old → new) until the tailor opens it |
+| Q9 | "One PDF design for typed and camera measurements" | No PDF in M4; one design for both in M5 (F29) |
+| Q10 | A minor walk-in has no account; show who they are with: the parent's contact and a Call button, or the parent's account if they have one | Minors allowed for tape and upload. How the parent is recorded: still open, round 2 |
+
 ---
 
 ## Change history
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | Owner answers, first round (§9) |
 | 2026-12-06 | First draft |
