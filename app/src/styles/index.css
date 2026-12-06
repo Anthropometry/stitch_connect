@@ -179,3 +179,35 @@
 .sf .mcard-head .row-text .flag { display: inline-block; margin-top: 4px; }
 .sf .size-chips .fit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--teal); }
 .sf .fit-note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--teal); margin: -4px 0 12px; }
+
+/* M4b: clients and orders */
+.sf .brief.order { margin: 0; }
+.sf .brief.order.closed { opacity: 0.72; }
+.sf .brief .section-head.spaced { margin-top: 4px; }
+.sf .status-row.five button { font-size: 11.5px; padding: 0 2px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf .auto-note { margin: -4px 0 0; font-style: italic; }
+.sf .ref-row, .sf .ref-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf .ref-grid { margin-bottom: 8px; }
+.sf .ref-thumb { position: relative; display: inline-flex; }
+.sf .ref-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.sf .pin-thumb.add { display: grid; place-items: center; color: var(--teal2); border-style: dashed; background: transparent; }
+.sf .fittings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.sf .fittings li { display: flex; align-items: center; gap: 8px; }
+.sf .fittings li span { flex: 1; min-width: 0; }
+.sf .icon-btn.small { width: 28px; height: 28px; }
+.sf .two-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sf .two-fields .field { min-width: 0; }
+.sf .nudge, .sf .invite { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #efe6db; border: 1px solid var(--line); margin: 8px 0; }
+.sf .nudge p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.sf .nudge-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sf .pad-x { padding: 0 16px; }
+.sf .notes-box { width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: inherit; font-size: 15px; background: var(--card); resize: vertical; }
+.sf .notes-box + .muted { margin: 6px 0 10px; }
+.sf .parent { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; font-weight: 600; }
+.sf .parent .btn { width: auto; padding: 0 14px; height: 38px; }
+.sf .invite-line { margin: 12px 0 0; }
+.sf .tracker-money { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.sf .tracker-money b { color: var(--ink); font-weight: 700; }
+.sf .tracker.cancelled { opacity: 0.7; }
+.sf .tracker .link { margin-top: 8px; }
+.sf .sheet-body .tracker { margin: 0 0 10px; }

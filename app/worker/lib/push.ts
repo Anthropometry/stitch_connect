@@ -27,9 +27,24 @@ export interface Target {
   preview: boolean
 }
 
+/** M4b: an order's status changed (P13). */
+export interface OrderTarget {
+  recipient: string
+  /** The pair's conversation, or null (a walk-in who accepted an invite may have none). */
+  conversationId: string | null
+  orderId: string
+  workshop: string
+  status: OrderStatus
+  what: string
+  lang: 'en' | 'fr'
+}
+export type OrderStatus = 'new' | 'sewing' | 'ready' | 'delivered' | 'cancelled'
+
 export interface PushStore {
   /** Who to notify about a message, or null when nobody should be (system note, deleted, gone). */
   target(messageId: string): Promise<Target | null>
+  /** The client to tell about an order, or null while the order is not shown to them. */
+  orderTarget(orderId: string): Promise<OrderTarget | null>
   subscriptions(userId: string): Promise<Subscription[]>
   /** Saves this device for the person (a device moves to whoever subscribed last). */
   save(userId: string, s: Subscription): Promise<void>
@@ -105,6 +120,27 @@ export function noticeFor(t: Target): Notice {
   }
 }
 
+const STATUS_WORD = {
+  new: 'push.order.new',
+  sewing: 'push.order.sewing',
+  ready: 'push.order.ready',
+  delivered: 'push.order.delivered',
+  cancelled: 'push.order.cancelled',
+} as const
+
+/** "Atelier Éclat" / "Your order is ready for pickup · Kaba", in the client's language. */
+export function noticeForOrder(t: OrderTarget): Notice {
+  const words = TEXT[t.lang] ?? en
+  const status = words[STATUS_WORD[t.status]]
+  const what = t.what.length > 60 ? t.what.slice(0, 59).trimEnd() + '…' : t.what
+  return {
+    title: t.workshop || words['chat.deletedUser'],
+    body: what ? `${status} · ${what}` : status,
+    url: t.conversationId ? `/chat/${t.conversationId}` : '/messages',
+    tag: `order-${t.orderId}`,
+  }
+}
+
 export function supabasePush(db: SupabaseClient): PushStore {
   const ok = <T>(res: { data: T; error: unknown }, what: string): T => {
     if (res.error) throw new Error(`supabase: ${what} failed`)
@@ -133,6 +169,27 @@ export function supabasePush(db: SupabaseClient): PushStore {
         body: r.body,
         lang: r.ui_language === 'fr' ? 'fr' : 'en',
         preview: r.preview,
+      }
+    },
+    async orderTarget(orderId) {
+      const rows = ok(await db.rpc('order_push_target', { p_order: orderId }), 'orderTarget') as {
+        recipient: string
+        conversation_id: string | null
+        workshop: string
+        status: OrderStatus
+        what: string
+        ui_language: string
+      }[]
+      const r = rows[0]
+      if (!r) return null
+      return {
+        recipient: r.recipient,
+        conversationId: r.conversation_id,
+        orderId,
+        workshop: r.workshop,
+        status: r.status,
+        what: r.what,
+        lang: r.ui_language === 'fr' ? 'fr' : 'en',
       }
     },
     async subscriptions(userId) {

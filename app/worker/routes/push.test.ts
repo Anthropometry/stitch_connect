@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { type Env, handleApi } from '../index'
-import { isPushService, MAX_DEVICES, noticeFor, type PushStore, type Subscription, subscriptionOf, type Target, webPushSender } from '../lib/push'
+import { isPushService, MAX_DEVICES, noticeFor, noticeForOrder, type OrderTarget, type PushStore, type Subscription, subscriptionOf, type Target, webPushSender } from '../lib/push'
 import { fakeDeps } from '../test/fakes'
 import { deliver, type Push } from './push'
 
@@ -19,8 +19,12 @@ const sub = (n: number): Subscription => ({ endpoint: `https://fcm.googleapis.co
 class MemPush implements PushStore {
   subs: (Subscription & { user: string })[] = []
   targets = new Map<string, Target>()
+  orders = new Map<string, OrderTarget>()
   async target(id: string) {
     return this.targets.get(id) ?? null
+  }
+  async orderTarget(id: string) {
+    return this.orders.get(id) ?? null
   }
   async subscriptions(user: string) {
     return this.subs.filter((s) => s.user === user).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth }))
@@ -261,5 +265,49 @@ describe('webPushSender (encryption by @block65/webcrypto-web-push)', () => {
     // The text is encrypted: it does not appear in the body sent to the push service.
     const body = new TextDecoder().decode(seen[0].init.body as Uint8Array)
     expect(body).not.toContain('Client One')
+  })
+})
+
+describe('order status (M4b, P13)', () => {
+  const ORDER = '33333333-3333-4333-8333-333333333333'
+  const order = (over: Partial<OrderTarget> = {}): OrderTarget => ({
+    recipient: 'client-1',
+    conversationId: CONV,
+    orderId: ORDER,
+    workshop: 'Atelier Éclat',
+    status: 'ready',
+    what: 'Kaba',
+    lang: 'en',
+    ...over,
+  })
+  const update = (status: string, old: string) => ({ type: 'UPDATE', table: 'orders', record: { id: ORDER, status }, old_record: { id: ORDER, status: old } })
+
+  it('a status change tells every device of the client', async () => {
+    store.orders.set(ORDER, order())
+    await store.save('client-1', sub(1))
+    const res = await hook(update('ready', 'sewing'))
+    expect(res.status).toBe(202)
+    await Promise.all(waits)
+    expect(sent).toEqual([{ endpoint: sub(1).endpoint, title: 'Atelier Éclat', body: 'Your order is ready for pickup · Kaba', url: `/chat/${CONV}`, topic: ORDER.replace(/-/g, '') }])
+  })
+
+  it('nothing for other changes, an order not shown yet, or without the secret', async () => {
+    await store.save('client-1', sub(1))
+    expect((await hook(update('ready', 'ready'))).status).toBe(202)
+    expect((await hook(update('ready', 'sewing'))).status).toBe(202) // no target: not shown to the client
+    expect((await call('/api/push/send', update('ready', 'sewing'))).status).toBe(401)
+    expect((await hook({ ...update('ready', 'sewing'), table: 'measurements' })).status).toBe(400)
+    await Promise.all(waits)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('French text, and the inbox when there is no conversation', () => {
+    expect(noticeForOrder(order({ lang: 'fr', status: 'sewing', what: '' }))).toEqual({
+      title: 'Atelier Éclat',
+      body: 'Votre commande est en couture',
+      url: `/chat/${CONV}`,
+      tag: `order-${ORDER}`,
+    })
+    expect(noticeForOrder(order({ conversationId: null })).url).toBe('/messages')
   })
 })

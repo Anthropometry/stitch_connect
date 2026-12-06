@@ -187,10 +187,28 @@ Nothing to create. Measurement files use the `sc-private` bucket from §6.
 
 1. Say **"approve db push"** for `m4a_measurements`. I then run the push.
 
-## 9. Later milestones
+## 9. M4b: clients and orders
+
+The migration `m4b_clients_orders` is already pushed. One step tells clients when their order moves on (Sewing, Ready, Delivered, Cancelled):
+
+1. Open the Database Webhooks page as in §7 step 3 (**Integrations** → **Database Webhooks**).
+2. Click **Create a new hook**.
+   - **Name:** `push_order_status`
+   - **Table:** `orders` (schema `public`)
+   - **Events:** tick **Update** only.
+   - **Type:** **HTTP Request**
+   - **Method:** `POST`
+   - **URL:** `https://stitch-connect.patience-sombang.workers.dev/api/push/send` (the same as `push_new_message`)
+   - **Timeout:** `5000`
+   - **HTTP Headers:** keep `Content-type: application/json`, then **Add a new header**: name `x-webhook-secret`, value: the **same** secret as `push_new_message` (open `push_new_message` with **Edit** and copy its `x-webhook-secret` value). If you cannot see it, make a new secret as in §7 step 2 and put it in **both** webhooks and in `PUSH_WEBHOOK_SECRET`.
+   - **HTTP Parameters:** none.
+3. Click **Create webhook**.
+
+The Worker ignores updates that do not change the status, and reads the order again from the database before it sends anything. The order summary uses the Workers AI binding that translation already uses: nothing to set up.
+
+## 10. Later milestones
 
 | When | What |
 |---|---|
-| M4b | A second database webhook (Update on `public.orders`) for order notifications |
 | M5–M6 | R2 buckets `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |
