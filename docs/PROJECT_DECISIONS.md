@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-43 | **Clear wording and design pass:** words say what they mean, in the user's language; screens may depart from the prototype where its design is weak (first: tailor card, shelf tabs, empty states; place and specialty names translated) | Approved (owner, 2026-12-06) |
 | AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); tablets and computers get their own responsive layout, not a phone-sized column; it turns upright or sideways; checked at set sizes before every release | Approved (owner requirement, 2026-12-05; tablet layout and rotation 2026-12-05) |
 | AD-41 | **WhatsApp check on hold:** open sign-up for testers, numbers marked "not verified", forgot PIN and change number paused; one switch (`PHONE_CHECK`) turns it back on | Approved (owner, 2026-12-05); **must be reversed before release to other testers** |
 | AD-40 | Roles: one role at sign-up; the role step stays at sign-in; a second role only via Profile; tailor verification method open (OPEN-08) | Approved (owner, 2026-12-05) |
@@ -287,6 +288,15 @@
   5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
+
+### AD-43: Clear wording and a design pass over the prototype
+- **Context:** Owner, looking at the tailor card: the text looked "loose, and verbose", with "no layers to show distinction" between pieces of information, and asked for it to be inspected "as a designer and not just a coder": "This is a fashion application, the design and the code should be on point." The owner did not want more colours. On wording: "We want the communication in this application all round to be clear, saying what it means, and meaning what it says in way that is relevant to the user we will be serving." The owner also noticed regions shown in French ("Nord-Ouest") to English users.
+- **Decision:**
+  - **Design:** a screen may depart from the prototype (AD-39) when its hierarchy, grouping or wording is weak. Colours, fonts and images stay the prototype's. Each departure is listed in the discussion log.
+  - **First changes (M2):** tailor card (workshop name 21 px serif, the size the prototype meant but lost to a CSS conflict; the person's name and the place on their own lines; place with the pin icon; specialties as tags, at most three plus "+N"; a short dashed placeholder instead of two sentences when there are no pieces); shelf tabs on one line with a quieter count; the empty-shelf box in the app's own colours; "Sign in" on the title's line; the workshop place line now includes the city.
+  - **Wording:** shelf "Materials in stock" becomes "Materials" (FR "Tissus"); "What I make" kept at the owner's choice (it reads as the tailor speaking, matching "I can make this" in the form); "No pieces yet. You can already send a message."; "No pieces on this shelf yet."
+  - **Language:** names are shown in the user's language where an official one exists. Cameroon regions have official English names (North-West, Far North, Adamawa…); the stored value stays the French official name so saved profiles keep working. Country names follow the interface language everywhere. Specialties have French names. Other countries keep their own official region names.
+- **Status:** approved (owner, 2026-12-06).
 
 ### AD-42: The app fits the screen of any device
 - **Context:** Owner: "the application should be able to adjust to the screen of the device accessing it". It had not been written down as a requirement.

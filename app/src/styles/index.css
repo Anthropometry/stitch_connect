@@ -26,6 +26,49 @@
 .sf .legal-doc hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .sf .legal-table p { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 
+/* M2 additions (spec §1.7 D-list), in the prototype's look. */
+/* Three shelves (D1): the labels may wrap on narrow phones. */
+.sf .segment.three button { height: auto; min-height: 40px; padding: 4px 2px; line-height: 1.2; font-size: 12.5px; }
+/* Add button above the grid (D2). */
+.sf .shelf-bar { display: flex; justify-content: flex-end; margin: -4px 22px 12px; }
+/* Front/back photos that swipe (D3). */
+.sf .gallery { position: relative; }
+.sf .gallery-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.sf .gallery-track::-webkit-scrollbar { display: none; }
+.sf .gallery-track img { flex: 0 0 100%; width: 100%; scroll-snap-align: center; object-fit: cover; }
+.sf .sheet > .gallery { margin: 0 22px; }
+.sf .sheet > .gallery .gallery-track { border-radius: 16px; }
+.sf .sheet > .gallery img { aspect-ratio: 4/3; cursor: zoom-in; }
+.sf .gallery-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.sf .gallery-dots button { width: 7px; height: 7px; border-radius: 50%; background: #cdbda9; padding: 0; }
+.sf .gallery-dots button.on { background: var(--teal); }
+.sf .viewer .gallery.in-viewer { width: 100%; }
+.sf .viewer .gallery.in-viewer img { height: calc(100dvh - 120px); max-height: none; object-fit: contain; }
+.sf .viewer .gallery-dots button.on { background: #fff; }
+/* Sizes (D4, D6). */
+.sf .size-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.sf .size-chips button, .sf .size-chips label {
+  min-width: 48px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--card); font-size: 14px; font-weight: 700; color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.sf .size-chips .on { border-color: var(--teal); background: var(--teal); color: #fff; }
+.sf .size-chips .sold { color: var(--muted); background: #ece3d8; border-style: dashed; text-decoration: line-through; }
+.sf .size-chips input { position: absolute; opacity: 0; pointer-events: none; }
+.sf .size-tag { border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px 14px; margin: 0 0 12px; }
+.sf .size-tag b { display: block; font-size: 14px; margin-bottom: 6px; }
+.sf .size-tag dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; font-size: 14px; }
+.sf .size-tag dd { margin: 0; font-weight: 700; text-align: right; }
+.sf .size-tag small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.sf .field-link { align-self: flex-start; margin-top: -4px; }
+.sf .photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Find a tailor: section labels (D7) and the visitor's sign-in link (D8). */
+.sf .tailor-list .kicker.section { margin: 10px 0 0; }
+.sf .home-head .link { font-size: 14px; }
+/* Tabs not built yet (owner answer Q3). */
+.sf .soon { flex: 1; display: grid; place-content: center; text-align: center; gap: 12px; padding: 40px 32px; color: var(--muted); }
+.sf .soon .serif { color: var(--ink); }
+
 /*
  * Responsive layout for tablets and computers (AD-42, owner: "a responsive screen").
  * Below 768 px nothing here applies: phones keep the prototype exactly (AD-39).
@@ -63,6 +106,12 @@
   .sf .sheet-grip { display: none; }
 
   .sf .toast { bottom: 40px; }
+
+  .sf .tabbar { max-width: 680px; }
+  .sf .cover { height: 200px; }
+  .sf .grid { grid-template-columns: repeat(3, 1fr); }
+  .sf .segment { margin-left: 32px; margin-right: 32px; }
+  .sf .shelf-bar { margin-left: 32px; margin-right: 32px; }
 }
 
 /* Short, wide screens (phone turned sideways): the photo must not push the buttons away. */
@@ -71,3 +120,55 @@
   .sf .welcome-body { padding-top: 24px; padding-bottom: 24px; }
   .sf .welcome-body .display { font-size: 36px; margin-bottom: 16px; }
 }
+
+/* "Look around first" under the welcome buttons (owner answer Q1). */
+.sf .welcome-body .look-around { align-self: center; margin-top: 14px; font-size: 14.5px; }
+/* Fix: long tailor details made the card wider than the page (same CSS in the prototype); keep the column to the page width. */
+.sf .tailor-list { grid-template-columns: minmax(0, 1fr); }
+/*
+ * Fix: the page entrance animation kept its end transform ("both"), which traps sheets and the
+ * photo viewer under the M2 tab bar. Same look; the page simply returns to normal when it ends.
+ */
+.sf .fade-in { animation-fill-mode: backwards; }
+
+/*
+ * Design pass (owner request 2026-12-06, departs from the prototype; AD-43). Same colours and fonts;
+ * the changes are hierarchy, grouping and wording.
+ */
+/* Tailor card: the workshop name leads (the prototype meant 20px but `.row-text b` cut it to 15px);
+   person and place get their own lines; specialties as tags like the workshop page. */
+.sf .tailor-card { gap: 14px; }
+.sf .card-id { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sf .card-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 21px; line-height: 1.15; }
+.sf .card-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sf .card-name .new-tag { flex: none; }
+.sf .card-person { margin-top: 2px; font-size: 13.5px; font-weight: 600; color: #4a3d36; }
+.sf .card-place { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.sf .card-place svg { flex: none; }
+.sf .card-place > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sf .card-place .near { flex: none; font-style: normal; font-weight: 700; color: var(--teal2); }
+.sf .card-place .near::before { content: '·'; margin: 0 4px 0 2px; font-weight: 400; color: var(--muted); }
+.sf .card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf .card-tags span { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #efe6db; color: var(--teal2); }
+.sf .card-tags .more { background: none; border: 1px solid var(--line); color: var(--muted); }
+.sf .card-empty {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border: 1.5px dashed #cdbda9; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--muted);
+}
+.sf .card-empty svg { flex: none; color: #8c7255; }
+
+/* Shelf tabs on one line; the count is quieter than the label. */
+.sf .segment.three { gap: 4px; }
+.sf .segment.three button { flex: 1 1 auto; min-width: 0; white-space: nowrap; padding: 0 6px; letter-spacing: -0.01em; }
+@media (max-width: 359px) {
+  .sf .segment.three { margin-left: 14px; margin-right: 14px; gap: 2px; }
+  .sf .segment.three button { font-size: 11.5px; padding: 0 4px; }
+  .sf .segment.three button em { font-size: 10.5px; margin-left: 2px; }
+}
+.sf .segment.three button em { opacity: 1; color: #8c7255; font-size: 11.5px; margin-left: 3px; }
+
+/* Empty shelf: the prototype's old global `.empty` (white, cool grey) leaked in; use the app's own. */
+.sf .muted.empty { margin: 0; padding: 36px 20px; text-align: center; background: none; border: 1.5px dashed #cdbda9; border-radius: 18px; }
+
+/* "Sign in" sits on the title's baseline. */
+.sf .home-head { align-items: baseline; }

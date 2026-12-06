@@ -107,9 +107,30 @@ Skip this section for now: the WhatsApp check is switched off (`"PHONE_CHECK": "
 
 Say **"approve db push"** for migration `20261205000000_m1_identity`, then run `npx.cmd supabase db push --remote`.
 
-## 5. Later milestones
+## 5. M2: photo storage (R2 bucket `sc-public`)
+
+Holds avatars, covers and piece photos (AD-14). Free up to 10 GB; M2 stays far below that.
+
+1. Go to **dash.cloudflare.com** and sign in to the Stitch Connect account (the one that owns `stitch-connect.patience-sombang.workers.dev`).
+2. Left menu: **Storage & databases → R2 object storage** (older dashboards: **R2**).
+3. If it asks you to **enable R2** or add a **payment method**: stop and tell Claude. Do not enter card details until we have decided together. If it does not ask, carry on.
+4. Click **Create bucket**.
+   - **Bucket name:** `sc-public` (exactly, lower case).
+   - **Location:** **Specify jurisdiction / location hint → Western Europe (WEUR)**. Leave jurisdiction as **Automatic** (not "EU"), unless Claude says otherwise.
+   - **Default storage class:** **Standard**.
+5. Click **Create bucket**.
+6. In the bucket, open **Settings**. Change nothing. Public access is off by default, which is what we want (the app serves photos itself):
+   - **Custom domains:** empty.
+   - If you see **Public Development URL** (or **R2.dev subdomain**) with an **Enable** button, leave it alone. If that section is not shown at all, that is fine too.
+7. Tell Claude "bucket created". Claude then adds it to `app/wrangler.jsonc`. Deploys fail until this step is done.
+8. When asked, say **"approve db push"** for the M2 migrations and run `npx.cmd supabase db push --remote` from `app/`.
+
+No new secrets are needed: the Worker reaches the bucket through its binding.
+
+## 6. Later milestones
 
 | When | What |
 |---|---|
-| M2 | R2 buckets `sc-public`, `sc-private`; later `sc-research`, `sc-backup` |
+| M3 | R2 bucket `sc-private` (chat and measurement files) |
+| M5–M6 | R2 buckets `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

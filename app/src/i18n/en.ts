@@ -203,6 +203,153 @@ export const en = {
   'toast.deleted': 'Your account has been deleted',
 
 
+  // M2: app frame (prototype TabBar)
+  'tab.tailors': 'Tailors',
+  'tab.messages': 'Messages',
+  'tab.measurements': 'Measurements',
+  'tab.profile': 'Profile',
+  'tab.workshop': 'Workshop',
+  'tab.requests': 'Requests',
+  'tab.clients': 'Clients',
+  'soon.body': 'Coming in the next update.', // new (owner answer Q3)
+  'welcome.lookAround': 'Look around first', // new (owner answer Q1)
+  'common.loading': 'Loading…',
+
+  // M2: photos (prototype ProfilePage, PhotoButton)
+  'photo.add': 'Add a photo',
+  'photo.change': 'Change photo',
+  'photo.uploading': 'Uploading…',
+  'photo.remove': 'Remove',
+  'cover.add': 'Add cover or logo',
+  'cover.change': 'Change cover',
+  'cover.remove': 'Remove cover',
+  'toast.cover': 'Cover picture updated',
+  'toast.avatar': 'Profile picture updated',
+  'err.notImage': 'This file is not a photo. Use a JPEG, PNG or WebP picture.', // new
+  'err.tooLarge': 'This photo is too large. Use one under 8 MB.', // new
+  'err.quota': 'You have no photo space left. Remove some photos first.', // new
+  'err.uploadRate': 'Too many photos at once. Please wait a while and try again.', // new
+
+  // M2: workshop (prototype Workshop, PieceSheet)
+  'ws.edit': 'Edit workshop',
+  'ws.recommend': 'Recommend to a friend',
+  'ws.hint': 'Add a photo and a cover so clients recognise you. Tap the pencil.',
+  'ws.message': 'Message',
+  'ws.call': 'Call',
+  'shelf.make': 'What I make',
+  'shelf.ready': 'Ready to buy',
+  'shelf.material': 'Materials', // new (P18); shortened 2026-12-06 so the three tabs fit on one line
+  'ws.add': 'Add', // new (FB-T3)
+  'ws.addPiece': 'Add a piece',
+  'ws.madeToMeasure': 'Made to measure',
+  'ws.empty': 'No pieces on this shelf yet.',
+  'piece.kicker.material': 'Material in stock', // new
+  'piece.askReserve': 'Ask {name} to reserve it',
+  'piece.askAbout': 'Ask {name} about this',
+  'piece.edit': 'Edit', // new (P6)
+  'piece.remove': 'Remove from workshop',
+  'toast.removed': 'Removed',
+  'piece.sizes': 'Sizes', // new (AD-33)
+  'piece.sold': 'sold', // new
+  'piece.front': 'Front', // new
+  'piece.back': 'Back', // new
+  'piece.photos': 'Photos of {name}', // new
+  'unit.yard': 'per yard', // new (owner answer Q9)
+  'unit.metre': 'per metre',
+  'unit.piece': 'per piece',
+
+  // M2: size tag (AD-33)
+  'size.title': 'Size {size}',
+  'size.women': "Women's sizes",
+  'size.men': "Men's sizes",
+  'size.note': 'The body measurements this size is made for (US standard size chart).',
+  'code.bust_girth': 'Bust',
+  'code.chest_girth': 'Chest',
+  'code.waist_girth': 'Waist',
+  'code.hip_girth': 'Hips',
+  'code.neck_girth': 'Neck',
+
+  // M2: add / edit a piece (prototype AddPieceSheet)
+  'form.addTitle': 'Add a piece',
+  'form.editTitle': 'Edit this piece', // new
+  'form.shelf.make': 'I can make this',
+  'form.shelf.ready': 'Ready to buy',
+  'form.shelf.material': 'Material', // new
+  'form.photo': 'Add a photo',
+  'form.backPhoto': 'Back photo', // new (FB-T6)
+  'form.type': 'Type of garment', // new (P20)
+  'form.typePick': 'Choose…',
+  'form.suggest': 'Suggest a type', // new (owner answer Q6)
+  'form.suggestTitle': 'Suggest a type of garment',
+  'form.suggestHint':
+    'If your garment is not in the list, choose Traditional wear for now and give its real name in the piece name. Tell us the type you need and we will look at adding it.',
+  'form.suggestSend': 'Send',
+  'toast.suggested': 'Thank you. We will look at it.',
+  'form.name': 'Name',
+  'form.namePh': 'Kaba and slit',
+  'form.materialPh': 'Wax print, 6 yards', // new
+  'form.desc': 'Description',
+  'form.descPh': 'Fabric, fit, how long it takes',
+  'form.price': 'Price',
+  'form.pricePh': '15000',
+  'form.currencyHint': 'Add your country in your profile and prices show your currency.',
+  'form.sizes': 'Sizes', // new (AD-33)
+  'form.sizedFor': 'Sized for',
+  'form.women': 'Women',
+  'form.men': 'Men',
+  'form.soldTitle': 'Sold', // new (P6)
+  'form.soldHint': 'Tick the sizes you have sold.',
+  'form.save': 'Put it in the workshop',
+  'form.saveEdit': 'Save changes',
+  'err.pieceName': 'Give the piece a name.',
+  'err.piecePrice': 'Add a price for pieces that are ready to buy.',
+  'err.pieceSizes': 'Choose at least one size.',
+  'err.pieceType': 'Choose the type of garment.',
+  'err.materialPhoto': 'Add a photo of the material.',
+  'toast.added': 'Added to your workshop',
+  'toast.saved': 'Saved',
+
+  // M2: recommend (prototype RecommendSheet)
+  'rec.title': 'Recommend {first}',
+  'rec.body': 'Send {name} to a friend or family member.',
+  'rec.text': 'I recommend {name}{where} for tailoring. Have a look on Stitch Connect: {link}',
+  'rec.in': ' in {where}',
+  'rec.copy': 'Copy link',
+  'rec.more': 'More',
+  'toast.copied': 'Link copied',
+  'toast.copyFail': 'Could not copy. Try WhatsApp or SMS.',
+
+  // M2: find a tailor (prototype Tailors)
+  'find.hi': 'Hi {name}',
+  'find.title': 'Find your tailor',
+  'find.search': 'Search a style, like kaba, or a tailor',
+  'find.clear': 'Clear search',
+  'find.where': 'Where',
+  'find.anywhere': 'Anywhere',
+  'find.in': 'In {place}',
+  'find.style': 'Specialisation',
+  'find.allStyles': 'All styles',
+  'find.searching': 'Searching every workshop…',
+  'find.finding': 'Finding tailors…',
+  'find.pieces': '{n} pieces for “{q}”',
+  'find.piece': '1 piece for “{q}”',
+  'find.noPieces': 'No pieces called “{q}” yet',
+  'find.tailors': 'Tailors',
+  'find.noResults': 'Try another word, or message a tailor and describe what you want. Many make styles they have not posted yet.',
+  'find.new': 'New',
+  'find.nearYou': 'near you',
+  'find.settingUp': 'No pieces yet. You can already send a message.',
+  'find.noMatch': 'No tailors match. Try a wider area or another style.',
+  'find.none': 'No tailors yet.',
+  'find.elsewhere': 'Elsewhere', // new (FB-C1)
+  'continent.AF': 'Africa',
+  'continent.EU': 'Europe',
+  'continent.AS': 'Asia',
+  'continent.NA': 'North America',
+  'continent.SA': 'South America',
+  'continent.OC': 'Oceania',
+  'continent.AN': 'Antarctica',
+
   'notFound.title': 'Page not found',
   'notFound.body': 'This page does not exist or has moved.',
   'notFound.back': 'Back to home',

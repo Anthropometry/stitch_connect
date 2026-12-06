@@ -29,35 +29,35 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 - [x] Chat section: language you chat in with globe icon (M1). Owner change: EN/FR only (P7).
 - [x] Sign-in section: phone number row, PIN row with Change, Sign out (M1). Owner change: number shows "not verified" and change number is paused while AD-41 is on.
 - [x] Owner additions: App section (interface language, units), add a second role, delete account (D9–D11).
-- [ ] **Cover picture: "Add cover or logo" / "Change cover" button on the cover; "Remove cover"** (M2, D12).
-- [ ] **Cover fit: a wide photo fills the cover; a logo or square picture sits whole in the middle** (M2). *Not in spec before.*
-- [ ] **Profile photo: "Add a photo" / "Change photo" chip with camera icon, "Uploading…", "Remove"** (M2, D12).
-- [ ] **Toasts "Cover picture updated" / "Profile picture updated"** (M2).
-- [ ] **Each account's own colour (`tone`) for the cover and initials avatar** (prototype: a warm brown chosen per person; M1 uses one fixed brown) (M2). *Not in spec before.*
+- [x] **Cover picture: "Add cover or logo" / "Change cover" button on the cover; "Remove cover"** (M2, D12).
+- [x] **Cover fit: a wide photo fills the cover; a logo or square picture sits whole in the middle** (M2). *Not in spec before.*
+- [x] **Profile photo: "Add a photo" / "Change photo" chip with camera icon, "Uploading…", "Remove"** (M2, D12).
+- [x] **Toasts "Cover picture updated" / "Profile picture updated"** (M2).
+- [x] **Each account's own colour (`tone`) for the cover and initials avatar** (prototype: a warm brown chosen per person; M1 uses one fixed brown) (M2). *Not in spec before.*
 - [ ] Change number panel: new WhatsApp number, "Send code", code step (returns with AD-41).
 
 ## 3. Workshop (M2)
 
-- [ ] Cover with back button (visitor) or pencil "Edit workshop" (owner, opens Profile); share button "Recommend to a friend" (visitor).
-- [ ] Head: avatar 76, workshop name (or person's name), person's name, place with pin icon (area, region, country), specialty chips, bio.
-- [ ] Owner hint when no bio: "Add a photo and a cover so clients recognise you. Tap the pencil."
-- [ ] Visitor actions: Message, Call (phone link).
-- [ ] Shelves as tabs with counts. Owner change: **three shelves** (F8) instead of the prototype's two (What I make / Ready to buy).
-- [ ] Piece grid: photo or colour swatch, name, price (ready) or "Made to measure"; owner's "Add a piece" tile; visitor empty state "Nothing here yet."
-- [ ] Piece sheet: kicker (shelf), name, price, description; visitor button "Ask [name] to reserve it" / "Ask [name] about this"; owner "Remove from workshop", toast "Removed".
-- [ ] Add a piece sheet: shelf choice, photo picker, name ("Kaba and slit" placeholder: localise for Cameroon), description, price with currency (ready only, hint to add country), errors "Give the piece a name." / "Add a price…", "Put it in the workshop", toast "Added to your workshop". Owner change: front/back photos, garment type, sizes XS–XL, sold per size (F8, AD-33).
-- [ ] Full-screen photo viewer (tap a picture; Escape closes).
-- [ ] Recommend sheet: WhatsApp, SMS, Copy link ("Link copied"), More (phone share); the tailor is told; chat shows "You recommended this workshop to a friend." (M2 sheet, M3 chat note).
+- [x] Cover with back button (visitor) or pencil "Edit workshop" (owner, opens Profile); share button "Recommend to a friend" (visitor).
+- [x] Head: avatar 76, workshop name (or person's name), person's name, place with pin icon (area, region, country), specialty chips, bio.
+- [x] Owner hint when no bio: "Add a photo and a cover so clients recognise you. Tap the pencil."
+- [x] Visitor actions: Message, Call (phone link).
+- [x] Shelves as tabs with counts. Owner change: **three shelves** (F8) instead of the prototype's two (What I make / Ready to buy).
+- [x] Piece grid: photo or colour swatch, name, price (ready) or "Made to measure"; owner's "Add a piece" tile; visitor empty state "Nothing here yet."
+- [x] Piece sheet: kicker (shelf), name, price, description; visitor button "Ask [name] to reserve it" / "Ask [name] about this"; owner "Remove from workshop", toast "Removed".
+- [x] Add a piece sheet: shelf choice, photo picker, name ("Kaba and slit" placeholder: localise for Cameroon), description, price with currency (ready only, hint to add country), errors "Give the piece a name." / "Add a price…", "Put it in the workshop", toast "Added to your workshop". Owner change: front/back photos, garment type, sizes XS–XL, sold per size (F8, AD-33).
+- [x] Full-screen photo viewer (tap a picture; Escape closes).
+- [ ] Recommend sheet: WhatsApp, SMS, Copy link ("Link copied"), More (phone share); the tailor is told; chat shows "You recommended this workshop to a friend." (M2 sheet, M3 chat note). *M2 part checked (WhatsApp, SMS, Copy link); telling the tailor waits for M3.*
 - [ ] Shared link `/?t=<tailor>` opens that workshop.
 
 ## 4. Find a tailor (M2)
 
-- [ ] Header "Hi [first name]" and "Find your tailor".
-- [ ] Search box ("Search a style, like kaba, or a tailor"), clear button, search after 2 letters, "Searching every workshop…" (*not in spec before*), results: "N pieces for '…'" grid with tailor mini-avatar, "Tailors" list, no-result advice text.
-- [ ] Filters: Where (Anywhere / In city / In region / In country), Style (All styles + specialties). Owner change: proximity order city → country → continent → world (F11).
-- [ ] Tailor card: avatar, workshop name, **"New" tag for tailors who joined in the last 7 days** (*not in spec before*), person's name, place, **"near you" for the same city** (*not in spec before*), craft line, strip of piece swatches, or "Workshop is still being set up. You can already send a message."
+- [x] Header "Hi [first name]" and "Find your tailor".
+- [x] Search box ("Search a style, like kaba, or a tailor"), clear button, search after 2 letters, "Searching every workshop…" (*not in spec before*), results: "N pieces for '…'" grid with tailor mini-avatar, "Tailors" list, no-result advice text.
+- [x] Filters: Where (Anywhere / In city / In region / In country), Style (All styles + specialties). Owner change: proximity order city → country → continent → world (F11).
+- [x] Tailor card: avatar, workshop name, **"New" tag for tailors who joined in the last 7 days** (*not in spec before*), person's name, place, **"near you" for the same city** (*not in spec before*), craft line, strip of piece swatches, or "Workshop is still being set up. You can already send a message."
 - [ ] Empty states: "No tailors match. Try a wider area or another style." / "No tailors yet."
-- [ ] Browsing before sign-up (F10).
+- [x] Browsing before sign-up (F10).
 
 ## 5. Messages (M3)
 
@@ -99,9 +99,9 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 ## 8. App frame (M2 onward)
 
-- [ ] Client tab bar: Tailors, Messages (badge), Measurements, Profile (shows the person's avatar).
-- [ ] Tailor tab bar: Workshop, Requests (badge), Clients, Profile (avatar). The tailor lands on Workshop after sign-in (M1 lands on Profile until M2).
-- [ ] Toast at the bottom for 2.8 s.
+- [x] Client tab bar: Tailors, Messages (badge), Measurements, Profile (shows the person's avatar).
+- [x] Tailor tab bar: Workshop, Requests (badge), Clients, Profile (avatar). The tailor lands on Workshop after sign-in (M1 lands on Profile until M2).
+- [x] Toast at the bottom for 2.8 s.
 - [ ] Signed out automatically when the server says the session ended.
 - [ ] Owner change: live updates replace the prototype's polling (Realtime, F12).
 
@@ -111,4 +111,5 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | M2 items ticked after browser checks on the local Worker (visitor, test client, test tailor; 320–1280 px) |
 | 2026-12-05 | First version, from a full read of the prototype after the owner's request |

@@ -7,7 +7,9 @@ import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
 import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
-import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
+import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
+import { CoverImg, PhotoButton } from '../../ui/catalogue'
+import { mediaUrl, uploadPhoto } from '../../lib/catalogue'
 import {
   ChatLanguageSelect,
   GenderPicker,
@@ -79,6 +81,34 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
       setBusy('')
     }
   }
+
+  /** Profile photo (800 px) and workshop cover (1600 px), prototype ProfilePage (D12). */
+  const setPhoto = async (kind: 'avatar' | 'cover', fileId: string | null) => {
+    const res =
+      kind === 'avatar'
+        ? await supabase.from('profiles').update({ avatar_file: fileId }).eq('id', me.id)
+        : await supabase.from('tailor_profiles').update({ cover_file: fileId }).eq('profile_id', me.id)
+    if (res.error) throw new Error(t('err.generic'))
+    await s.reload()
+  }
+  // Errors show as a toast: the photo buttons are at the top, far from the form's error line.
+  const photoWork = async (kind: 'avatar' | 'cover', fn: () => Promise<void>) => {
+    setBusy(kind)
+    try {
+      await fn()
+    } catch (e) {
+      toast(errorText(e, t))
+    } finally {
+      setBusy('')
+    }
+  }
+  const photo = (kind: 'avatar' | 'cover', file: File) =>
+    photoWork(kind, async () => {
+      const up = await uploadPhoto(file, kind === 'cover' ? 1600 : 800, await s.accessToken())
+      await setPhoto(kind, up.id)
+      toast(t(kind === 'cover' ? 'toast.cover' : 'toast.avatar'))
+    })
+  const removePhoto = (kind: 'avatar' | 'cover') => photoWork(kind, () => setPhoto(kind, null))
 
   /** FB-T8: the result is shown right under the Save button, and the form returns to view state. */
   const save = async () => {
@@ -188,9 +218,17 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
   return (
     <div className="page fade-in">
       {asTailor ? (
-        <div className="cover" style={{ background: warm('#5a3e33') }}>
+        <div className="cover" style={{ background: warm(me.tone) }}>
+          {s.tailor?.cover_key && <CoverImg src={mediaUrl(s.tailor.cover_key)} alt="" />}
           <div className="cover-bar">
             <span />
+            <span className="cover-actions">
+              <PhotoButton
+                label={s.tailor?.cover_key ? t('cover.change') : t('cover.add')}
+                busy={busy === 'cover'}
+                onPick={(f) => void photo('cover', f)}
+              />
+            </span>
           </div>
         </div>
       ) : (
@@ -199,7 +237,24 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
         </div>
       )}
       <div className={'pad profile-head' + (asTailor ? ' lifted' : '')}>
-        <Avatar name={me.name} size={84} />
+        <Avatar name={me.name} tone={me.tone} photo={mediaUrl(me.avatar_key)} size={84} />
+        <div className="photo-actions">
+          <PhotoButton
+            label={me.avatar_key ? t('photo.change') : t('photo.add')}
+            busy={busy === 'avatar'}
+            onPick={(f) => void photo('avatar', f)}
+          />
+          {me.avatar_key && (
+            <button type="button" className="link small" onClick={() => void removePhoto('avatar')}>
+              {t('photo.remove')}
+            </button>
+          )}
+          {asTailor && s.tailor?.cover_key && (
+            <button type="button" className="link small" onClick={() => void removePhoto('cover')}>
+              {t('cover.remove')}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="pad form">

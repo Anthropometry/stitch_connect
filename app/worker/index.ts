@@ -4,14 +4,19 @@
  * This code runs for /api/* only (wrangler.jsonc → assets.run_worker_first), and for the daily cron.
  * Every /api response gets the security headers. Nothing about the caller is logged.
  */
+import { createClient } from '@supabase/supabase-js'
 import type { Deps } from './lib/deps'
 import { withSecurityHeaders } from './lib/headers'
 import { isForeignOrigin, isTooLarge, json } from './lib/http'
 import { makeDeps, type SecretsEnv } from './lib/supabase'
+import { supabaseFiles } from './lib/media'
 import * as auth from './routes/auth'
+import * as files from './routes/media'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
+  /** R2 bucket sc-public (M2): public catalogue images. */
+  PUBLIC_BUCKET?: R2Bucket
 }
 
 type Wait = (p: Promise<unknown>) => void
@@ -20,6 +25,7 @@ interface Ctx {
   url: URL
   env: Env
   deps: Deps | null
+  media: files.Media | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -69,12 +75,23 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   '/api/pin/change': { POST: needs((d, c, b) => auth.pinChange(d, c.request, b)) },
   '/api/phone/change': { POST: needs((d, c, b) => auth.phoneChange(d, c.request, b)) },
   '/api/account/delete': { POST: needs((d, c, b) => auth.accountDelete(d, c.request, b)) },
+  '/api/upload': {
+    // M2: public images; the body is the raw file (not JSON), limits in routes/media.ts.
+    POST: needs((d, c) => (c.media ? files.upload(d, c.media, c.request) : json(503, { error: 'not_configured' })), false),
+  },
 }
 
-export async function handleApi(request: Request, env: Env, deps: Deps | null, wait: Wait = () => {}): Promise<Response> {
+export async function handleApi(
+  request: Request,
+  env: Env,
+  deps: Deps | null,
+  wait: Wait = () => {},
+  media: files.Media | null = null,
+): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
-  if (isTooLarge(request)) return json(413, { error: 'too_large' })
+  // Uploads have their own, larger limit (checked while reading).
+  if (url.pathname !== '/api/upload' && isTooLarge(request)) return json(413, { error: 'too_large' })
 
   const route = ROUTES[url.pathname]
   if (!route) return json(404, { error: 'not_found' })
@@ -83,22 +100,38 @@ export async function handleApi(request: Request, env: Env, deps: Deps | null, w
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, wait })
+    return await handler({ request, url, env, deps, media, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
   }
 }
 
+/** Upload storage, or null until the bucket is bound and the server key is set. */
+function mediaFor(env: Env): files.Media | null {
+  if (!env.PUBLIC_BUCKET || !env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return { bucket: env.PUBLIC_BUCKET as unknown as files.Media['bucket'], files: supabaseFiles(admin) }
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
+    if (url.pathname.startsWith('/media/')) {
+      if (!env.PUBLIC_BUCKET) return withSecurityHeaders(new Response('Not found', { status: 404 }))
+      return withSecurityHeaders(await files.serve(env.PUBLIC_BUCKET as unknown as files.Media["bucket"], url.pathname, request))
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
-    const res = await handleApi(request, env, makeDeps(env), (p) => ctx.waitUntil(p))
+    const deps = makeDeps(env)
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(_event, env, ctx): Promise<void> {
     const deps = makeDeps(env)
     if (deps) ctx.waitUntil(auth.daily(deps))
+    const media = mediaFor(env)
+    if (media) ctx.waitUntil(files.cleanFiles(media))
   },
 } satisfies ExportedHandler<Env>

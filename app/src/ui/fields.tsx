@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useI18n } from '../i18n/I18nProvider'
 import type { Language } from '../i18n/language'
 import type { MessageKey } from '../i18n/en'
+import { regionName, specialtyName } from '../lib/labels'
 import { checkPhone, COUNTRIES, countryByCode, SPECIALTIES } from '../lib/stitchData'
 import { fmt, toast } from './chrome'
 import { Icon } from './Icon'
@@ -131,7 +132,7 @@ export function PlaceFields({ role, value, onChange }: { role: Role; value: Plac
               <option value="">{t('place.chooseRegion')}</option>
               {c.regions.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {regionName(value.country, r, lang)}
                 </option>
               ))}
             </select>
@@ -166,7 +167,7 @@ export function PlaceFields({ role, value, onChange }: { role: Role; value: Plac
 
 /** Dropdown with ticks. Tailors can pick up to five (prototype SpecialtyPicker). */
 export function SpecialtyPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [open, setOpen] = useState(false)
   const toggle = (s: string) => {
     if (value.includes(s)) onChange(value.filter((x) => x !== s))
@@ -183,7 +184,7 @@ export function SpecialtyPicker({ value, onChange }: { value: string[]; onChange
         aria-expanded={open}
       >
         <span className={value.length ? '' : 'placeholder'}>
-          {value.length ? value.join(', ') : t('spec.placeholder')}
+          {value.length ? value.map((s) => specialtyName(s, lang)).join(', ') : t('spec.placeholder')}
         </span>
         <Icon name="down" size={16} />
       </button>
@@ -199,7 +200,7 @@ export function SpecialtyPicker({ value, onChange }: { value: string[]; onChange
               onClick={() => toggle(s)}
             >
               <span className="tick">{value.includes(s) && <Icon name="check" size={14} />}</span>
-              {s}
+              {specialtyName(s, lang)}
             </button>
           ))}
           <button type="button" className="done" onClick={() => setOpen(false)}>

@@ -24,7 +24,7 @@ const sessionOut = (session: Session, extra: Record<string, unknown> = {}) => js
 export const clientIp = (request: Request) => request.headers.get('cf-connecting-ip') ?? ''
 
 /** Bearer token → user id, or null. */
-async function signedInUser(deps: Deps, request: Request): Promise<{ userId: string; token: string } | null> {
+export async function signedInUser(deps: Deps, request: Request): Promise<{ userId: string; token: string } | null> {
   const header = request.headers.get('authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
   if (!token || token.length > 4096) return null

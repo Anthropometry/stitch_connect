@@ -99,6 +99,11 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 - F10: browse before sign-up.
 - F11: proximity ranking (city → country → continent → world) and search.
 
+**Owner actions (step by step in `docs/SETUP.md` §5):**
+
+- [ ] Create R2 bucket `sc-public` (Western Europe, public access off). Stop and tell Claude if Cloudflare asks for a payment method.
+- [ ] "approve db push" for the grants fix and `m2_workshop` migrations.
+
 **Acceptance:**
 
 - T-F-08…13 pass (classifier warning comes in M6).
