@@ -164,7 +164,7 @@ and paste the same text when it asks.
 **Step 3: the database webhook (Supabase).**
 
 1. Go to **supabase.com/dashboard**, open the Stitch Connect project.
-2. Left menu: **Database → Webhooks** (newer dashboards: **Integrations → Database Webhooks**). If it asks to **enable webhooks**, click **Enable**.
+2. Webhooks are **not** under the Database menu. In the narrow bar of icons on the far left, click **Integrations** (near the bottom), then **Database Webhooks**. Or open `https://supabase.com/dashboard/project/ntrcppaqtisomiwteycd/integrations/webhooks/overview`, or press **Ctrl+K** and type "webhooks". If it asks to **enable** webhooks, click **Enable webhooks**.
 3. Click **Create a new hook**.
    - **Name:** `push_new_message`
    - **Table:** `messages` (schema `public`)
