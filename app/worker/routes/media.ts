@@ -1,6 +1,7 @@
 /**
  * File routes: POST /api/upload (M2 public images; M3 chat files with ?private=1), GET /media/<key>
  * (public images), GET /api/file?m=<message id> (private chat files, participants only, SEC-03),
+ * GET /api/file?s=<measurement set id> (a set's file: owner and tailors it is shared with, SEC-05),
  * and the daily clean-up. Nothing about the caller or the file content is logged.
  */
 import type { Deps } from '../lib/deps'
@@ -70,14 +71,18 @@ export async function upload(deps: Deps, media: Media, request: Request, url?: U
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** GET /api/file?m=<message id>: a chat file, only for the two people in the conversation (SEC-03). */
+/**
+ * GET /api/file?m=<message id>: a chat file, only for the two people in the conversation (SEC-03).
+ * GET /api/file?s=<set id>: a measurement file, only for its owner and tailors it is shared with now.
+ */
 export async function privateFile(deps: Deps, media: Media, request: Request, url: URL): Promise<Response> {
   if (!media.privateBucket) return json(503, { error: 'not_configured' })
   const me = await signedInUser(deps, request)
   if (!me) return json(401, { error: 'signed_out' })
-  const id = url.searchParams.get('m') ?? ''
+  const set = url.searchParams.get('s')
+  const id = set ?? url.searchParams.get('m') ?? ''
   if (!UUID.test(id)) return json(404, { error: 'not_found' })
-  const file = await media.files.messageFile(me.userId, id)
+  const file = set !== null ? await media.files.measurementFile(me.userId, id) : await media.files.messageFile(me.userId, id)
   // Same answer for "no such message" and "not yours": nothing to learn by guessing (SEC-03).
   if (!file || !PRIVATE_KEY_PATTERN.test(file.key)) return json(404, { error: 'not_found' })
   const obj = await media.privateBucket.get(file.key)

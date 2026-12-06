@@ -172,3 +172,10 @@
 
 /* "Sign in" sits on the title's baseline. */
 .sf .home-head { align-items: baseline; }
+
+/* M4a: measurements */
+.sf .shared-with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.sf .mgrid .flag { align-self: flex-start; margin-top: 2px; }
+.sf .mcard-head .row-text .flag { display: inline-block; margin-top: 4px; }
+.sf .size-chips .fit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--teal); }
+.sf .fit-note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--teal); margin: -4px 0 12px; }

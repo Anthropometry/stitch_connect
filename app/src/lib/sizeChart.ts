@@ -61,6 +61,33 @@ export function formatRange([from, to]: Range, unit: 'cm' | 'in', lang: 'en' | '
   return `${cm(from)}–${cm(to)} cm`
 }
 
+/**
+ * Best fit (F24, T-F-12): of the sizes offered, the one closest to a person's body measurements
+ * (cm). For each size, the distance from each value to that size's range (zero inside it) is added
+ * up over the chart's rows; the smallest total wins, the smaller size on a tie. Null when fewer than
+ * two of the rows are known, or nothing is offered. A suggestion only (AD-33).
+ */
+export function bestFit(chart: ChartKind, values: Partial<Record<string, number>>, offered: readonly Size[] = SIZES): Size | null {
+  const rows = CHART_ROWS[chart].filter((code) => typeof values[code] === 'number')
+  if (rows.length < 2) return null
+  let best: Size | null = null
+  let bestScore = Infinity
+  for (const size of SIZES) {
+    if (!offered.includes(size)) continue
+    let score = 0
+    for (const code of rows) {
+      const [from, to] = SIZE_CHART[chart][size][code]!
+      const v = values[code]! / INCH
+      score += v < from ? from - v : v > to ? v - to : 0
+    }
+    if (score < bestScore - 1e-9) {
+      best = size
+      bestScore = score
+    }
+  }
+  return best
+}
+
 const FRACTIONS: Record<number, string> = { 0: '', 0.25: ' ¼', 0.5: ' ½', 0.75: ' ¾' }
 function inches(v: number): string {
   const whole = Math.floor(v)

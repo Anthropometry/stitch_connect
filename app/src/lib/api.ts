@@ -70,6 +70,9 @@ const CODES: Record<string, MessageKey> = {
   too_late: 'err.tooLate',
   bad_file: 'err.badFile',
   file_gone: 'err.fileGone',
+  too_many_sets: 'err.tooManySets',
+  out_of_range: 'err.outOfRange',
+  no_values: 'meas.needOne',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */

@@ -7,7 +7,7 @@ import { api, ApiError } from './api'
 import { supabase } from './supabase'
 
 export type Role = 'client' | 'tailor'
-export type Kind = 'text' | 'photo' | 'pdf' | 'voice' | 'system'
+export type Kind = 'text' | 'photo' | 'pdf' | 'voice' | 'system' | 'measurement'
 
 export interface Conversation {
   id: string
@@ -41,6 +41,7 @@ export interface Message {
   file_size: number | null
   duration: number | null
   piece_id: string | null
+  measurement_id?: string | null
   created_at: string
   deleted_at: string | null
 }
@@ -73,7 +74,7 @@ export async function listConversations(role: Role, id?: string): Promise<Conver
 export async function fetchMessages(conversationId: string): Promise<Message[]> {
   const { data, error } = await supabase
     .from('messages')
-    .select('id, conversation_id, sender_id, kind, body, lang, file_name, file_size, duration, piece_id, created_at, deleted_at')
+    .select('id, conversation_id, sender_id, kind, body, lang, file_name, file_size, duration, piece_id, measurement_id, created_at, deleted_at')
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true })
     .limit(2000)
@@ -83,7 +84,7 @@ export async function fetchMessages(conversationId: string): Promise<Message[]> 
 
 export async function sendMessage(
   conversationId: string,
-  m: { kind: Exclude<Kind, 'system'>; body?: string; fileId?: string; fileName?: string; duration?: number; pieceId?: string | null },
+  m: { kind: Exclude<Kind, 'system' | 'measurement'>; body?: string; fileId?: string; fileName?: string; duration?: number; pieceId?: string | null },
 ): Promise<string> {
   const { data, error } = await supabase.rpc('send_message', {
     p_conversation: conversationId,

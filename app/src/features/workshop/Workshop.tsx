@@ -22,7 +22,8 @@ import {
 } from '../../lib/catalogue'
 import { recommendTailor, startConversation } from '../../lib/chat'
 import { activeRole, useSession } from '../../lib/session'
-import { CHART_ROWS, formatRange, SIZE_CHART, SIZES, type Size } from '../../lib/sizeChart'
+import { bestFit, CHART_ROWS, formatRange, SIZE_CHART, SIZES, type Size } from '../../lib/sizeChart'
+import { fetchMySets } from '../../lib/measurements'
 import { regionName, specialtyName } from '../../lib/labels'
 import { countryName } from '../../ui/fields'
 import { Avatar, fmt, Sheet, toast, warm } from '../../ui/chrome'
@@ -247,6 +248,32 @@ export function SizeTag({ chart, size }: { chart: 'women' | 'men'; size: Size })
   )
 }
 
+/**
+ * Best fit (F24): for a signed-in client, the offered, unsold size closest to their most recent set
+ * of the same chart. A suggestion only (AD-33).
+ */
+function useBestFit(piece: Piece): Size | null {
+  const s = useSession()
+  const me = s.status === 'in' ? s.profile : null
+  const [fit, setFit] = useState<Size | null>(null)
+  const chart = piece.shelf === 'ready' ? piece.size_chart : null
+  const offered = piece.sizes.filter((x) => !x.sold).map((x) => x.size).join(',')
+  useEffect(() => {
+    if (!me?.is_client || !chart || !offered) return
+    let live = true
+    fetchMySets(me.id)
+      .then((sets) => {
+        const latest = sets.find((m) => m.set_kind === chart && Object.keys(m.values).length > 0)
+        if (live && latest) setFit(bestFit(chart, latest.values, offered.split(',') as Size[]))
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [me?.id, me?.is_client, chart, offered])
+  return fit
+}
+
 export function PieceSheet({
   piece,
   tailor,
@@ -270,6 +297,7 @@ export function PieceSheet({
   const [busy, setBusy] = useState(false)
   const photos = photosOf(piece, t)
   const price = priceText(piece)
+  const fit = useBestFit(piece)
 
   const remove = async () => {
     setBusy(true)
@@ -315,7 +343,7 @@ export function PieceSheet({
               {piece.sizes.map((x) => (
                 <button
                   key={x.size}
-                  className={(x.sold ? 'sold' : '') + (size === x.size ? ' on' : '')}
+                  className={(x.sold ? 'sold' : '') + (size === x.size ? ' on' : '') + (fit === x.size ? ' fit' : '')}
                   aria-pressed={size === x.size}
                   aria-label={x.sold ? `${x.size} (${t('piece.sold')})` : x.size}
                   onClick={() => setSize(size === x.size ? null : x.size)}
@@ -324,6 +352,11 @@ export function PieceSheet({
                 </button>
               ))}
             </div>
+            {fit && (
+              <p className="fit-note">
+                <Icon name="ruler" size={15} /> {fit} · {t('size.closest')}
+              </p>
+            )}
             {size && <SizeTag chart={piece.size_chart} size={size} />}
           </>
         )}

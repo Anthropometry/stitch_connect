@@ -181,9 +181,16 @@ and paste the same text when it asks.
 
 The webhook sends each new message to the Worker, which refuses it without the secret. The Worker then reads the message again from the database and notifies the other person's devices.
 
-## 8. Later milestones
+## 8. M4a: measurements
+
+Nothing to create. Measurement files use the `sc-private` bucket from §6.
+
+1. Say **"approve db push"** for `m4a_measurements`. I then run the push.
+
+## 9. Later milestones
 
 | When | What |
 |---|---|
+| M4b | A second database webhook (Update on `public.orders`) for order notifications |
 | M5–M6 | R2 buckets `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

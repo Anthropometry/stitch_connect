@@ -228,6 +228,7 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | M4a built (catalogue, Measurements tab, type in, upload, edit, delete, send in chat, stop sharing, edited marks, best fit). **Upload a file** keeps the prototype's one-tap flow: the file is saved at once, named after the file, and **Edit** then changes the name, notes or values (instead of a separate upload form, §1.2). The French unit label for inches is "po" |
 | 2026-12-06 | Owner answers, second round (§10): order nudge, parent's contact for minor walk-ins. Approved |
 | 2026-12-06 | Owner answers, first round (§9) |
 | 2026-12-06 | First draft |
