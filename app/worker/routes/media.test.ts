@@ -1,7 +1,10 @@
-/** M2 upload, media and clean-up (T-SEC-52 upload corpus, T-SEC-63 quota, bucket not listable). */
+/**
+ * M2 upload, media and clean-up (T-SEC-52 upload corpus, T-SEC-63 quota, bucket not listable), and
+ * M3 private chat files (T-SEC-03: participants only; T-SEC-52 with PDFs and voice notes).
+ */
 import { beforeEach, describe, expect, it } from 'vitest'
 import worker, { type Env, handleApi } from '../index'
-import { type Bucket, type FileStore, MAX_UPLOAD_BYTES, QUOTA_BYTES, sniffImage } from '../lib/media'
+import { type Bucket, type FileMime, type FileStore, MAX_PRIVATE_BYTES, MAX_UPLOAD_BYTES, QUOTA_BYTES, sniffFile, sniffImage } from '../lib/media'
 import { fakeDeps } from '../test/fakes'
 import { cleanFiles, type Media, serve } from './media'
 
@@ -22,21 +25,31 @@ class MemBucket implements Bucket {
 }
 
 class MemFiles implements FileStore {
-  rows: { id: string; key: string; owner: string; size: number; at: string; dead?: boolean }[] = []
+  rows: { id: string; key: string; owner: string; size: number; at: string; dead?: boolean; bucket?: string; mime?: string }[] = []
+  /** message id → who may read its file, and which file (stands in for the database check). */
+  access = new Map<string, { users: string[]; fileId: string }>()
   failInsert = false
   constructor(private clock: () => Date) {}
   async usage(owner: string, since: string) {
     const mine = this.rows.filter((r) => r.owner === owner)
     return { bytes: mine.reduce((a, r) => a + r.size, 0), recent: mine.filter((r) => r.at > since).length }
   }
-  async insert(f: { key: string; ownerId: string; size: number }) {
+  async insert(f: { key: string; ownerId: string; size: number; bucket?: string; mime: string }) {
     if (this.failInsert) throw new Error('db down')
     const id = crypto.randomUUID()
-    this.rows.push({ id, key: f.key, owner: f.ownerId, size: f.size, at: this.clock().toISOString() })
+    this.rows.push({ id, key: f.key, owner: f.ownerId, size: f.size, at: this.clock().toISOString(), bucket: f.bucket, mime: f.mime })
     return id
   }
   async toDelete(max: number) {
-    return this.rows.filter((r) => r.dead).slice(0, max).map((r) => ({ id: r.id, key: r.key }))
+    return this.rows
+      .filter((r) => r.dead)
+      .slice(0, max)
+      .map((r) => ({ id: r.id, key: r.key, bucket: (r.bucket ?? 'sc-public') as 'sc-public' | 'sc-private' }))
+  }
+  async messageFile(userId: string, messageId: string) {
+    const a = this.access.get(messageId)
+    const row = a && a.users.includes(userId) ? this.rows.find((r) => r.id === a.fileId) : undefined
+    return row ? { key: row.key, mime: row.mime as FileMime } : null
   }
   async forget(ids: string[]) {
     this.rows = this.rows.filter((r) => !ids.includes(r.id))
@@ -49,13 +62,13 @@ const WEBP = new TextEncoder().encode('RIFF\x24\x00\x00\x00WEBPVP8 ')
 const text = (s: string) => new TextEncoder().encode(s)
 
 let f: ReturnType<typeof fakeDeps>
-let media: Media & { bucket: MemBucket; files: MemFiles }
+let media: Media & { bucket: MemBucket; files: MemFiles; privateBucket: MemBucket }
 let token: string
 let userId: string
 
 beforeEach(async () => {
   f = fakeDeps()
-  media = { bucket: new MemBucket(), files: new MemFiles(f.deps.now) }
+  media = { bucket: new MemBucket(), files: new MemFiles(f.deps.now), privateBucket: new MemBucket() }
   userId = await f.auth.createUser('t@x', 'pw')
   token = (await f.auth.signIn('t@x', 'pw'))!.session.access_token
 })
@@ -217,5 +230,129 @@ describe('daily clean-up', () => {
     expect(await cleanFiles(media)).toBe(1)
     expect([...media.bucket.objects.keys()]).toEqual([b.key])
     expect(media.files.rows.map((r) => r.key)).toEqual([b.key])
+  })
+})
+
+// ---------- M3: private chat files ----------
+
+const PDF = text('%PDF-1.7\n1 0 obj')
+const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81])
+const OGG = text('OggS\x00\x02\x00\x00')
+const M4A = new Uint8Array([0, 0, 0, 0x20, ...text('ftypM4A '), 0, 0, 0, 0])
+
+const uploadPrivate = (body: BodyInit, headers: Record<string, string> = {}) =>
+  handleApi(
+    new Request(`${ORIGIN}/api/upload?private=1`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', origin: ORIGIN, ...headers },
+      body,
+    }),
+    {} as Env,
+    f.deps,
+    () => {},
+    media,
+  )
+const getFile = (message: string, bearer = token) =>
+  handleApi(
+    new Request(`${ORIGIN}/api/file?m=${message}`, { headers: { authorization: `Bearer ${bearer}` } }),
+    {} as Env,
+    f.deps,
+    () => {},
+    media,
+  )
+
+describe('magic bytes for chat files', () => {
+  it('recognises images, PDF, WebM, Ogg and MP4 audio only', () => {
+    expect([JPEG, PDF, WEBM, OGG, M4A].map(sniffFile)).toEqual(['image/jpeg', 'application/pdf', 'audio/webm', 'audio/ogg', 'audio/mp4'])
+    for (const bad of ['<html><script>', '<svg/>', 'PK\x03\x04zip', '#!/bin/sh', 'MZ\x90\x00']) expect(sniffFile(text(bad)), bad).toBeNull()
+  })
+})
+
+describe('POST /api/upload?private=1', () => {
+  it('stores PDFs and voice notes in the private bucket only; the key is not returned', async () => {
+    for (const b of [PDF, WEBM, OGG, M4A, JPEG]) {
+      const res = await uploadPrivate(b)
+      expect(res.status).toBe(200)
+      const out = (await res.json()) as Record<string, string>
+      expect(out.key).toBeUndefined()
+      expect(out.id).toBeTruthy()
+    }
+    expect(media.privateBucket.objects.size).toBe(5)
+    expect(media.bucket.objects.size).toBe(0)
+    expect(media.files.rows.map((r) => r.bucket)).toEqual(Array(5).fill('sc-private'))
+  })
+
+  it('DENY: HTML, SVG and scripts, even named as PDF (T-SEC-52)', async () => {
+    for (const bad of ['<html><body>', '<svg onload=alert(1)>', '<script>alert(1)</script>']) {
+      expect((await uploadPrivate(text(bad), { 'content-type': 'application/pdf' })).status).toBe(415)
+    }
+    expect(media.privateBucket.objects.size).toBe(0)
+  })
+
+  it('DENY: a PDF is never accepted as a public image', async () => {
+    expect((await upload(PDF)).status).toBe(415)
+  })
+
+  it('allows 15 MB, refuses more', async () => {
+    const ok = new Uint8Array(MAX_PRIVATE_BYTES)
+    ok.set(PDF)
+    expect((await uploadPrivate(ok)).status).toBe(200)
+    const big = new Uint8Array(MAX_PRIVATE_BYTES + 1)
+    big.set(PDF)
+    expect((await uploadPrivate(big)).status).toBe(413)
+  })
+
+  it('answers 503 until the private bucket is bound', async () => {
+    media.privateBucket = null as unknown as MemBucket
+    expect((await uploadPrivate(PDF)).status).toBe(503)
+  })
+})
+
+describe('GET /api/file (T-SEC-03)', () => {
+  const MSG = '11111111-1111-4111-8111-111111111111'
+  let otherToken: string
+  beforeEach(async () => {
+    await f.auth.createUser('o@x', 'pw')
+    otherToken = (await f.auth.signIn('o@x', 'pw'))!.session.access_token
+    const { id } = (await (await uploadPrivate(PDF)).json()) as { id: string }
+    media.files.access.set(MSG, { users: [userId], fileId: id })
+  })
+
+  it('a participant gets the file with its checked type, never cached', async () => {
+    const res = await getFile(MSG)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/pdf')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PDF)
+  })
+
+  it('DENY: a non-participant, a signed-out caller and a bad id all get nothing', async () => {
+    expect((await getFile(MSG, otherToken)).status).toBe(404)
+    expect((await getFile(MSG, 'nope')).status).toBe(401)
+    expect((await getFile('../etc')).status).toBe(404)
+    expect((await getFile('22222222-2222-4222-8222-222222222222')).status).toBe(404)
+  })
+
+  it('DENY: private files are not reachable through /media', async () => {
+    const key = [...media.privateBucket.objects.keys()][0]
+    expect((await serve(media.bucket, `/media/${key}`, new Request(`${ORIGIN}/media/${key}`))).status).toBe(404)
+  })
+})
+
+describe('daily clean-up across buckets', () => {
+  it('deletes each file from its own bucket', async () => {
+    await upload(JPEG)
+    await uploadPrivate(PDF)
+    for (const r of media.files.rows) r.dead = true
+    expect(await cleanFiles(media)).toBe(2)
+    expect(media.bucket.objects.size + media.privateBucket.objects.size).toBe(0)
+    expect(media.files.rows).toHaveLength(0)
+  })
+
+  it('keeps private files on record until the private bucket is bound', async () => {
+    await uploadPrivate(PDF)
+    media.files.rows[0].dead = true
+    expect(await cleanFiles({ ...media, privateBucket: null })).toBe(0)
+    expect(media.files.rows).toHaveLength(1)
   })
 })

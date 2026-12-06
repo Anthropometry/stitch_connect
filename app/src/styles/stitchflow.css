@@ -437,3 +437,15 @@
 .sf .tab-avatar{width:24px;height:24px;border-radius:50%;object-fit:cover;display:block}
 .sf .tab.on .tab-avatar{box-shadow:0 0 0 2px var(--teal)}
 .sf .top-space{height:40px}
+
+/* M3 chat */
+.sf .chat-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.sf .system-note.safety{width:auto;margin:6px 0 10px;border-radius:12px;padding:8px 12px;line-height:1.45;color:var(--teal2)}
+.sf .bubble.deleted{background:transparent;border:1px dashed #cdbda9;color:var(--muted);font-style:italic}
+.sf .msg.mine .bubble.deleted{background:transparent;color:var(--muted);border-color:#cdbda9}
+.sf .msg>small{display:flex;align-items:center;gap:2px}
+.sf .msg-more{display:inline-grid;place-items:center;width:32px;height:28px;margin:-6px -8px -6px 0;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:8px}
+.sf .msg-more:focus-visible{outline:2px solid var(--teal)}
+.sf .chat-gone{margin:0;padding:14px 16px 20px;border-top:1px solid var(--line);background:var(--ivory);color:var(--muted);font-size:13.5px;line-height:1.5;text-align:center}
+.sf .img-wait{display:block;width:200px;max-width:60vw;aspect-ratio:4/5;border-radius:16px;background:#e7ded3}
+.sf .break{overflow-wrap:anywhere}

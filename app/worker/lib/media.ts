@@ -1,17 +1,32 @@
 /**
- * Public catalogue images (M2 spec §2.1, AD-14, F9): type check by magic bytes, random keys,
+ * Files (M2 spec §2.1, M3 spec §2.2, AD-14, F9, F13): type check by magic bytes, random keys,
  * and the small interfaces the upload, media and clean-up code use (fakes in worker/test).
+ * Public catalogue images go to sc-public; chat photos, PDFs and voice notes to sc-private.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type ImageMime = 'image/jpeg' | 'image/png' | 'image/webp'
+export type FileMime = ImageMime | 'application/pdf' | 'audio/webm' | 'audio/ogg' | 'audio/mp4'
+export type BucketName = 'sc-public' | 'sc-private'
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+/** Chat files: 15 MB (owner, M3 Q3). */
+export const MAX_PRIVATE_BYTES = 15 * 1024 * 1024
 export const QUOTA_BYTES = 200 * 1024 * 1024 // per person (SEC-63)
 export const UPLOADS_PER_HOUR = 20
 export const KEY_PATTERN = /^[a-z0-9]{32}\.(jpg|png|webp)$/
 
-const EXT: Record<ImageMime, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+export const PRIVATE_KEY_PATTERN = /^[a-z0-9]{32}\.(jpg|png|webp|pdf|webm|ogg|m4a)$/
+
+const EXT: Record<FileMime, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
+}
 export const MIME_BY_EXT: Record<string, ImageMime> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
 
 /** The real type of an image from its first bytes; null for anything else (SVG, HTML, PDF…). */
@@ -24,8 +39,23 @@ export function sniffImage(b: Uint8Array): ImageMime | null {
   return null
 }
 
+/**
+ * The real type of a chat file from its first bytes: an image, a PDF, or a voice note (WebM, Ogg,
+ * or MP4/M4A as iPhones record). Null for anything else (HTML, SVG, scripts, archives…).
+ */
+export function sniffFile(b: Uint8Array): FileMime | null {
+  const image = sniffImage(b)
+  if (image) return image
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to))
+  if (b.length >= 5 && ascii(0, 5) === '%PDF-') return 'application/pdf'
+  if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'audio/webm'
+  if (b.length >= 4 && ascii(0, 4) === 'OggS') return 'audio/ogg'
+  if (b.length >= 12 && ascii(4, 8) === 'ftyp') return 'audio/mp4'
+  return null
+}
+
 /** A random, unguessable object name: 32 hex characters and the extension. */
-export function newKey(mime: ImageMime): string {
+export function newKey(mime: FileMime): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return [...bytes].map((x) => x.toString(16).padStart(2, '0')).join('') + '.' + EXT[mime]
 }
@@ -64,9 +94,11 @@ export interface Bucket {
 
 export interface FileStore {
   usage(ownerId: string, sinceIso: string): Promise<{ bytes: number; recent: number }>
-  insert(f: { key: string; ownerId: string; mime: ImageMime; size: number }): Promise<string>
-  toDelete(max: number): Promise<{ id: string; key: string }[]>
+  insert(f: { key: string; ownerId: string; mime: FileMime; size: number; bucket?: BucketName }): Promise<string>
+  toDelete(max: number): Promise<{ id: string; key: string; bucket?: BucketName }[]>
   forget(ids: string[]): Promise<void>
+  /** A message's private file, only if `userId` takes part in its conversation (SEC-03). */
+  messageFile(userId: string, messageId: string): Promise<{ key: string; mime: FileMime } | null>
 }
 
 export function supabaseFiles(db: SupabaseClient): FileStore {
@@ -81,13 +113,24 @@ export function supabaseFiles(db: SupabaseClient): FileStore {
     },
     async insert(f) {
       const row = ok(
-        await db.from('files').insert({ key: f.key, owner_id: f.ownerId, mime: f.mime, size: f.size }).select('id').single(),
+        await db
+          .from('files')
+          .insert({ key: f.key, owner_id: f.ownerId, mime: f.mime, size: f.size, bucket: f.bucket ?? 'sc-public' })
+          .select('id')
+          .single(),
         'insert',
       ) as { id: string }
       return row.id
     },
     async toDelete(max) {
-      return ok(await db.rpc('files_to_delete', { max_rows: max }), 'toDelete') as { id: string; key: string }[]
+      return ok(await db.rpc('files_to_delete', { max_rows: max }), 'toDelete') as { id: string; key: string; bucket: BucketName }[]
+    },
+    async messageFile(userId, messageId) {
+      const rows = ok(await db.rpc('message_file', { p_user: userId, p_message: messageId }), 'messageFile') as {
+        key: string
+        mime: FileMime
+      }[]
+      return rows[0] ?? null
     },
     async forget(ids) {
       ok(await db.rpc('forget_files', { ids }), 'forget')

@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { isLanguage } from '../../i18n/language'
-import { api, errorText, type ServerSession } from '../../lib/api'
+import { api, ApiError, errorText, type ServerSession } from '../../lib/api'
 import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
 import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
-import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
-import { CoverImg, PhotoButton } from '../../ui/catalogue'
+import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
+
+import { CoverImg, PhotoButton } from '../../ui/catalogue'
+
 import { mediaUrl, uploadPhoto } from '../../lib/catalogue'
 import {
   ChatLanguageSelect,
@@ -333,6 +335,28 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
           <span>{t('chatLang.label')}</span>
           <ChatLanguageSelect value={me.chat_language} onChange={(c) => void updateMe({ chat_language: c })} />
         </label>
+
+        {asTailor && s.tailor && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={s.tailor.show_phone}
+              disabled={busy === 'showPhone'}
+              onChange={(e) => {
+                const on = e.target.checked
+                void work('showPhone', async () => {
+                  const { error } = await supabase.from('tailor_profiles').update({ show_phone: on }).eq('profile_id', me.id)
+                  if (error) throw new ApiError('server_error')
+                  await s.reload()
+                })
+              }}
+            />
+            <span>
+              {t('profile.showPhone')}
+              <small className="muted">{t('profile.showPhoneHint')}</small>
+            </span>
+          </label>
+        )}
 
         <p className="kicker spaced">{t('profile.app')}</p>
         <label className="field">

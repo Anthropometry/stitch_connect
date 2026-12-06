@@ -233,3 +233,4 @@ The app shows private images, PDFs and voice notes by fetching them with the per
 |---|---|
 | 2026-12-06 | First draft |
 | 2026-12-06 | Owner answers recorded (§9, §10); contact sharing by choice (AD-44); delete for everyone; chat files kept after account deletion; split M3a/M3b |
+| 2026-12-06 | M3a built (chat, translation, files, voice notes, number sharing, recommend note). PDFs open in a sheet with Open / Save instead of inside the page (phones and the page's security rules do not show PDFs reliably). Setup in `SETUP.md` §6 |

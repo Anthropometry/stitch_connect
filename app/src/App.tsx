@@ -4,6 +4,7 @@ import { I18nProvider } from './i18n/I18nProvider'
 import { homePath, SessionProvider, useSession } from './lib/session'
 import { ComingSoon, WithTabs } from './features/app/AppFrame'
 import { Tailors } from './features/tailors/Tailors'
+import { Inbox, ThreadPage } from './features/chat/Chat'
 import { OwnWorkshop, TailorWorkshopPage } from './features/workshop/WorkshopPages'
 import { Auth } from './features/auth/Auth'
 import { ProfilePage, useProfileLanguage } from './features/profile/ProfilePage'
@@ -22,6 +23,10 @@ function SignedOutOnly({ children }: { children: ReactNode }) {
 }
 function SignedInOnly({ children }: { children: ReactNode }) {
   return useSession().status === 'in' ? <WithTabs>{children}</WithTabs> : <Redirect to="/" replace />
+}
+/** Signed in, full screen without the tab bar (a chat thread). */
+function SignedInBare({ children }: { children: ReactNode }) {
+  return useSession().status === 'in' ? <>{children}</> : <Redirect to="/" replace />
 }
 /** Open to everyone (P1); signed-in people keep their tab bar. */
 function Anyone({ children }: { children: ReactNode }) {
@@ -84,8 +89,15 @@ function Screens() {
       </Route>
       <Route path="/messages">
         <SignedInOnly>
-          <ComingSoon title="tab.messages" />
+          <Inbox key="client" />
         </SignedInOnly>
+      </Route>
+      <Route path="/chat/:id">
+        {(p) => (
+          <SignedInBare>
+            <ThreadPage key={p.id} id={p.id} />
+          </SignedInBare>
+        )}
       </Route>
       <Route path="/measurements">
         <SignedInOnly>
@@ -94,7 +106,7 @@ function Screens() {
       </Route>
       <Route path="/requests">
         <SignedInOnly>
-          <ComingSoon title="tab.requests" />
+          <Inbox key="tailor" />
         </SignedInOnly>
       </Route>
       <Route path="/clients">

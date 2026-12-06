@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
@@ -20,6 +20,7 @@ import {
   symbolOf,
   uploadPhoto,
 } from '../../lib/catalogue'
+import { recommendTailor, startConversation } from '../../lib/chat'
 import { activeRole, useSession } from '../../lib/session'
 import { CHART_ROWS, formatRange, SIZE_CHART, SIZES, type Size } from '../../lib/sizeChart'
 import { regionName, specialtyName } from '../../lib/labels'
@@ -40,11 +41,25 @@ const SHELF_LABEL: Record<Shelf, MessageKey> = { make: 'shelf.make', ready: 'she
 const KICKER: Record<Shelf, MessageKey> = { make: 'ws.madeToMeasure', ready: 'shelf.ready', material: 'piece.kicker.material' }
 const UNIT_LABEL: Record<PriceUnit, MessageKey> = { yard: 'unit.yard', metre: 'unit.metre', piece: 'unit.piece' }
 
-/** Where Message / Ask go before chat exists (owner answer Q4): visitors to sign-up. */
-export function useAskPath() {
+/**
+ * Message / Ask (M3): opens the conversation with the tailor, with the piece attached when asked
+ * from a piece. Visitors go to sign-up (owner answer Q4). Someone signed in as a tailor cannot
+ * start conversations (audit S-10), so for them it opens their Requests.
+ */
+export function useOpenChat() {
+  const { t } = useI18n()
+  const [, navigate] = useLocation()
   const s = useSession()
-  if (s.status !== 'in' || !s.profile) return '/join'
-  return activeRole(s.profile) === 'tailor' ? '/requests' : '/messages'
+  return async (tailorId: string, piece?: Piece) => {
+    if (s.status !== 'in' || !s.profile) return navigate('/join')
+    if (activeRole(s.profile) === 'tailor' || !s.profile.is_client) return navigate('/requests')
+    try {
+      const id = await startConversation(tailorId)
+      navigate(`/chat/${id}` + (piece ? `?about=${piece.id}` : ''))
+    } catch (e) {
+      toast(errorText(e, t))
+    }
+  }
 }
 
 /** "15 000 FCFA", "3 000 FCFA per yard", or "" for pieces without a price. */
@@ -99,8 +114,7 @@ export function WorkshopView({
   onOpen: (piece: Piece) => void
 }) {
   const { t, lang } = useI18n()
-  const [, navigate] = useLocation()
-  const askPath = useAskPath()
+  const openChat = useOpenChat()
   const [shelf, setShelf] = useState<Shelf>('make')
   const [recommend, setRecommend] = useState(false)
   const where = [tailor.area, tailor.city, regionName(tailor.country, tailor.region, lang), tailor.country && countryName(tailor.country, lang)]
@@ -158,7 +172,7 @@ export function WorkshopView({
         ) : null}
         {!owner && (
           <div className="shop-actions">
-            <button className="btn primary slim" onClick={() => navigate(askPath)}>
+            <button className="btn primary slim" onClick={() => void openChat(tailor.id)}>
               <Icon name="chat" size={18} /> {t('ws.message')}
             </button>
             {phone && (
@@ -242,15 +256,14 @@ export function PieceSheet({
   onRemoved,
 }: {
   piece: Piece
-  tailor: Pick<PublicTailor, 'name'>
+  tailor: Pick<PublicTailor, 'name' | 'id'>
   owner: boolean
   onClose: () => void
   onEdit?: () => void
   onRemoved?: () => void
 }) {
   const { t } = useI18n()
-  const [, navigate] = useLocation()
-  const askPath = useAskPath()
+  const openChat = useOpenChat()
   const priceText = usePriceText()
   const [viewing, setViewing] = useState<number | null>(null)
   const [size, setSize] = useState<Size | null>(null)
@@ -324,7 +337,7 @@ export function PieceSheet({
             </button>
           </>
         ) : (
-          <button className="btn primary top-gap" onClick={() => navigate(askPath)}>
+          <button className="btn primary top-gap" onClick={() => void openChat(tailor.id, piece)}>
             {fmt(t(piece.shelf === 'ready' ? 'piece.askReserve' : 'piece.askAbout'), { name: first(tailor.name) })}
           </button>
         )}
@@ -632,25 +645,38 @@ function WhatsAppMark({ size = 16 }: { size?: number }) {
 export const workshopLink = (id: string) => `${window.location.origin}/t/${encodeURIComponent(id)}`
 
 /**
- * Share a tailor with a friend through the phone's own apps (prototype RecommendSheet). Telling the
- * tailor comes with chat in M3, so the sentence saying so is left out until then.
+ * Share a tailor with a friend through the phone's own apps (prototype RecommendSheet). The tailor
+ * gets a note in their chat with the person (M3 spec 1.5).
  */
 export function RecommendSheet({ tailor, onClose }: { tailor: PublicTailor; onClose: () => void }) {
   const { t, lang } = useI18n()
+  const s = useSession()
   const name = tailor.workshop_name || tailor.name
   const where = [tailor.city, tailor.country && countryName(tailor.country, lang)].filter(Boolean).join(', ')
+  // The tailor is told once per sheet, when the person actually shares (prototype tell()); the
+  // database keeps it to once per 6 hours. Only signed-in clients leave the note (spec 1.5).
+  const canTell = s.status === 'in' && Boolean(s.profile?.is_client) && s.profile?.id !== tailor.id
+  const told = useRef(false)
+  const tell = () => {
+    if (!canTell || told.current) return
+    told.current = true
+    void recommendTailor(tailor.id).catch(() => {})
+  }
   const text = fmt(t('rec.text'), { name, where: where ? fmt(t('rec.in'), { where }) : '', link: workshopLink(tailor.id) })
   return (
     <Sheet onClose={onClose}>
       <div className="sheet-body">
         <h2 className="serif h2">{fmt(t('rec.title'), { first: first(tailor.name) })}</h2>
-        <p className="muted">{fmt(t('rec.body'), { name })}</p>
+        <p className="muted">
+          {fmt(t('rec.body'), { name })}
+          {canTell && ' ' + fmt(t('rec.told'), { first: first(tailor.name) })}
+        </p>
         <div className="share-grid">
-          <a className="share-btn" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer">
+          <a className="share-btn" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer" onClick={tell}>
             <WhatsAppMark size={26} />
             WhatsApp
           </a>
-          <a className="share-btn" href={'sms:?&body=' + encodeURIComponent(text)}>
+          <a className="share-btn" href={'sms:?&body=' + encodeURIComponent(text)} onClick={tell}>
             <Icon name="chat" size={24} />
             SMS
           </a>
@@ -659,6 +685,7 @@ export function RecommendSheet({ tailor, onClose }: { tailor: PublicTailor; onCl
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(text)
+                tell()
                 toast(t('toast.copied'))
               } catch {
                 toast(t('toast.copyFail'))
@@ -674,6 +701,7 @@ export function RecommendSheet({ tailor, onClose }: { tailor: PublicTailor; onCl
               onClick={async () => {
                 try {
                   await navigator.share({ title: name, text })
+                  tell()
                 } catch {
                   // The person closed the share menu.
                 }

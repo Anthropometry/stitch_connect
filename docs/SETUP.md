@@ -127,10 +127,18 @@ Holds avatars, covers and piece photos (AD-14). Free up to 10 GB; M2 stays far b
 
 No new secrets are needed: the Worker reaches the bucket through its binding.
 
-## 6. Later milestones
+## 6. M3a: chat files and translation
+
+1. **R2 bucket `sc-private`:** created by the owner (2026-12-06) the same way as `sc-public` in §5: Western Europe, public access off, no custom domain. Bound in `app/wrangler.jsonc` as `PRIVATE_BUCKET`. Chat photos, PDFs and voice notes go here and are only served through the Worker to the two people in the conversation.
+2. **Workers AI:** nothing to create. The binding `AI` is in `app/wrangler.jsonc`; translation uses Meta's open model `@cf/meta/m2m100-1.2b` on the free daily allowance. If Cloudflare ever asks for a payment method for Workers AI, stop and tell Claude.
+3. When asked, say **"approve db push"** for `m3_messaging` and run `npx.cmd supabase db push --remote` from `app/`.
+
+No new secrets are needed for M3a. Push notifications (M3b) will add keys and a database webhook.
+
+## 7. Later milestones
 
 | When | What |
 |---|---|
-| M3 | R2 bucket `sc-private` (chat and measurement files) |
+| M3b | Push keys (VAPID) as a Worker secret; Supabase database webhook to the Worker |
 | M5–M6 | R2 buckets `sc-research`, `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

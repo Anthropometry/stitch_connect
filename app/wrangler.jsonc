@@ -13,7 +13,13 @@
     "run_worker_first": ["/api/*", "/media/*"]
   },
   // Public catalogue images (M2, AD-14). The owner creates the bucket first (SETUP.md §5).
-  "r2_buckets": [{ "binding": "PUBLIC_BUCKET", "bucket_name": "sc-public" }],
+  // Chat files (M3, AD-14): sc-private, never public, served only through /api/file (SETUP.md §6).
+  "r2_buckets": [
+    { "binding": "PUBLIC_BUCKET", "bucket_name": "sc-public" },
+    { "binding": "PRIVATE_BUCKET", "bucket_name": "sc-private" }
+  ],
+  // EN↔FR chat translation (M3, AD-19), within Workers AI's free daily allowance.
+  "ai": { "binding": "AI" },
   "vars": {
     // Public values by design. The secret (service-role) key is never placed here:
     // it is set with `wrangler secret put` when a route first needs it (M1).

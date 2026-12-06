@@ -13,6 +13,8 @@ export const CONTENT_SECURITY_POLICY = [
   'frame-src https://challenges.cloudflare.com',
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // Voice notes play from memory after a signed-in download (M3).
+  "media-src 'self' blob:",
   "font-src 'self'",
   `connect-src 'self' https://${SUPABASE_HOST} wss://${SUPABASE_HOST}`,
   "worker-src 'self'",

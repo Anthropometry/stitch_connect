@@ -238,7 +238,9 @@ describe('public tailors and phone numbers', () => {
     await expect(as(T, `update public.public_tailors set bio = 'x'`)).rejects.toThrow(/permission denied|cannot update view/)
   })
 
-  it("signed-in people get a tailor's number; not a client's", async () => {
+  it("a tailor's number only when the tailor chose to show it (AD-44, replaces M2 Q2); never a client's", async () => {
+    expect((await as(C, `select public.tailor_phone('${T}') as p`)).rows[0].p).toBeNull()
+    await as(T, `update public.tailor_profiles set show_phone = true where profile_id = '${T}'`)
     expect((await as(C, `select public.tailor_phone('${T}') as p`)).rows[0].p).toBe('+237690000002')
     expect((await as(T, `select public.tailor_phone('${C}') as p`)).rows[0].p).toBeNull()
   })
