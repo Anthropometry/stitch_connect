@@ -1,6 +1,6 @@
 # M4: Measurements and orders
 
-**Status:** draft for the owner, 2026-12-06. No code until approved.
+**Status:** approved by the owner, 2026-12-06, with the answers in §9–§10
 **Milestone:** M4 (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m4-spec` (spec), then the build branch(es) in Q1
 **Implements:** F18–F24 · AD-18 (order summary), AD-28 (catalogue), AD-33 (size chart), AD-34 (walk-in terms), AD-35, AD-39, AD-42, AD-43 · spec P5, P7, P8, P9, P22, FB-C3, FB-C6, FB-C7, FB-T1, FB-T11 · SEC-04, SEC-05, SEC-53 · inventory §5 (measurement items), §6 (except camera), §7 (`docs/specs/PROTOTYPE_INVENTORY.md`)
@@ -62,12 +62,14 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 - **Then:** measure choice (type in, upload; camera in M5), saved to the walk-in's file.
 - **Phone number that already has a client account** (SEC-04): the walk-in is not linked. The client gets an **invite** in the app: "[Workshop] wants to add you to their clients." **Accept / Decline**. Before acceptance the tailor sees nothing of the account (no name, photo or measurements); after acceptance the walk-in's file and the account become one client in the tailor's list, and the measurements the tailor took appear in the client's list.
 - **Phone number with no account yet:** when someone later signs up as a client with that number, they see a **review screen** (P9): "[Workshop] recorded these for you" with the sets, **Keep them** or **Remove them**. See Q7 (unverified numbers while AD-41 is on).
+- **Under 18** (owner, Q10 and round 2): the tailor ticks "Under 18" and enters the **parent's name and phone**; the parent reads the notice and gives the consent. The child's file shows "Parent: [name]" with **Call**. No invite or claim for a minor. Tape and upload only (the camera stays adults-only, AD-28); a minor's data is never used for improvement (AD-35).
 - Walk-ins never receive messages; they have no account.
 
 ### 1.7 Orders (F21, P5, FB-C6)
 
 - **Several orders per client–tailor pair**, each with its own status, deadline and details.
-- **Creating an order:** see Q3.
+- **Creating an order:** only the tailor creates orders, with **New order**; the summary fills it from recent messages (owner, Q3). No order exists until then, and the client sees no tracker.
+- **Order nudge** (owner, round 2): when the tailor opens the chat or client file and the recent messages look like an agreed order (a garment plus a deadline, a price, or agreement words such as "ok, deal" / "d'accord"), the tailor sees a card: "This looks like an order: [what to make], due [date]. **Create order** · **Not an order**". Create order makes a pre-filled order; Not an order hides the card until new messages arrive. Only the tailor sees it.
 - **Order card (tailor):**
   - **Update progress:** New → Sewing → Ready → Delivered (any order; "Progress updated"), plus **Cancelled** (Q4).
   - **Details grid:** what to make, occasion, fabric, colours, style and fit, size, deadline (date picker), **price agreed**, **deposit paid** (amounts in the tailor's currency, Q4), and the reference picture.
@@ -118,7 +120,9 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 |---|---|---|
 | `measurements` (new) | id, owner_id (client profile) **or** walk_in_id, taken_by (tailor or null), set (`women`/`men`), label, source (`typed` / `upload` / `tape`; `camera` in M5), engine_id, engine_version, height_cm, weight_kg, values (json code → cm), notes, file_id (private upload), created_at, updated_at | Owner reads own; the tailor who took it reads; a tailor with an **active share** reads (SEC-05). Writes only through functions that check codes and ranges |
 | `measurement_shares` (new) | measurement_id, tailor_id, shared_at, revoked_at | Owner creates and revokes; the tailor reads own rows. Revoked → no access at once |
-| `walk_in_clients` (new) | id, tailor_id, name, phone (optional), gender_set, consent_at, consent_version, linked_profile_id | That tailor only |
+| `walk_in_clients` (new) | id, tailor_id, name, phone (optional), gender_set, minor, parent_name, parent_phone (required when minor), consent_at, consent_version, linked_profile_id (never for minors) | That tailor only |
+| `measurement_shares` + seen | seen_values, seen_at: what the tailor last opened, for "Edited [date]" and old → new (Q6) | Updated when the tailor opens the set |
+| `orders` nudge | dismissed_at on the conversation (tailor side) for "Not an order" | That tailor only |
 | `link_invites` (new) | id, tailor_id, walk_in_id, profile_id, status (`pending` / `accepted` / `declined`), created_at | Created by the server when a walk-in number matches an account; the client sees and answers own invites; the tailor sees only "invite sent", never the account (SEC-04) |
 | `client_notes` (new) | tailor_id, client (profile or walk-in), text | That tailor only (F19) |
 | `orders` (new) | id, tailor_id, client_id **or** walk_in_id, conversation_id, status, deadline, price_agreed, deposit_paid, currency, details (json, capped), edited (list of fields the tailor changed), engine (`ai`/`rules`/null), summarised_at, shown_to_client (set at the first status change), created_at, updated_at | Tailor reads and writes own. Client reads own orders once shown, **through a view without private fields** |
@@ -209,7 +213,14 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 | Q4, Q5, Q7, Q8 | Approved ("all the others") | As recommended |
 | Q6 | "The tailor should see the current values and it should be marked as edited … so that they can follow up with the client as to what changed and why" | Live sharing. A set changed after it was shared shows **"Edited [date]"** to the tailor, with the changed values marked (old → new) until the tailor opens it |
 | Q9 | "One PDF design for typed and camera measurements" | No PDF in M4; one design for both in M5 (F29) |
-| Q10 | A minor walk-in has no account; show who they are with: the parent's contact and a Call button, or the parent's account if they have one | Minors allowed for tape and upload. How the parent is recorded: still open, round 2 |
+| Q10 | A minor walk-in has no account; show who they are with: the parent's contact and a Call button, or the parent's account if they have one | Minors allowed for tape and upload. How the parent is recorded: round 2 (§10) |
+
+## 10. Owner answers (2026-12-06, second round)
+
+| Topic | Owner's answer | Applied as |
+|---|---|---|
+| Order nudge (Q3) | "Yes" | §1.7: a suggestion card for the tailor when the chat looks like an agreed order; nothing is created without the tailor's tap |
+| Minor walk-ins (Q10) | "Yes" to option (a) | §1.6: "Under 18" tick, parent's name and phone on the child's file with Call; the parent gives the consent; no claim or invite for a minor. Linking to a parent's account is left for later |
 
 ---
 
@@ -217,5 +228,6 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | Owner answers, second round (§10): order nudge, parent's contact for minor walk-ins. Approved |
 | 2026-12-06 | Owner answers, first round (§9) |
 | 2026-12-06 | First draft |
