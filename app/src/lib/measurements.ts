@@ -18,7 +18,6 @@ export interface MeasurementSet {
   values: Values
   notes: string
   file_id: string | null
-  file_mime: string | null
   created_at: string
   updated_at: string
 }
@@ -43,14 +42,13 @@ const fail = (error: { message?: string } | null) => {
   throw new ApiError('server_error')
 }
 
-const COLUMNS = 'id, owner_id, taken_by, set_kind, label, source, height_cm, values, notes, file_id, created_at, updated_at, file:files(mime)'
+const COLUMNS = 'id, owner_id, taken_by, set_kind, label, source, height_cm, values, notes, file_id, created_at, updated_at'
 
-type Row = Omit<MeasurementSet, 'file_mime' | 'height_cm'> & { height_cm: string | number | null; file: { mime: string } | null }
+type Row = Omit<MeasurementSet, 'height_cm'> & { height_cm: string | number | null }
 const toSet = (r: Row): MeasurementSet => ({
   ...r,
   height_cm: r.height_cm === null ? null : Number(r.height_cm),
   values: Object.fromEntries(Object.entries(r.values ?? {}).map(([k, v]) => [k, Number(v)])),
-  file_mime: r.file?.mime ?? null,
 })
 
 /** The caller's own sets, newest first. */
@@ -109,15 +107,16 @@ export const stopSharing = (setId: string, tailorId: string) =>
   call('stop_sharing', { p_measurement: setId, p_tailor: tailorId }).then(() => undefined)
 export const markSeen = (setId: string) => call('seen_measurement', { p_measurement: setId }).then(() => undefined)
 
-const fileUrls = new Map<string, Promise<string>>()
-/** A set's file as a local object URL, fetched once with the person's session. */
-export function setFileUrl(setId: string, accessToken: string): Promise<string> {
+const fileUrls = new Map<string, Promise<{ url: string; type: string }>>()
+/** A set's file as a local object URL with its type, fetched once with the person's session. */
+export function setFileUrl(setId: string, accessToken: string): Promise<{ url: string; type: string }> {
   let p = fileUrls.get(setId)
   if (!p) {
     p = fetch(`/api/file?s=${encodeURIComponent(setId)}`, { headers: { authorization: `Bearer ${accessToken}` } })
       .then(async (res) => {
         if (!res.ok) throw new ApiError(res.status === 404 ? 'file_gone' : 'server_error')
-        return URL.createObjectURL(await res.blob())
+        const blob = await res.blob()
+        return { url: URL.createObjectURL(blob), type: blob.type }
       })
       .catch((e) => {
         fileUrls.delete(setId)

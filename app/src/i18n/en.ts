@@ -466,7 +466,6 @@ export const en = {
   'meas.source.takenBy': 'Taken by {name}',
   'meas.height': 'Height',
   'meas.openFile': 'Open file',
-  'meas.openPdf': 'Open PDF',
   'meas.send': 'Send to a tailor',
   'meas.edit': 'Edit',
   'meas.delete': 'Delete',

@@ -73,16 +73,16 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 - [ ] Composer: attach, text, send; microphone when empty; "Sending…".
 - [ ] Voice notes: recorder with delete, red dot, timer, send; **maximum 2 minutes, minimum 0.8 s ("Hold on a little longer…")** (*not in spec before*); player with play/pause, progress bar and time.
 - [ ] Photos as image bubbles; PDFs as file chips with size and "tap to open".
-- [ ] Attach sheet "Send something": client's saved measurements list, "Photo or PDF".
-- [ ] Measurement card inside chat; "Measurements (removed)" after un-share.
+- [x] Attach sheet "Send something": client's saved measurements list, "Photo or PDF" (measurements: M4a).
+- [x] Measurement card inside chat; "Measurements (removed)" after un-share (M4a). Owner change: "Edited" marks with old → new values for the tailor (M4 Q6).
 - [ ] Client's order tracker at the top of the thread (see §7).
 
 ## 6. Measurements (M4, camera M5)
 
-- [ ] Client tab: title, intro, "Live measurement" hero tile ("A voice guides you through three poses"), "Upload a file" (PDF or photo), "Type them in".
-- [ ] Saved list: cards with icon by source, name, date, source label ("Camera measurement", "Uploaded file", "Entered by hand", "Taken by [tailor]"), expand/collapse, values grid in cm, notes, "Open PDF", "Send to a tailor", delete (not for tailor-taken).
-- [ ] "Send to which tailor?" sheet, tailors you have talked to first; opens the chat after sending.
-- [ ] Type-in form: name for this set, height (optional), grouped values by body area with women's/men's labels, notes, "Save measurements"; a PDF is generated and saved. Owner change: catalogue = `anthro-output/1` codes (F18); units cm/in (D9).
+- [x] Client tab: title, intro, "Live measurement" hero tile ("A voice guides you through three poses"), "Upload a file" (PDF or photo), "Type them in" (M4a). The camera tile says "Coming soon" until M5 (M4 Q8).
+- [x] Saved list: cards with icon by source, name, date, source label, expand/collapse, values grid, notes, "Open file", "Send to a tailor", delete (not for tailor-taken) (M4a). Owner changes: values in cm or inches (D9), Edit, "Shared with" and Stop sharing (P8). "Taken by [tailor]" sets arrive with M4b.
+- [x] "Send to which tailor?" sheet; opens the chat after sending (M4a). Owner change: only tailors the client has written to.
+- [x] Type-in form: name for this set, height (optional), grouped values by body area with women's/men's labels, notes, "Save measurements" (M4a). Owner changes: catalogue = `anthro-output/1` codes (F18); units cm/in (D9); the PDF comes with M5's single PDF design (M4 Q9).
 - [ ] Camera intro: "Three photos, one minute", checklist (fitted clothes, two metres of space, phone at waist height), height 100–230 cm required, voice guide toggle with language, enter-by-hand fallback.
 - [ ] Live camera: close, three-step indicator, voice on/off, outline guide, countdown, spoken and written instructions, loading text, camera-problem messages with "open in its own tab" and enter-by-hand.
 - [ ] Results: photo thumbnails, values with "estimated" flags, text to check against the tape, "Save as", "Save as PDF", retake. Owner change: front, side and back in the BodyM pose (AD-31); model warnings shown as returned (AD-32); photo keeping only with agreement (AD-36).
@@ -111,5 +111,6 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | M4a items ticked after a two-account browser check on the local Worker (client and tailor, 1024 px and 375 px) |
 | 2026-12-06 | M2 items ticked after browser checks on the local Worker (visitor, test client, test tailor; 320–1280 px) |
 | 2026-12-05 | First version, from a full read of the prototype after the owner's request |

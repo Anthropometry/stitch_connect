@@ -449,7 +449,6 @@ export const fr: Messages = {
   'meas.source.takenBy': 'Prises par {name}',
   'meas.height': 'Taille (hauteur)',
   'meas.openFile': 'Ouvrir le fichier',
-  'meas.openPdf': 'Ouvrir le PDF',
   'meas.send': 'Envoyer à un tailleur',
   'meas.edit': 'Modifier',
   'meas.delete': 'Supprimer',

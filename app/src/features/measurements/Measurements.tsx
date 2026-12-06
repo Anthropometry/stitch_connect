@@ -146,7 +146,7 @@ export function SetCard({
         <div className="mcard-foot">
           {m.file_id && (
             <button className="chip ghost" onClick={() => setFile(true)}>
-              <Icon name="file" size={15} /> {t(m.file_mime?.startsWith('image/') ? 'meas.openFile' : m.file_mime ? 'meas.openPdf' : 'meas.openFile')}
+              <Icon name="file" size={15} /> {t('meas.openFile')}
             </button>
           )}
           {actions}
@@ -166,8 +166,7 @@ function SetFile({ m, onClose }: { m: MeasurementSet; onClose: () => void }) {
     let live = true
     s.accessToken()
       .then((token) => setFileUrl(m.id, token))
-      .then(async (url) => {
-        const type = (await fetch(url).then((r) => r.blob())).type
+      .then(({ url, type }) => {
         if (live) setGot({ url, image: type.startsWith('image/') })
       })
       .catch((e) => {
