@@ -322,6 +322,28 @@ describe('deleted accounts (P24, owner M3 Q6)', () => {
     expect(doomed).toContain(PUB)
     expect(doomed).not.toContain(PF)
   })
+
+  it('when both people are gone, the second deletion works and the conversation and its files go', async () => {
+    const conv = await start()
+    await send(C, conv, { kind: 'photo', file: PF })
+    await send(T, conv, { body: 'Merci' })
+    await seed(db, `delete from auth.users where id = '${C}'`)
+    await seed(db, `delete from auth.users where id = '${T}'`)
+    const left = await db.query(`select 1 from public.conversations where id = '${conv}'`)
+    expect(left.rows).toHaveLength(0)
+    const msgs = await db.query(`select 1 from public.messages where conversation_id = '${conv}'`)
+    expect(msgs.rows).toHaveLength(0)
+    const doomed = (await db.query<{ id: string }>('select id from public.files_to_delete(100)')).rows.map((r) => r.id)
+    expect(doomed).toContain(PF)
+  })
+
+  it('a private file still in a conversation is never cleaned up, even without an owner', async () => {
+    const conv = await start()
+    await send(C, conv, { kind: 'photo', file: PF })
+    await seed(db, `delete from auth.users where id = '${C}'`)
+    const doomed = (await db.query<{ id: string }>('select id from public.files_to_delete(100)')).rows.map((r) => r.id)
+    expect(doomed).not.toContain(PF)
+  })
 })
 
 describe('Worker helpers (server key)', () => {

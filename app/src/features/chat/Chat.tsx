@@ -730,6 +730,13 @@ function TextBubble({ m, mine, myLang }: { m: Message; mine: boolean; myLang: 'e
 }
 
 /** A private photo, downloaded with the person's session (D6). */
+/** A photo that finishes loading at the end of the thread keeps the thread scrolled to the bottom. */
+function keepAtBottom(e: React.SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget
+  const box = img.closest('.messages')
+  if (box && box.scrollHeight - box.scrollTop - box.clientHeight < img.height + 160) box.scrollTop = box.scrollHeight
+}
+
 function PhotoBubble({ m, onOpen }: { m: Message; onOpen: (src: string) => void }) {
   const s = useSession()
   const [src, setSrc] = useState('')
@@ -749,7 +756,7 @@ function PhotoBubble({ m, onOpen }: { m: Message; onOpen: (src: string) => void 
   if (gone) return <p className="bubble deleted">{t('chat.fileGone')}</p>
   return (
     <button className="bubble-img" onClick={() => src && onOpen(src)} aria-label={m.file_name || t('chat.photo')}>
-      {src ? <img src={src} alt={m.file_name} /> : <span className="img-wait" />}
+      {src ? <img src={src} alt={m.file_name} onLoad={keepAtBottom} /> : <span className="img-wait" />}
     </button>
   )
 }
