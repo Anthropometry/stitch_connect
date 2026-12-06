@@ -58,10 +58,11 @@ We share data only as needed to run the service:
 
 | Who | What for | Where |
 |---|---|---|
-| **The other users you deal with** | A tailor you message sees your name, phone number and what you share with them. Clients see a tailor's public workshop | In the app |
+| **The other users you deal with** | A tailor you message sees your name and what you send them. **Your phone number is shown only to a person you choose to share it with** in a conversation. Clients see a tailor's public workshop, and the tailor's number only if the tailor chose to show it | In the app |
 | **Supabase** (database and sign-in) | Storing accounts and app data | European Union (Ireland) |
 | **Cloudflare** (hosting, file storage, AI for order summaries and translation) | Running the app; storing files; **processing message text to fill in order details and translate** | Global network / EU storage [confirm] |
 | **Meta (WhatsApp)** | Receiving the verification message you send to confirm your number | Meta's servers |
+| **Google or Apple push service** (only if you turn on notifications) | Delivering new-message notifications to your phone. The notification is encrypted on its way, so the push service cannot read it. Which service is used depends on your phone: Google for Android, Apple for iPhone | Their servers |
 
 These providers act on our instructions. We do **not** sell or rent your data or share it for advertising. We may disclose data if the law requires it.
 
@@ -72,7 +73,7 @@ These providers act on our instructions. We do **not** sell or rent your data or
 | Data | Kept |
 |---|---|
 | Account, profile, workshop, measurements | While your account exists |
-| Messages | While both accounts exist. If one person deletes their account, the other keeps an archived copy with the sender shown as "Deleted user" |
+| Messages, and photos, files and voice notes sent in a conversation | While both accounts exist. If one person deletes their account, the other keeps an archived copy, including what was sent in it, with the sender shown as "Deleted user" |
 | Face-hidden photos | Until you delete your account (then deleted within 30 days) |
 | Verification codes | Up to 24 hours |
 | Security logs | 30 days; security audit events 1 year |
@@ -85,7 +86,7 @@ You can:
 
 - **see and download** your data (Profile → Download my data);
 - **correct** your details (Profile);
-- **delete your account** (Profile → Delete account): your profile, phone number, photos, measurements and files are removed within 30 days, except what the law requires us to keep;
+- **delete your account** (Profile → Delete account): your profile, phone number, photos, measurements and files are removed within 30 days, except what the law requires us to keep. Messages and files you sent in a conversation stay in the other person's archived copy, shown as from "Deleted user" (see §7);
 - **object** to other uses, or ask questions, at [email];
 - **complain** to the data-protection authority of Cameroon [name and contact, to confirm], or the authority where you live.
 

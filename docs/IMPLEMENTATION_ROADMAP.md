@@ -64,7 +64,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 - The RLS deny tests pass.
 - No secret appears in the repo or bundle.
 
-### M1: Identity and account
+### M1: Identity and account ✅ (done 2026-12-05: PRs #2–#4 merged and deployed; WhatsApp check on hold, AD-41)
 
 > **WhatsApp check on hold (AD-41):** M1 runs with open sign-up ("not verified" numbers); forgot PIN and change number paused. **Switch the check back on (`PHONE_CHECK = "whatsapp"`) before the product goes to other testers**, at the latest before M7.
 
@@ -87,7 +87,7 @@ M8 Body M r4 engine: separate track, starts when the model is delivered and M5 i
 - T-SEC-10…16 pass.
 - The owner signs up on their iPhone using the Meta test number.
 
-### M2: Workshop and discovery
+### M2: Workshop and discovery ✅ (done 2026-12-06: PR #6 merged and deployed)
 
 **Depends on:** M1.
 
