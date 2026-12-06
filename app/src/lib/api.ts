@@ -86,6 +86,8 @@ export interface PublicConfig {
   whatsappNumber: string
   termsVersion: string
   phoneCheck: 'whatsapp' | 'off'
+  /** Public push key (M3b); empty until push is set up. */
+  vapidPublicKey?: string
 }
 
 let configPromise: Promise<PublicConfig> | null = null

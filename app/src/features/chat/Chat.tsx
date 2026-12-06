@@ -28,6 +28,7 @@ import {
   VOICE_MAX_S,
   VOICE_MIN_S,
 } from '../../lib/chat'
+import { enablePush, markPushAsked, pushAsked, pushState, type PushState } from '../../lib/push'
 import { activeRole, useSession } from '../../lib/session'
 import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
@@ -522,6 +523,7 @@ export function ThreadPage({ id }: { id: string }) {
             </div>
           )
         })}
+        {!conv.other_deleted && messages.some((m) => m.sender_id === me.id) && <PushAsk name={otherFirst} />}
         <div ref={endRef} />
       </div>
       {conv.other_deleted ? (
@@ -730,6 +732,77 @@ function TextBubble({ m, mine, myLang }: { m: Message; mine: boolean; myLang: 'e
 }
 
 /** A private photo, downloaded with the person's session (D6). */
+/**
+ * After the person's first message: "Get a notification when [name] replies" (spec §1.6). The
+ * phone's own prompt only comes after a tap. An iPhone that is not on the Home Screen gets the
+ * two steps instead. Offered once per device.
+ */
+function PushAsk({ name }: { name: string }) {
+  const s = useSession()
+  const { t } = useI18n()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (pushAsked()) return
+    let live = true
+    pushState()
+      .then((p) => live && setState(p))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  if (state !== 'off' && state !== 'ios-install') return null
+  const close = () => {
+    markPushAsked()
+    setState(null)
+  }
+  return (
+    <div className="push-ask">
+      <Icon name="bell" size={18} />
+      {state === 'ios-install' ? (
+        <div>
+          <b>{t('push.iosTitle')}</b>
+          <ol>
+            <li>{t('push.iosStep1')}</li>
+            <li>{t('push.iosStep2')}</li>
+          </ol>
+          <button className="btn ghost small" onClick={close}>
+            {t('push.notNow')}
+          </button>
+        </div>
+      ) : (
+        <div>
+          <b>{fmt(t('push.ask'), { name })}</b>
+          <span className="push-ask-actions">
+            <button
+              className="btn primary small"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true)
+                void s
+                  .accessToken()
+                  .then(enablePush)
+                  .then((p) => {
+                    if (p === 'blocked') toast(t('push.blocked'))
+                    close()
+                  })
+                  .catch((e) => toast(errorText(e, t)))
+                  .finally(() => setBusy(false))
+              }}
+            >
+              {t('push.turnOn')}
+            </button>
+            <button className="btn ghost small" onClick={close}>
+              {t('push.notNow')}
+            </button>
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** A photo that finishes loading at the end of the thread keeps the thread scrolled to the bottom. */
 function keepAtBottom(e: React.SyntheticEvent<HTMLImageElement>) {
   const img = e.currentTarget

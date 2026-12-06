@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ServerSession } from './api'
+import { disablePush, refreshPush } from './push'
 import { supabase } from './supabase'
 
 /** The signed-in person: their profile row and, for tailors, their workshop row (RLS: own rows only). */
@@ -25,6 +26,8 @@ export interface Profile {
   avatar_file: string | null
   /** Storage key of the profile photo, for mediaUrl(). */
   avatar_key: string | null
+  /** Show the first words of a message on the lock screen (M3b, owner M3 Q5). */
+  notify_preview: boolean
 }
 
 export interface TailorProfile {
@@ -96,7 +99,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void Promise.resolve()
       .then(reload)
       .then(async () => {
-        if ((await supabase.auth.getSession()).data.session) await supabase.rpc('touch_last_seen')
+        const session = (await supabase.auth.getSession()).data.session
+        if (!session) return
+        await supabase.rpc('touch_last_seen')
+        // M3b: a device with notifications on now belongs to whoever is signed in.
+        await refreshPush(session.access_token).catch(() => {})
       })
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
@@ -120,8 +127,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       adopt: async (s) => {
         await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token })
         await reload()
+        void refreshPush(s.access_token).catch(() => {})
       },
       signOut: async () => {
+        // M3b: this device stops getting the person's notifications before they leave.
+        const token = (await supabase.auth.getSession()).data.session?.access_token ?? ''
+        await disablePush(token).catch(() => {})
         await supabase.auth.signOut({ scope: 'local' })
         setStatus('out')
       },

@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-45 | **Push sending library:** `@block65/webcrypto-web-push` (MIT, one small dependency `uint8array-extras`, MIT) encrypts notifications in the Worker with the current standard (aes128gcm, VAPID). Owner first chose `@pushforge/builder`, then switched when it turned out to support only the older `aesgcm`, which Apple does not accept | Approved (owner, 2026-12-06) |
 | AD-44 | **Phone numbers shared by choice:** hidden by default; "Share my number" inside a conversation; tailors may show theirs on their workshop (off by default); safety tip and a daily limit on new conversations. Replaces M2 Q2 | Approved (owner, 2026-12-06) |
 | AD-43 | **Clear wording and design pass:** words say what they mean, in the user's language; screens may depart from the prototype where its design is weak (first: tailor card, shelf tabs, empty states; place and specialty names translated) | Approved (owner, 2026-12-06) |
 | AD-42 | **Fits every screen:** the app adapts to the device viewing it (small and large phones, tablets, computers); tablets and computers get their own responsive layout, not a phone-sized column; it turns upright or sideways; checked at set sizes before every release | Approved (owner requirement, 2026-12-05; tablet layout and rotation 2026-12-05) |
@@ -289,6 +290,13 @@
   5. Where an **approved decision requires a change** (e.g. the language picker at first launch, AD-07; generic sign-in error, FB-T9; three-tab workshop, FB-T2), the change follows the prototype's existing visual vocabulary, and the PR names it as a deliberate difference.
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
+
+### AD-45: Push sending library
+- **Context:** Web Push messages must be encrypted for each device and signed by the server (spec M3 §2.4, Q2). The owner chose to have the Worker do it ("let the cloudflare workers handle the notification encryption"). The usual Node library (`web-push`) does not run on Cloudflare Workers.
+- **Options:** `@pushforge/builder` (no dependencies), `@block65/webcrypto-web-push` (one small dependency), or about 200 hand-written lines.
+- **Decision (owner's choice, 2026-12-06):** the owner first chose `@pushforge/builder`. While testing it, the request it built used the older draft encryption `aesgcm`; the current standard is `aes128gcm`, and the other library's notes say Apple accepts only the current one. The owner then chose **`@block65/webcrypto-web-push` 2.0.0** (MIT; its one dependency `uint8array-extras` is MIT with no dependencies of its own). Versions are pinned.
+- **Consequences:** a test builds a real encrypted request and checks the `aes128gcm` encoding, the VAPID signature header and that the text is not readable in the body. The Worker only posts to the browsers' own push services (Google, Apple, Mozilla, Microsoft). Keys: public key in `wrangler.jsonc`, private key as a Worker secret (SETUP.md §7).
+- **Status:** approved (owner, 2026-12-06).
 
 ### AD-44: Phone numbers shared by choice
 - **Context:** M2 let every signed-in person see a tailor's number (M2 Q2). While planning chat, the owner raised the risk: "If someone is a fake client and wants to steal people's contact details from the platform for mobile money scams… How can we really prevent these kinds of things?" The owner wants the app to model how people already find a tailor (a friend passes on a number and you call), without a "request to connect" step.

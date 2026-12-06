@@ -20,6 +20,7 @@
     "db:push": "supabase db push --remote"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
     "@fontsource/dm-serif-display": "^5.2.5",
     "@fontsource/manrope": "^5.2.5",
     "@supabase/supabase-js": "^2.119.0",

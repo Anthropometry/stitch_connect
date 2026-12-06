@@ -3,6 +3,7 @@ import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { isLanguage } from '../../i18n/language'
 import { api, ApiError, errorText, type ServerSession } from '../../lib/api'
+import { disablePush, enablePush, pushState, type PushState } from '../../lib/push'
 import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
 import { usePhoneCheck } from '../../lib/usePhoneCheck'
@@ -385,6 +386,8 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
           </span>
         </label>
 
+        <PushSwitches me={me} onPreview={(on) => void updateMe({ notify_preview: on })} />
+
         <p className="kicker spaced">{t('profile.roles')}</p>
         {!me.is_tailor && (
           <button type="button" className="btn ghost" onClick={() => setSheet('addTailor')}>
@@ -614,4 +617,68 @@ export function useProfileLanguage() {
     // Only when the profile changes, not when the person switches language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.profile?.id])
+}
+
+/**
+ * Profile → App (M3b, spec §1.6): notifications on this device, and whether the lock screen shows
+ * the first words of a message (owner M3 Q5).
+ */
+function PushSwitches({ me, onPreview }: { me: Profile; onPreview: (on: boolean) => void }) {
+  const s = useSession()
+  const { t } = useI18n()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    pushState()
+      .then((p) => live && setState(p))
+      .catch(() => live && setState('unsupported'))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!state) return null
+  const toggle = (on: boolean) => {
+    setBusy(true)
+    void s
+      .accessToken()
+      .then((token) => (on ? enablePush(token) : disablePush(token)))
+      .then((p) => {
+        setState(p)
+        if (on && p === 'blocked') toast(t('push.blocked'))
+      })
+      .catch((e) => toast(errorText(e, t)))
+      .finally(() => setBusy(false))
+  }
+  const hint =
+    state === 'unsupported'
+      ? t('push.unsupported')
+      : state === 'blocked'
+        ? t('push.blocked')
+        : state === 'ios-install'
+          ? `${t('push.iosTitle')}: ${t('push.iosStep1')} ${t('push.iosStep2')}`
+          : t('profile.notificationsHint')
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={state === 'on'}
+          disabled={busy || (state !== 'on' && state !== 'off')}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+        <span>
+          {t('profile.notifications')}
+          <small className="muted">{hint}</small>
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={!me.notify_preview} onChange={(e) => onPreview(!e.target.checked)} />
+        <span>
+          {t('profile.notifyPreview')}
+          <small className="muted">{t('profile.notifyPreviewHint')}</small>
+        </span>
+      </label>
+    </>
+  )
 }
