@@ -688,6 +688,7 @@ export const en = {
   'order.deleteTitle': 'Delete this order?',
   'order.deleteConfirm': 'The order, its fittings and pictures will be deleted. This cannot be undone.',
   'order.deletedToast': 'Order deleted',
+  'order.keep': 'Keep order',
   'order.dueOn': 'due {date}',
   'order.nextDue': 'next due {date}',
   'order.openCount': '{n} open orders',

@@ -392,7 +392,7 @@ export function OrderCard({
               <Icon name="trash" size={18} /> {t('order.deleteOrder')}
             </button>
             <button className="btn ghost" onClick={() => setConfirmDelete(false)}>
-              {t('common.cancel')}
+              {t('order.keep')}
             </button>
           </div>
         </Sheet>

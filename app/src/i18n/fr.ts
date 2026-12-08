@@ -668,6 +668,7 @@ export const fr: Messages = {
   'order.deleteTitle': 'Supprimer cette commande ?',
   'order.deleteConfirm': 'La commande, ses essayages et ses photos seront supprimés. Impossible de revenir en arrière.',
   'order.deletedToast': 'Commande supprimée',
+  'order.keep': 'Garder la commande',
   'order.dueOn': 'pour le {date}',
   'order.nextDue': 'prochaine le {date}',
   'order.openCount': '{n} commandes en cours',
