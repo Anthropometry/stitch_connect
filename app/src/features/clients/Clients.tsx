@@ -488,7 +488,7 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
           <p className="kicker">{t('clients.orders')}</p>
           {orders.length > 0 && (
             <button className="link small" onClick={() => openForm()} disabled={busy}>
-              {t('order.new')}
+              <Icon name="plus" size={14} /> {t('order.create')}
             </button>
           )}
         </div>
