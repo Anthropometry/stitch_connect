@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Redirect, useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
-import { errorText } from '../../lib/api'
+import { ApiError, errorText } from '../../lib/api'
 import { compressImage, fetchTailor, mediaUrl } from '../../lib/catalogue'
 import { listConversations, titleOf, uploadChatFile, type Conversation } from '../../lib/chat'
 import {
@@ -32,6 +32,7 @@ import {
 } from '../../lib/measurements'
 import { saveClientSet } from '../../lib/orders'
 import { useSession } from '../../lib/session'
+import { supabase } from '../../lib/supabase'
 import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
@@ -49,6 +50,42 @@ export function useUnit() {
   const s = useSession()
   const unit = s.profile?.unit ?? 'cm'
   return { unit, lang, show: (cm: number) => showValue(cm, unit, lang) }
+}
+
+type Unit = 'cm' | 'in'
+
+/**
+ * cm | in switch (owner, 2026-12-08): it saves the person's unit, the same setting as Profile (D9),
+ * so their sets, size tags and best fit all follow. onSwitch lets a form convert what is typed.
+ */
+export function UnitToggle({ onSwitch }: { onSwitch?: (from: Unit, to: Unit) => void }) {
+  const { t } = useI18n()
+  const s = useSession()
+  const { unit } = useUnit()
+  const [busy, setBusy] = useState(false)
+  const pick = async (to: Unit) => {
+    if (to === unit || busy) return
+    setBusy(true)
+    try {
+      const { error } = await supabase.from('profiles').update({ unit: to }).eq('id', s.profile!.id)
+      if (error) throw new ApiError('server_error')
+      onSwitch?.(unit, to)
+      await s.reload()
+    } catch (e) {
+      toast(errorText(e, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="unit-toggle" role="radiogroup" aria-label={t('profile.units')}>
+      {(['cm', 'in'] as const).map((u) => (
+        <button key={u} role="radio" aria-checked={unit === u} className={unit === u ? 'on' : ''} disabled={busy} onClick={() => void pick(u)}>
+          {t(`meas.unit.${u}` as MessageKey)}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 const dateOf = (iso: string, lang: 'en' | 'fr') =>
@@ -309,7 +346,10 @@ export function MeasurementsPage() {
   return (
     <div className="page fade-in">
       <div className="pad">
-        <h1 className="serif h1 top">{t('tab.measurements')}</h1>
+        <div className="title-row">
+          <h1 className="serif h1 top">{t('tab.measurements')}</h1>
+          <UnitToggle />
+        </div>
         <p className="muted">{t('meas.intro')}</p>
         <button className="hero-tile" onClick={() => toast(t('meas.soonToast'))}>
           <span className="hero-icon">
@@ -484,13 +524,17 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
   const { t } = useI18n()
   const [, navigate] = useLocation()
   const me = useSession().profile!
-  const { unit, show } = useUnit()
+  const { unit, lang, show } = useUnit()
   const [cur, setCur] = useState<MeasurementSet | null | 'missing'>(id ? null : 'missing')
   const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
   const [height, setHeight] = useState('')
   const [texts, setTexts] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
+  // The exact cm behind a value shown after a unit switch or loaded from a saved set: while its text
+  // is unchanged, saving keeps that cm instead of reading back the rounded text (170 cm stays 170).
+  const exact = useRef<Record<string, { text: string; cm: number }>>({})
+  const cmOf = (key: string, text: string, from: Unit) => (exact.current[key]?.text === text ? exact.current[key].cm : parseValue(text, from))
   const set: SetKind = cur && cur !== 'missing' ? cur.set_kind : client ? client.set : me.gender_set === 'male' ? 'men' : 'women'
   const u = t(`meas.unit.${unit}` as MessageKey)
   const home = client ? `/clients/${client.kind}/${client.id}` : '/measurements'
@@ -505,8 +549,13 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
         setCur(m ?? 'missing')
         if (!m) return
         setLabel(m.label)
-        setHeight(m.height_cm === null ? '' : show(m.height_cm))
-        setTexts(Object.fromEntries(Object.entries(m.values).map(([k, v]) => [k, show(v)])))
+        const keep = (key: string, cm: number) => {
+          const text = show(cm)
+          exact.current[key] = { text, cm }
+          return text
+        }
+        setHeight(m.height_cm === null ? '' : keep('height', m.height_cm))
+        setTexts(Object.fromEntries(Object.entries(m.values).map(([k, v]) => [k, keep(k, v)])))
         setNotes(m.notes)
       })
       .catch((e) => toast(errorText(e, t)))
@@ -532,14 +581,14 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
     const values: Values = {}
     for (const [code, text] of Object.entries(texts)) {
       if (!text.trim()) continue
-      const cm = parseValue(text, unit)
+      const cm = cmOf(code, text, unit)
       if (cm === null || !inRange(code, cm))
         return toast(fmt(t('meas.check'), { name: t(`m.${code}` as MessageKey), value: text.trim(), unit: u }))
       values[code] = cm
     }
     let h: number | null = null
     if (height.trim()) {
-      h = parseValue(height, unit)
+      h = cmOf('height', height, unit)
       if (h === null || !inRange('height', h)) return toast(fmt(t('meas.check'), { name: t('meas.height'), value: height.trim(), unit: u }))
     }
     const typed = !id || (cur !== 'missing' && (cur?.source === 'typed' || cur?.source === 'tape'))
@@ -560,6 +609,19 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
     }
   }
 
+  // Switching unit keeps what is typed: each value is read in the old unit and shown in the new one.
+  const convert = (key: string, text: string, from: Unit, to: Unit) => {
+    const cm = cmOf(key, text, from)
+    if (cm === null) return text
+    const shown = showValue(cm, to, lang)
+    exact.current[key] = { text: shown, cm }
+    return shown
+  }
+  const switchUnit = (from: Unit, to: Unit) => {
+    setHeight(convert('height', height, from, to))
+    setTexts(Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, convert(k, v, from, to)])))
+  }
+
   const input = (value: string, onChange: (v: string) => void) => (
     <input value={value} inputMode="decimal" placeholder="–" onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} />
   )
@@ -576,6 +638,10 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
           <span>{t('meas.label')}</span>
           <input value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} />
         </label>
+        <div className="field unit-field">
+          <span>{t('profile.units')}</span>
+          <UnitToggle onSwitch={switchUnit} />
+        </div>
         <label className="field">
           <span>{t('meas.heightOptional')}</span>
           <span className="inline-unit">
@@ -583,7 +649,6 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
             <em>{u}</em>
           </span>
         </label>
-        <p className="muted small">{fmt(t('meas.unitNote'), { unit: u })}</p>
         {GROUPS.map((g) => {
           const codes = codesFor(set).filter((c) => c.group === g)
           if (codes.length === 0) return null

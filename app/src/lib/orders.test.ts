@@ -159,10 +159,10 @@ describe('orders', () => {
       { data: 'o1', error: null },
       { data: 'o2', error: null },
     ]
-    expect(await o.createOrder(app, { what: 'Kaba' }, '2026-12-24')).toBe('o1')
-    expect(calls[0].args).toEqual({ p_client: 'client-1', p_walk_in: null, p_details: { what: 'Kaba' }, p_deadline: '2026-12-24' })
-    await o.createOrder(walk, {}, null)
-    expect(calls[1].args).toMatchObject({ p_client: null, p_walk_in: 'walk-1' })
+    expect(await o.createOrder(app, { details: { what: 'Kaba' }, deadline: '2026-12-24', price: 25000, deposit: 10000 })).toBe('o1')
+    expect(calls[0].args).toEqual({ p_client: 'client-1', p_walk_in: null, p_details: { what: 'Kaba' }, p_deadline: '2026-12-24', p_price: 25000, p_deposit: 10000 })
+    await o.createOrder(walk, { details: {}, deadline: null })
+    expect(calls[1].args).toMatchObject({ p_client: null, p_walk_in: 'walk-1', p_price: null, p_deposit: null })
     await o.updateOrder('o1', { details: {}, deadline: null, price: 40000, deposit: 10000 })
     await o.setOrderStatus('o1', 'ready')
     await o.addFitting('o1', '2026-12-20', 'First fitting')
@@ -170,6 +170,7 @@ describe('orders', () => {
     await o.setReference('o1', { piece: 'p1' }, true)
     await o.setReference('o1', { message: 'm1' }, false)
     await o.dismissNudge('c1')
+    await o.deleteOrder('o1')
     expect(calls.slice(2).map((c) => [c.rpc, c.args])).toEqual([
       ['update_order', { p_order: 'o1', p_details: {}, p_deadline: null, p_price: 40000, p_deposit: 10000 }],
       ['set_order_status', { p_order: 'o1', p_status: 'ready' }],
@@ -178,6 +179,7 @@ describe('orders', () => {
       ['set_order_reference', { p_order: 'o1', p_piece: 'p1', p_message: null, p_on: true }],
       ['set_order_reference', { p_order: 'o1', p_piece: null, p_message: 'm1', p_on: false }],
       ['dismiss_nudge', { p_conversation: 'c1' }],
+      ['delete_order', { p_order: 'o1' }],
     ])
   })
 
@@ -201,6 +203,7 @@ describe('orders', () => {
       ['no values', 'no_values'],
       ['bad amount', 'bad_amount'],
       ['bad deadline', 'bad_deadline'],
+      ['order started', 'order_started'],
       ['piece not available', 'file_gone'],
       ['photo not available', 'file_gone'],
       ['something else', 'server_error'],

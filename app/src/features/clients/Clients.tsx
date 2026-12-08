@@ -7,7 +7,6 @@ import { fetchMessages, onChatChanges, otherPhone, uploadChatFile, type Message 
 import { deleteSet, fetchClientSets, fetchShares, markSeen, type MeasurementSet, type Share } from '../../lib/measurements'
 import {
   byDeadline,
-  createOrder,
   fetchClients,
   fetchFittings,
   fetchNote,
@@ -35,7 +34,7 @@ import { GenderPicker, PhoneField, phoneProblem } from '../../ui/fields'
 import { Icon } from '../../ui/Icon'
 import { LegalSheet } from '../auth/LegalSheet'
 import { SetCard, SetFormPage, type MeasureTarget } from '../measurements/Measurements'
-import { DeadlineChip, NudgeCard, nudgeFor, OrderCard } from '../orders/Orders'
+import { DeadlineChip, draftFrom, NudgeCard, nudgeFor, OrderCard, OrderSheet, type OrderDraft } from '../orders/Orders'
 
 /**
  * M4b Clients (spec §1.4–1.6), ported from the prototype (ClientsList, ClientFile, WalkInForm,
@@ -260,6 +259,7 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<MeasurementSet | null>(null)
+  const [creating, setCreating] = useState<OrderDraft | null>(null)
   const [viewing, setViewing] = useState<Piece | null>(null)
   const summarised = useRef(false)
 
@@ -339,10 +339,15 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
   const hint = c.conversation_id ? nudgeFor(data.messages, data.since) : null
   const target = { kind: c.kind, id: c.id }
 
-  const newOrder = async (details = {}, deadline: string | null = null) => {
+  // "Create order" opens the form, filled from the chat (owner, 2026-12-08); nothing is saved before "Save order".
+  const openForm = (extra?: { what: string; deadline?: string }) => {
+    const d = draftFrom(c.conversation_id ? data.messages : null, data.since)
+    setCreating({ details: { ...d.details, ...(extra ? { what: extra.what } : {}) }, deadline: extra?.deadline ?? d.deadline })
+  }
+  const created = async (oid: string) => {
+    setCreating(null)
     setBusy(true)
     try {
-      const oid = await createOrder(target, details, deadline)
       toast(t('order.createdToast'))
       await reload()
       // The model can take several seconds: the order shows at once and fills in when it answers.
@@ -441,7 +446,7 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
           <NudgeCard
             hint={hint}
             conversationId={c.conversation_id}
-            onCreate={() => void newOrder({ what: hint.what }, hint.deadline ?? null)}
+            onCreate={() => openForm(hint)}
             onDismissed={() => void reload()}
           />
         </div>
@@ -481,12 +486,14 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
       <div className="pad">
         <div className="section-head">
           <p className="kicker">{t('clients.orders')}</p>
-          <button className="link small" onClick={() => void newOrder()} disabled={busy}>
-            {t('order.new')}
-          </button>
+          {orders.length > 0 && (
+            <button className="link small" onClick={() => openForm()} disabled={busy}>
+              {t('order.new')}
+            </button>
+          )}
         </div>
         {orders.length === 0 ? (
-          <p className="muted small">{t('clients.noOrders')}</p>
+          <EmptyState compact icon="needle" title={t('clients.noOrders')} action={{ label: t('order.create'), icon: 'plus', onClick: () => openForm() }} />
         ) : (
           <div className="list">
             {orders.map((o) => (
@@ -552,6 +559,9 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
         )}
       </div>
 
+      {creating && (
+        <OrderSheet start={creating} client={target} onClose={() => setCreating(null)} onSaved={(oid) => void created(oid)} />
+      )}
       {deleting && (
         <Sheet onClose={() => setDeleting(null)}>
           <div className="sheet-body">

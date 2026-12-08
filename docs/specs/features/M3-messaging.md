@@ -70,7 +70,7 @@ When a signed-in person recommends a workshop, the tailor gets a system line in 
 - **In a conversation**, either person can tap **"Share my number"** (confirm: "[Name] will see your number and can call you."). The other person then sees **Call** in the thread. Sharing can be withdrawn; the number then disappears from the other side.
 - **Tailors may choose "Show my number on my workshop"** in Profile (off by default). Then every signed-in person sees **Call** on that workshop, as in M2.
 - **A tailor never sees a client's number unless the client shares it** (the owner's rule "unless a client reaches out first" is kept: a tailor cannot start a conversation, and the number needs the client's tap).
-- **Safety tip**, shown once at the top of every new conversation: "Never send money before you have met or seen the work."
+- **Safety tip**, shown once at the top of every new conversation: "Never send money before you have met or seen the work." Clients only (owner, 2026-12-08, M4 change history).
 - **New conversations per account:** at most 20 per day (stops one account messaging every tailor).
 - **Calling inside the app** (like Uber): not in M3; see §9.
 
