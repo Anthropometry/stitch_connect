@@ -109,6 +109,7 @@ const fail = (error: { message?: string } | null) => {
   if (/no values/.test(m)) throw new ApiError('no_values')
   if (/bad amount/.test(m)) throw new ApiError('bad_amount')
   if (/bad deadline/.test(m)) throw new ApiError('bad_deadline')
+  if (/order started/.test(m)) throw new ApiError('order_started')
   if (/photo not available|piece not available/.test(m)) throw new ApiError('file_gone')
   throw new ApiError('server_error')
 }
@@ -212,13 +213,22 @@ export async function fetchRefs(orderIds: string[]): Promise<Reference[]> {
   return ((await call('order_refs', { p_orders: orderIds })) as Reference[] | null) ?? []
 }
 
-export const createOrder = (client: { kind: 'app' | 'walk'; id: string }, details: Details, deadline: string | null) =>
+/** Saved from the order form (owner, 2026-12-08): what the tailor saves there is kept by later summaries. */
+export const createOrder = (
+  client: { kind: 'app' | 'walk'; id: string },
+  o: { details: Details; deadline: string | null; price?: number | null; deposit?: number | null },
+) =>
   call('create_order', {
     p_client: client.kind === 'app' ? client.id : null,
     p_walk_in: client.kind === 'walk' ? client.id : null,
-    p_details: details,
-    p_deadline: deadline,
+    p_details: o.details,
+    p_deadline: o.deadline,
+    p_price: o.price ?? null,
+    p_deposit: o.deposit ?? null,
   }).then((id) => id as string)
+
+/** Only at the first step ("To do"); after that the database refuses and the tailor cancels instead. */
+export const deleteOrder = (id: string) => call('delete_order', { p_order: id }).then(() => undefined)
 
 export const updateOrder = (id: string, o: { details: Details; deadline: string | null; price: number | null; deposit: number | null }) =>
   call('update_order', { p_order: id, p_details: o.details, p_deadline: o.deadline, p_price: o.price, p_deposit: o.deposit }).then(

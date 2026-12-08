@@ -77,6 +77,7 @@ const CODES: Record<string, MessageKey> = {
   bad_deadline: 'err.badDeadline',
   too_many_references: 'err.tooManyReferences',
   too_many_fittings: 'err.tooManyFittings',
+  order_started: 'err.orderStarted',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */

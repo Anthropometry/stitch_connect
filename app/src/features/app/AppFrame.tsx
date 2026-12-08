@@ -26,7 +26,7 @@ export function WithTabs({ children }: { children: ReactNode }) {
     role === 'tailor'
       ? [
           { id: 'workshop', label: t('tab.workshop'), icon: 'needle' },
-          { id: 'requests', label: t('tab.requests'), icon: 'inbox', badge: unread },
+          { id: 'requests', label: t('tab.messages'), icon: 'inbox', badge: unread },
           { id: 'clients', label: t('tab.clients'), icon: 'people' },
           { id: 'profile', label: t('tab.profile'), icon: 'user', avatar },
         ]

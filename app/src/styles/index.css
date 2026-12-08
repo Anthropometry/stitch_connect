@@ -238,3 +238,13 @@
 .sf .unit-toggle button.on { background: var(--card); color: var(--ink, #2b2118); box-shadow: 0 1px 3px rgba(60, 40, 20, 0.15); }
 .sf .unit-toggle button:disabled { opacity: 0.6; }
 .sf .unit-field { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* Order flow (owner, 2026-12-08): "Create order" in the tailor's chat top bar, open orders under it. */
+.sf .chat .topbar-title { flex: 1; min-width: 0; max-width: none; padding: 0 6px; }
+.sf .chat-actions { flex: none; }
+.sf .create-order { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px; border-radius: 17px; background: var(--teal); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sf .open-orders { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #f1e9df; font-size: 13.5px; text-align: left; }
+.sf .open-orders b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sf .open-orders .order-chip { margin-top: 0; align-self: center; flex: none; }
+.sf .open-orders .muted { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf .open-orders svg { transform: rotate(180deg); flex: none; color: var(--muted); }

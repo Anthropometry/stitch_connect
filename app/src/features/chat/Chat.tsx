@@ -38,7 +38,6 @@ import { ChatSetCard, useMySets } from '../measurements/Measurements'
 import { onMeasurementChanges, sendSet } from '../../lib/measurements'
 import {
   clientOrders,
-  createOrder,
   fetchOrders,
   firstOrder,
   isOpen,
@@ -49,7 +48,7 @@ import {
   type Order,
   type Status,
 } from '../../lib/orders'
-import { InviteCards, NudgeCard, nudgeFor, OrderTracker, statusText } from '../orders/Orders'
+import { draftFrom, InviteCards, NudgeCard, nudgeFor, OpenOrdersLine, OrderSheet, OrderTracker, statusText, type OrderDraft } from '../orders/Orders'
 
 /**
  * Messages (M3a): inbox and thread ported from the prototype (Inbox, Thread, TextBubble, FileBubble,
@@ -207,7 +206,7 @@ export function Inbox() {
         {showArchived ? (
           <TopBar onBack={() => setShowArchived(false)} title={t('chat.archivedTitle')} />
         ) : (
-          <h1 className="serif h1 top">{t(role === 'tailor' ? 'tab.requests' : 'tab.messages')}</h1>
+          <h1 className="serif h1 top">{t('tab.messages')}</h1>
         )}
         {list && list.length > 0 && !showArchived && (
           <label className="search">
@@ -335,6 +334,7 @@ export function ThreadPage({ id }: { id: string }) {
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [orderList, setOrderList] = useState(false)
   const [orderVersion, setOrderVersion] = useState(0)
+  const [creating, setCreating] = useState<OrderDraft | null>(null)
   const mySets = useMySets(attach && role === 'client')
   const endRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -492,7 +492,14 @@ export function ThreadPage({ id }: { id: string }) {
   const openOrders = role === 'client' ? myOrders.filter((o) => isOpen(o.status)) : []
   const tracked = role === 'client' ? firstOrder(myOrders) : null
   const latestOrder = tailorOrders.map((o) => o.created_at).sort().at(-1) ?? null
-  const hint = role === 'tailor' && !conv.other_deleted ? nudgeFor(messages, [latestOrder, dismissed].filter(Boolean).sort().at(-1) ?? null) : null
+  const since = [latestOrder, dismissed].filter(Boolean).sort().at(-1) ?? null
+  const hint = role === 'tailor' && !conv.other_deleted ? nudgeFor(messages, since) : null
+  // "Create order" in every tailor chat (owner, 2026-12-08): opens the form, filled from the chat.
+  const canOrder = role === 'tailor' && !!otherId && !conv.other_deleted
+  const openForm = (extra?: { what: string; deadline?: string }) => {
+    const d = draftFrom(messages, since)
+    setCreating({ details: { ...d.details, ...(extra ? { what: extra.what } : {}) }, deadline: extra?.deadline ?? d.deadline })
+  }
   // Orders a chat photo can be used for (FB-C6): open ones the person can see.
   const usable: { id: string; what: string }[] =
     role === 'tailor'
@@ -553,6 +560,11 @@ export function ThreadPage({ id }: { id: string }) {
         title={otherName}
         right={
           <span className="chat-actions">
+            {canOrder && (
+              <button className="create-order" onClick={() => openForm()}>
+                <Icon name="plus" size={16} /> {t('chat.createOrder')}
+              </button>
+            )}
             {canCall && phone && (
               <a className="icon-btn" href={'tel:' + phone} aria-label={fmt(t('chat.call'), { name: otherFirst })}>
                 <Icon name="phone" />
@@ -567,22 +579,23 @@ export function ThreadPage({ id }: { id: string }) {
       {role === 'client' && tracked && (
         <OrderTracker order={tracked} more={openOrders.length - (isOpen(tracked.status) ? 1 : 0)} onMore={() => setOrderList(true)} />
       )}
-      {role === 'tailor' && hint && otherId && (
+      {canOrder && <OpenOrdersLine orders={tailorOrders} onOpen={() => navigate(`/clients/app/${otherId}`)} />}
+      {canOrder && hint && (
         <div className="pad-x">
-          <NudgeCard
-            hint={hint}
-            conversationId={id}
-            onCreate={() =>
-              void run(async () => {
-                // The client file runs the summary when it opens (newest open order), so no wait here.
-                await createOrder({ kind: 'app', id: otherId }, { what: hint.what }, hint.deadline ?? null)
-                toast(t('order.createdToast'))
-                navigate(`/clients/app/${otherId}`)
-              })
-            }
-            onDismissed={() => setOrderVersion((v) => v + 1)}
-          />
+          <NudgeCard hint={hint} conversationId={id} onCreate={() => openForm(hint)} onDismissed={() => setOrderVersion((v) => v + 1)} />
         </div>
+      )}
+      {creating && otherId && (
+        <OrderSheet
+          start={creating}
+          client={{ kind: 'app', id: otherId }}
+          onClose={() => setCreating(null)}
+          onSaved={() => {
+            setCreating(null)
+            toast(t('order.createdToast'))
+            setOrderVersion((v) => v + 1)
+          }}
+        />
       )}
       {!conv.other_deleted && conv.other_lang !== me.chat_language && (
         <p className="lang-banner">
@@ -591,9 +604,12 @@ export function ThreadPage({ id }: { id: string }) {
         </p>
       )}
       <div className="messages">
-        <p className="system-note safety">
-          <Icon name="spark" size={14} /> {t('chat.safety')}
-        </p>
+        {/* Advice for the person who pays: clients only (owner, 2026-12-08). */}
+        {role === 'client' && (
+          <p className="system-note safety">
+            <Icon name="spark" size={14} /> {t('chat.safety')}
+          </p>
+        )}
         {messages.length === 0 && (
           <p className="muted center small">{role === 'client' ? fmt(t('chat.hello'), { name: otherFirst }) : t('chat.helloTailor')}</p>
         )}

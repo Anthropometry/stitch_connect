@@ -4,13 +4,16 @@ import type { MessageKey } from '../../i18n/en'
 import { errorText } from '../../lib/api'
 import { fetchPieces, fetchPiecesByIds, formatPrice, mediaUrl, type Piece } from '../../lib/catalogue'
 import { fetchMessages, fileUrl, type Message } from '../../lib/chat'
-import { looksLikeOrder } from '../../lib/orderRules'
+import { looksLikeOrder, summariseByRules } from '../../lib/orderRules'
 import {
   addFitting,
   answerInvite,
   balanceOf,
+  byDeadline,
+  createOrder,
   daysUntil,
   deleteFitting,
+  deleteOrder,
   DETAIL_KEYS,
   dismissNudge,
   isOpen,
@@ -46,7 +49,7 @@ export const statusText = (t: (k: MessageKey) => string, s: Status, side: 'tailo
 
 export const money = (n: number | null, currency: string) => (n === null ? '' : formatPrice(n, currency))
 
-const shortDate = (iso: string, lang: 'en' | 'fr') => {
+export const shortDate = (iso: string, lang: 'en' | 'fr') => {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
@@ -199,6 +202,8 @@ export function OrderCard({
 }) {
   const { t, lang } = useI18n()
   const [editing, setEditing] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [picking, setPicking] = useState(false)
   const [fitting, setFitting] = useState(false)
   const [status, setStatus] = useState<Status>(order.status)
@@ -237,8 +242,8 @@ export function OrderCard({
         <p className="kicker">
           {t('order.kicker')} · {new Date(order.created_at).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short' })}
         </p>
-        <button className="link small" onClick={() => setEditing(true)}>
-          {t('order.edit')}
+        <button className="icon-btn small" onClick={() => setMenu(true)} aria-label={t('order.menu')}>
+          <Icon name="more" size={18} />
         </button>
       </div>
       <p className="label-sm">{t('order.progress')}</p>
@@ -331,6 +336,67 @@ export function OrderCard({
           ))}
         </ul>
       )}
+      {menu && (
+        <Sheet onClose={() => setMenu(false)}>
+          <div className="sheet-body">
+            <h2 className="serif h2">{d.what || t('order.kicker')}</h2>
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setMenu(false)
+                setEditing(true)
+              }}
+            >
+              <Icon name="edit" size={18} /> {t('order.editDetails')}
+            </button>
+            {order.status !== 'cancelled' && (
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  setMenu(false)
+                  pickStatus('cancelled')
+                }}
+              >
+                <Icon name="close" size={18} /> {t('order.cancelOrder')}
+              </button>
+            )}
+            {/* Delete only at the first step (owner, 2026-12-08); after that, Cancel keeps the client's history true. */}
+            {order.status === 'new' ? (
+              <button
+                className="btn ghost danger"
+                onClick={() => {
+                  setMenu(false)
+                  setConfirmDelete(true)
+                }}
+              >
+                <Icon name="trash" size={18} /> {t('order.deleteOrder')}
+              </button>
+            ) : (
+              <p className="muted small center">{t('order.deleteAfterStart')}</p>
+            )}
+          </div>
+        </Sheet>
+      )}
+      {confirmDelete && (
+        <Sheet onClose={() => setConfirmDelete(false)}>
+          <div className="sheet-body">
+            <h2 className="serif h2">{t('order.deleteTitle')}</h2>
+            <p className="muted break">{t('order.deleteConfirm')}</p>
+            <button
+              className="btn ghost danger"
+              onClick={() => {
+                setConfirmDelete(false)
+                void run(() => deleteOrder(order.id), t('order.deletedToast'))
+              }}
+            >
+              <Icon name="trash" size={18} /> {t('order.deleteOrder')}
+            </button>
+            <button className="btn ghost" onClick={() => setConfirmDelete(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {editing && (
         <OrderSheet
           order={order}
@@ -362,17 +428,40 @@ export function OrderCard({
 const digits = (s: string) => s.replace(/\D/g, '').slice(0, 10)
 const amountOf = (s: string) => (s.trim() ? Number(s) : null)
 
-/** The edit sheet (prototype BriefEditor): fields the tailor changes stay as edited (§1.8). */
-function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: () => void }) {
+export interface OrderDraft {
+  details: Details
+  deadline: string | null
+}
+
+/**
+ * The order form (prototype BriefEditor). For an existing order it edits it: fields the tailor
+ * changes stay as edited (§1.8). For a new one (owner, 2026-12-08) it starts from what the chat
+ * already says, and nothing is saved until "Save order", so closing it leaves no empty order.
+ */
+export function OrderSheet({
+  order,
+  start,
+  client,
+  onClose,
+  onSaved,
+}: {
+  order?: Order
+  start?: OrderDraft
+  client?: { kind: 'app' | 'walk'; id: string }
+  onClose: () => void
+  onSaved: (id: string) => void
+}) {
   const { t } = useI18n()
+  const from = order ?? { details: start?.details ?? {}, deadline: start?.deadline ?? null, price_agreed: null, deposit_paid: null, currency: 'XAF' }
+  const prefilled = !order && !!start && (DETAIL_KEYS.some((k) => start.details[k]) || !!start.deadline)
   const [draft, setDraft] = useState<Record<string, string>>(() => {
     const x: Record<string, string> = {
-      deadline: order.deadline ?? '',
-      notes: order.details.notes ?? '',
-      price: order.price_agreed === null ? '' : String(order.price_agreed),
-      deposit: order.deposit_paid === null ? '' : String(order.deposit_paid),
+      deadline: from.deadline ?? '',
+      notes: from.details.notes ?? '',
+      price: from.price_agreed === null ? '' : String(from.price_agreed),
+      deposit: from.deposit_paid === null ? '' : String(from.deposit_paid),
     }
-    for (const k of DETAIL_KEYS) x[k] = order.details[k] ?? ''
+    for (const k of DETAIL_KEYS) x[k] = from.details[k] ?? ''
     return x
   })
   const [busy, setBusy] = useState(false)
@@ -381,13 +470,18 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
     const price = amountOf(draft.price)
     const deposit = amountOf(draft.deposit)
     if (price !== null && deposit !== null && deposit > price) return toast(t('err.badAmount'))
-    const details: Details = { ...(order.details.asked ? { asked: order.details.asked } : {}) }
+    const details: Details = { ...(from.details.asked ? { asked: from.details.asked } : {}) }
     for (const k of DETAIL_KEYS) if (draft[k].trim()) details[k] = draft[k].trim()
     if (draft.notes.trim()) details.notes = draft.notes.trim()
     setBusy(true)
     try {
-      await updateOrder(order.id, { details, deadline: draft.deadline || null, price, deposit })
-      onSaved()
+      const deadline = draft.deadline || null
+      if (order) {
+        await updateOrder(order.id, { details, deadline, price, deposit })
+        onSaved(order.id)
+      } else if (client) {
+        onSaved(await createOrder(client, { details, deadline, price, deposit }))
+      }
     } catch (e) {
       toast(errorText(e, t))
       setBusy(false)
@@ -396,8 +490,12 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
   return (
     <Sheet onClose={onClose}>
       <div className="sheet-body form">
-        <h2 className="serif h2">{t('order.detailsTitle')}</h2>
-        <p className="muted small">{t('order.fixNote')}</p>
+        <h2 className="serif h2">{t(order ? 'order.detailsTitle' : 'order.newTitle')}</h2>
+        {(order || prefilled) && (
+          <p className="muted small">
+            {!order && <Icon name="spark" size={14} />} {t(order ? 'order.fixNote' : 'order.prefilled')}
+          </p>
+        )}
         {DETAIL_KEYS.map((k) => (
           <label key={k} className="field">
             <span>{t(`order.f.${k}` as MessageKey)}</span>
@@ -418,13 +516,13 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
             <input inputMode="numeric" value={draft.deposit} placeholder="10000" onChange={(e) => set('deposit', digits(e.target.value))} />
           </label>
         </div>
-        <p className="muted small">{fmt(t('order.currencyNote'), { currency: money(0, order.currency).replace(/^0\s*/, '') })}</p>
+        <p className="muted small">{fmt(t('order.currencyNote'), { currency: money(0, from.currency).replace(/^0\s*/, '') })}</p>
         <label className="field">
           <span>{t('order.f.notes')}</span>
           <textarea rows={3} maxLength={1000} value={draft.notes} placeholder={t('order.ph.notes')} onChange={(e) => set('notes', e.target.value)} />
         </label>
         <button className="btn primary" onClick={() => void save()} disabled={busy}>
-          {busy ? t('common.saving') : t('order.save')}
+          {busy ? t('common.saving') : t(order ? 'order.save' : 'order.saveNew')}
         </button>
       </div>
     </Sheet>
@@ -517,13 +615,50 @@ export function OrderTracker({ order, more, onMore }: { order: ClientOrder; more
  * since the latest order with this client or the last "Not an order"; nothing is created without the
  * tailor's tap.
  */
-export function nudgeFor(messages: Message[] | null, since: string | null) {
-  if (!messages) return null
-  const lines = messages
+/** The chat's recent text since the last order (or "Not an order"), for the suggestion and the form. */
+const chatLines = (messages: Message[], since: string | null) =>
+  messages
     .filter((m) => m.kind === 'text' && !m.deleted_at && (!since || m.created_at > since))
     .slice(-30)
     .map((m) => ({ body: m.body, at: new Date(m.created_at) }))
-  return looksLikeOrder(lines)
+
+export function nudgeFor(messages: Message[] | null, since: string | null) {
+  if (!messages) return null
+  return looksLikeOrder(chatLines(messages, since))
+}
+
+/** What the new-order form starts with: what the chat already says, read by the rules (instant, no model call). */
+export function draftFrom(messages: Message[] | null, since: string | null): OrderDraft {
+  const { deadline, ...rest } = summariseByRules(chatLines(messages ?? [], since))
+  const details: Details = {}
+  for (const k of DETAIL_KEYS) if (rest[k]) details[k] = rest[k]
+  return { details, deadline: deadline ?? null }
+}
+
+/**
+ * Under a tailor's chat top bar (owner, 2026-12-08): the open orders with this client. None → nothing;
+ * one → "Kaba · Sewing · due 20 Dec"; more → "2 open orders · next due 20 Dec". Opens the client file.
+ */
+export function OpenOrdersLine({ orders, onOpen }: { orders: Order[]; onOpen: () => void }) {
+  const { t, lang } = useI18n()
+  const open = orders.filter((o) => isOpen(o.status)).sort(byDeadline)
+  if (open.length === 0) return null
+  const next = open[0]
+  const due = next.deadline ? fmt(t(open.length === 1 ? 'order.dueOn' : 'order.nextDue'), { date: shortDate(next.deadline, lang) }) : ''
+  return (
+    <button className="open-orders" onClick={onOpen}>
+      {open.length === 1 ? (
+        <>
+          <b>{next.details.what || t('order.kicker')}</b>
+          <span className={'order-chip s-' + next.status}>{statusText(t, next.status, 'tailor')}</span>
+        </>
+      ) : (
+        <b>{fmt(t('order.openCount'), { n: String(open.length) })}</b>
+      )}
+      <span className="muted">{due}</span>
+      <Icon name="back" size={16} />
+    </button>
+  )
 }
 
 export function NudgeCard({
