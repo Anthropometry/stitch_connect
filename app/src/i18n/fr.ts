@@ -484,7 +484,6 @@ export const fr: Messages = {
   'meas.needOne': 'Remplissez au moins une mesure.',
   'meas.needLabel': 'Donnez un nom à cette série.',
   'meas.check': 'Vérifiez {name} : {value} {unit} semble incorrect.',
-  'meas.unitNote': 'En {unit}. Vous pouvez changer l\'unité dans le Profil.',
   'meas.group.neck': 'Cou et épaules',
   'meas.group.torso.women': 'Poitrine et buste',
   'meas.group.torso.men': 'Poitrine et buste',

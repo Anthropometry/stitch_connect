@@ -338,6 +338,15 @@ export function ThreadPage({ id }: { id: string }) {
   const mySets = useMySets(attach && role === 'client')
   const endRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+
+  // The box grows with the text (up to the CSS max-height, then scrolls) so a long message can be read back before sending.
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [text, recording])
 
   // Which side the person is on decides the inbox role (a person can be both, P2).
   const findConv = useCallback(async (): Promise<{ r: Role; c: Conversation } | null> => {
@@ -692,12 +701,17 @@ export function ThreadPage({ id }: { id: string }) {
               <button className="icon-btn" onClick={() => setAttach(true)} aria-label={t('chat.attach')} disabled={sending}>
                 <Icon name="clip" />
               </button>
-              <input
+              <textarea
+                ref={boxRef}
+                rows={1}
                 value={text}
                 maxLength={4000}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') void sendText()
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    void sendText()
+                  }
                 }}
                 placeholder={sending ? t('chat.sending') : t('chat.write')}
                 enterKeyHint="send"

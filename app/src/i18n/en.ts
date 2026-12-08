@@ -501,7 +501,6 @@ export const en = {
   'meas.needOne': 'Fill in at least one measurement.',
   'meas.needLabel': 'Give this set a name.',
   'meas.check': 'Check {name}: {value} {unit} does not look right.',
-  'meas.unitNote': 'In {unit}. You can change the unit in Profile.',
   'meas.group.neck': 'Neck and shoulders',
   'meas.group.torso.women': 'Bust and torso',
   'meas.group.torso.men': 'Chest and torso',
