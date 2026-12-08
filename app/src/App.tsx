@@ -12,7 +12,8 @@ import { Splash, SPLASH_MS } from './features/welcome/Splash'
 import { Welcome } from './features/welcome/Welcome'
 import { NotFound } from './features/not-found/NotFound'
 import { MeasurementsPage, SetFormPage } from './features/measurements/Measurements'
-import { ClientFilePage, ClientSetPage, ClientsPage, MeasureChoicePage, WalkInPage } from './features/clients/Clients'
+import { ClientCameraPage, ClientFilePage, ClientSetPage, ClientsPage, MeasureChoicePage, WalkInPage } from './features/clients/Clients'
+import { CameraPage } from './features/camera/Camera'
 import { ToastHost } from './ui/chrome'
 
 /**
@@ -109,6 +110,11 @@ function Screens() {
           <MeasurementsPage />
         </SignedInOnly>
       </Route>
+      <Route path="/measurements/camera">
+        <SignedInBare>
+          <CameraPage />
+        </SignedInBare>
+      </Route>
       <Route path="/measurements/new">
         <SignedInBare>
           <SetFormPage />
@@ -142,6 +148,18 @@ function Screens() {
           return k ? (
             <SignedInBare>
               <MeasureChoicePage key={p.id} kind={k} id={p.id} />
+            </SignedInBare>
+          ) : (
+            <NotFound />
+          )
+        }}
+      </Route>
+      <Route path="/clients/:kind/:id/camera">
+        {(p) => {
+          const k = clientKind(p.kind, p.id)
+          return k ? (
+            <SignedInBare>
+              <ClientCameraPage key={p.id} kind={k} id={p.id} />
             </SignedInBare>
           ) : (
             <NotFound />

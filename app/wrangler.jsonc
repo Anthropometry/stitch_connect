@@ -16,7 +16,9 @@
   // Chat files (M3, AD-14): sc-private, never public, served only through /api/file (SETUP.md §6).
   "r2_buckets": [
     { "binding": "PUBLIC_BUCKET", "bucket_name": "sc-public" },
-    { "binding": "PRIVATE_BUCKET", "bucket_name": "sc-private" }
+    { "binding": "PRIVATE_BUCKET", "bucket_name": "sc-private" },
+    // M5 kept photos, face-hidden (AD-36). The owner creates the bucket first (SETUP.md §10).
+    { "binding": "RESEARCH_BUCKET", "bucket_name": "sc-research" }
   ],
   // EN↔FR chat translation (M3, AD-19), within Workers AI's free daily allowance.
   "ai": { "binding": "AI" },

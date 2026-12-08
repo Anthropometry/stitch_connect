@@ -1,0 +1,21 @@
+{
+  "base": "models/estimate-v0/1.0.0/",
+  "files": {
+    "vision_wasm_internal.js": {
+      "sha256": "63ccda62678e13d5070d638e067406717c299a6e72936979d7c6efc4ae9c272d",
+      "bytes": 336957
+    },
+    "vision_wasm_internal.wasm": {
+      "sha256": "c17c385bfc0000852dacf350f92c19a0e4bc353c2e17d96a866259bc9f68fe8e",
+      "bytes": 14936533
+    },
+    "pose_landmarker_lite.task": {
+      "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+      "bytes": 5777746
+    },
+    "blaze_face_short_range.tflite": {
+      "sha256": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
+      "bytes": 229746
+    }
+  }
+}

@@ -33,6 +33,7 @@ import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { GenderPicker, PhoneField, phoneProblem } from '../../ui/fields'
 import { Icon } from '../../ui/Icon'
 import { LegalSheet } from '../auth/LegalSheet'
+import { CameraPage } from '../camera/Camera'
 import { SetCard, SetFormPage, type MeasureTarget } from '../measurements/Measurements'
 import { DeadlineChip, draftFrom, NudgeCard, nudgeFor, OrderCard, OrderSheet, type OrderDraft } from '../orders/Orders'
 
@@ -769,17 +770,19 @@ export function MeasureChoicePage({ kind, id }: { kind: Kind; id: string }) {
         <p className="muted">
           {t(c.gender_set === 'male' ? 'clients.set.men' : 'clients.set.women')} · {t('clients.chooseHow')}
         </p>
-        <button className="hero-tile" onClick={() => toast(t('meas.soonToast'))}>
-          <span className="hero-icon">
-            <Icon name="camera" size={26} />
-          </span>
-          <span>
-            <b>{t('clients.camera')}</b>
-            <small>
-              {t('clients.cameraNote')} · {t('meas.soon')}
-            </small>
-          </span>
-        </button>
+        {c.minor ? (
+          <p className="cam-note">{t('cam.minorTailor')}</p>
+        ) : (
+          <button className="hero-tile" onClick={() => navigate(filePath(c) + '/camera')}>
+            <span className="hero-icon">
+              <Icon name="camera" size={26} />
+            </span>
+            <span>
+              <b>{t('clients.camera')}</b>
+              <small>{t('clients.cameraNote')}</small>
+            </span>
+          </button>
+        )}
         <div className="two">
           <button className="tile" onClick={() => navigate(filePath(c) + '/sets/new')}>
             <Icon name="pen" size={22} />
@@ -796,6 +799,21 @@ export function MeasureChoicePage({ kind, id }: { kind: Kind; id: string }) {
       </div>
     </div>
   )
+}
+
+/** The camera for a client standing in front of the tailor (M5). Not for walk-ins marked Under 18. */
+export function ClientCameraPage({ kind, id }: { kind: Kind; id: string }) {
+  const c = useClient(kind, id)
+  if (c === 'missing') return <Redirect to="/clients" replace />
+  if (!c)
+    return (
+      <div className="page">
+        <TopBar />
+        <Loading />
+      </div>
+    )
+  if (c.minor) return <Redirect to={filePath(c) + '/measure'} replace />
+  return <CameraPage client={targetOf(c)} />
 }
 
 /** The type-in form for a client's set (new, or one the tailor took). */

@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-46 | **Camera files are the app's own static files** (`/models/<engine>/<version>/`), with their SHA-256 hashes built into the app, instead of R2 `sc-public`. Amends the location in AD-23 and architecture §9.3; everything else in AD-23 stays | Approved (M5, 2026-12-08) |
 | AD-45 | **Push sending library:** `@block65/webcrypto-web-push` (MIT, one small dependency `uint8array-extras`, MIT) encrypts notifications in the Worker with the current standard (aes128gcm, VAPID). Owner first chose `@pushforge/builder`, then switched when it turned out to support only the older `aesgcm`, which Apple does not accept | Approved (owner, 2026-12-06) |
 | AD-44 | **Phone numbers shared by choice:** hidden by default; "Share my number" inside a conversation; tailors may show theirs on their workshop (off by default); safety tip and a daily limit on new conversations. Replaces M2 Q2 | Approved (owner, 2026-12-06) |
 | AD-43 | **Clear wording and design pass:** words say what they mean, in the user's language; screens may depart from the prototype where its design is weak (first: tailor card, shelf tabs, empty states; place and specialty names translated) | Approved (owner, 2026-12-06) |
@@ -291,6 +292,18 @@
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
 
+### AD-46: Camera files served as the app's static files (amends the location in AD-23)
+- **Context:** M5 needs the MediaPipe WebAssembly (about 15 MB, from the pinned npm package) and two model files (about 6 MB, Apache-2.0) on our own address, hash-checked (AD-23, SEC-70, audit S-13). Architecture §9.3 put them in R2 `sc-public` with a manifest there.
+- **Options:** (a) R2 `sc-public`, uploaded by a script per version, manifest in R2; (b) the app's own static files, deployed with the app, hashes in the app's code.
+- **Proposal:** (b). The files sit in `public/models/estimate-v0/<version>/`; the WebAssembly is copied from `node_modules` before each build; `src/features/camera/files.json` holds each file's SHA-256 and size and is built into the app. The app checks every file before use and hands the checked WebAssembly over from memory.
+- **Why:** the app and its camera files always ship together (no upload step to forget, no app/model mismatch); the hashes come with the app's own code rather than from the same place as the files; no extra Worker or R2 traffic. Cloudflare's 25 MiB per-file limit holds (largest file about 15 MB).
+- **Consequences:**
+  - The two model files are kept in the repository (about 6 MB); the WebAssembly is not (copied at build).
+  - The service worker does not precache them; they download on first camera use into their own cache (`camera-files`), then the camera works offline.
+  - A new engine version is a new folder and a new app release. The "download only after the user agrees" update rule of §9.3 applies to `bodym-r4` (M8), whose files are larger; it may need R2 then (decided in M8).
+  - CSP `connect-src` adds `blob:` so the checked WebAssembly can be handed over from memory.
+- **Status:** approved by the owner, 2026-12-08 ("Approve AD-46").
+
 ### AD-45: Push sending library
 - **Context:** Web Push messages must be encrypted for each device and signed by the server (spec M3 §2.4, Q2). The owner chose to have the Worker do it ("let the cloudflare workers handle the notification encryption"). The usual Node library (`web-push`) does not run on Cloudflare Workers.
 - **Options:** `@pushforge/builder` (no dependencies), `@block65/webcrypto-web-push` (one small dependency), or about 200 hand-written lines.
@@ -389,3 +402,5 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | 2026-12-02 | AD-34 (Terms/Privacy as contract), AD-35 (improvement use), AD-36 (face-hidden photos with agreement) |
 | 2026-12-02 | AD-31 (three photos), AD-32 (no population warning), AD-33 (standard size chart) |
 | 2026-12-02 | Architecture approved; proposed entries approved; AD-27 to AD-30 added (ONNX Runtime Web, `anthro-output/1`, licence, database location) |
+| 2026-12-08 | AD-46 proposed (M5): camera files as the app's static files, amending the location in AD-23 |
+| 2026-12-08 | AD-46 approved by the owner |

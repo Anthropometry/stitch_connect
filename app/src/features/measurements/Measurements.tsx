@@ -91,7 +91,7 @@ export function UnitToggle({ onSwitch }: { onSwitch?: (from: Unit, to: Unit) => 
 const dateOf = (iso: string, lang: 'en' | 'fr') =>
   new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-const groupKey = (g: Group, set: SetKind): MessageKey =>
+export const groupKey = (g: Group, set: SetKind): MessageKey =>
   g === 'torso' ? (`meas.group.torso.${set}` as MessageKey) : (`meas.group.${g}` as MessageKey)
 
 export function sourceText(m: MeasurementSet, t: (k: MessageKey) => string, takenBy?: string): string {
@@ -351,15 +351,13 @@ export function MeasurementsPage() {
           <UnitToggle />
         </div>
         <p className="muted">{t('meas.intro')}</p>
-        <button className="hero-tile" onClick={() => toast(t('meas.soonToast'))}>
+        <button className="hero-tile" onClick={() => navigate('/measurements/camera')}>
           <span className="hero-icon">
             <Icon name="camera" size={26} />
           </span>
           <span>
             <b>{t('meas.live')}</b>
-            <small>
-              {t('meas.liveNote')} · {t('meas.soon')}
-            </small>
+            <small>{t('meas.liveNote')}</small>
           </span>
         </button>
         <div className="two">
