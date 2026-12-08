@@ -118,7 +118,7 @@ Without the tick, no request carries image data during a whole capture (T-BM-07)
 - `research_photos` (id, measurement_id → set null, owner_id → set null, walk_in_id → set null, view, key, bytes, faces, created_at). RLS on, no grants to app users. Rows with neither owner nor walk-in left are deleted with their file by the daily clean-up.
 - Worker-only functions (service role): `research_photo_allowed` (a camera set the caller took, tick on, saved less than a day ago, view not yet stored), `add_research_photo`, `research_photos_to_delete`, `forget_research_photos`.
 
-### 2.2 Camera files (AD-23, location per proposed AD-46)
+### 2.2 Camera files (AD-23, location per AD-46)
 
 - `@mediapipe/tasks-vision` 1.3.0 (Apache-2.0) from npm. Its WebAssembly files are copied from `node_modules` before each build (`scripts/camera-files.mjs`); `pose_landmarker_lite.task` and `blaze_face_short_range.tflite` (from Google's MediaPipe model store, copied once) are kept in the repository. All four are the app's static files under `/models/estimate-v0/<version>/`.
 - `src/features/camera/files.json` lists every file with SHA-256 and size and is built into the app (`node scripts/camera-files.mjs --hash` after changing a file). The app checks each file before use; one changed byte → the camera refuses to load (T-BM-06 / T-SEC-70). The checked WebAssembly is handed over from memory (CSP `connect-src` adds `blob:`).
@@ -199,7 +199,7 @@ Q1–Q7 are answered in §9.
 
 | Date | Change |
 |---|---|
-| 2026-12-08 | Build: camera files as static files (§2.2, proposed AD-46); §2.1 function names and engine parameters; §2.4 limit is one photo per view per set |
+| 2026-12-08 | Build: camera files as static files (§2.2, AD-46); §2.1 function names and engine parameters; §2.4 limit is one photo per view per set |
 | 2026-12-08 | Spec revised with all owner answers; approved for one build ("plan and execute a single build") |
 | 2026-12-08 | Owner answers (§9) |
 | 2026-12-08 | First draft |
