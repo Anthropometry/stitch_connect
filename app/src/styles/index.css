@@ -258,3 +258,17 @@
 .sf .nudge-dismiss { align-self: flex-end; padding: 0 8px 6px; }
 /* Smallest phones (320px): four tabs fit (the prototype's 84px minimum needs 360px); the unit switch goes under the title. */
 @media (max-width: 359px) { .sf .tab { min-width: 0; flex: 1 1 0; } .sf .title-row { flex-wrap: wrap; } }
+/* M5 camera. The back camera (tailor) is not mirrored; photos are shown from memory as canvases. */
+.sf .cam-video.back { transform: none; }
+.sf .cam-shot canvas { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; }
+.sf .cam-shot.mirror canvas { transform: scaleX(-1); }
+.sf .cam-reject { position: absolute; inset: 70px 22px 180px; z-index: 1; display: grid; place-items: center; }
+.sf .cam-reject .cam-shot { width: min(100%, 300px); }
+.sf .cam-reject .cam-shot canvas { aspect-ratio: auto; max-height: 100%; }
+.sf .cam-level { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; background: #2f7d4f; }
+.sf .cam-level.lean { background: #b7791f; }
+.sf .cam-reasons { margin: 0; padding: 0 0 0 18px; text-align: left; font-size: 14px; line-height: 1.45; }
+.sf .cam-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f3ead9; color: var(--ink); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
+.sf .cam-note p { margin: 0; }
+.sf .cam-adult { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--teal2); }
+.sf .value-row .edited { color: var(--teal2); font-weight: 700; }

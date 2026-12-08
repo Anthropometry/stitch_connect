@@ -110,20 +110,19 @@ Without the tick, no request carries image data during a whole capture (T-BM-07)
   - `result jsonb`: the `anthro-output/1` object for camera sets (null otherwise), at most 32 KB;
   - `capture jsonb`: height kind, weight kind, the phone angles per view (or unknown), at most 4 KB;
   - `keep_photos_at timestamptz`, `keep_photos_version text`: the Keep my photos agreement for this set.
-- `save_camera_measurement(p_client, p_walk_in, p_label, p_height, p_weight, p_values, p_result, p_capture, p_keep_photos)`:
+- `save_camera_measurement(p_client, p_walk_in, p_label, p_height, p_weight, p_values, p_engine, p_engine_version, p_result, p_capture, p_keep_photos)`:
   - the client for themselves (both ids null), or a tailor for their client or walk-in (`is_client_of`, own walk-in);
   - refused for a minor walk-in;
-  - checks height 100–230, weight 20–250 or none, `result.schema = 'anthro-output/1'`, `result.engine` known, the values with `clean_values`, sizes;
-  - `source = 'camera'`, `engine_id`, `engine_version` from the result.
+  - checks height 100–230, weight 20–250 or none, `result.schema = 'anthro-output/1'` with a `measurements` object, the engine known (`estimate-v0`, `bodym-r4`), the values with `clean_values`, sizes;
+  - `source = 'camera'`, `engine_id`, `engine_version` as given.
 - `research_photos` (id, measurement_id → set null, owner_id → set null, walk_in_id → set null, view, key, bytes, faces, created_at). RLS on, no grants to app users. Rows with neither owner nor walk-in left are deleted with their file by the daily clean-up.
-- Worker-only functions (service role): `research_photo_target`, `add_research_photo`, `research_photos_to_delete`.
+- Worker-only functions (service role): `research_photo_allowed` (a camera set the caller took, tick on, saved less than a day ago, view not yet stored), `add_research_photo`, `research_photos_to_delete`, `forget_research_photos`.
 
-### 2.2 Camera files (AD-23)
+### 2.2 Camera files (AD-23, location per proposed AD-46)
 
-- `@mediapipe/tasks-vision` (Apache-2.0) from npm; its WebAssembly files, `pose_landmarker_lite.task` and `blaze_face_short_range.tflite` (from Google's MediaPipe model store, copied once) are put in R2 `sc-public` under `models/estimate-v0/<version>/` and served at `/media/models/…`.
-- `models/estimate-v0/<version>/manifest.json` lists every file with SHA-256 and size. The app checks each file before use; one changed byte → the camera refuses to load (T-BM-06 / T-SEC-70).
-- The files are cached by the service worker on first use (own cache, not precached), so the first app load stays within budget.
-- A script uploads the files and the manifest (`npm run models:upload`; `--local` for development).
+- `@mediapipe/tasks-vision` 1.3.0 (Apache-2.0) from npm. Its WebAssembly files are copied from `node_modules` before each build (`scripts/camera-files.mjs`); `pose_landmarker_lite.task` and `blaze_face_short_range.tflite` (from Google's MediaPipe model store, copied once) are kept in the repository. All four are the app's static files under `/models/estimate-v0/<version>/`.
+- `src/features/camera/files.json` lists every file with SHA-256 and size and is built into the app (`node scripts/camera-files.mjs --hash` after changing a file). The app checks each file before use; one changed byte → the camera refuses to load (T-BM-06 / T-SEC-70). The checked WebAssembly is handed over from memory (CSP `connect-src` adds `blob:`).
+- The files are cached by the service worker on first use (own cache `camera-files`, not precached), so the first app load stays within budget.
 
 ### 2.3 Engine slot (AD-21)
 
@@ -132,15 +131,14 @@ Without the tick, no request carries image data during a whole capture (T-BM-07)
 
 ### 2.4 Worker routes
 
-- `POST /api/research-photos?m=<set>&view=<front|side|back>`: signed in; the set is a camera set the caller saved with the tick on; view not yet stored; JPEG by its first bytes; at most 4 MB; rate limit. 503 until `sc-research` is bound.
+- `POST /api/research-photos?m=<set>&view=<front|side|back>`: signed in; the set is a camera set the caller saved with the tick on; view not yet stored (so at most three photos per set, within a day of saving); JPEG by its first bytes; at most 4 MB. 503 until `sc-research` is bound.
 
 ---
 
 ## 3. Owner setup
 
 1. Create the private R2 bucket `sc-research` and bind it as `RESEARCH_BUCKET` (wrangler config is in the PR).
-2. Run `npm run models:upload` once per engine version (uploads the camera files to `sc-public`).
-3. Give the model team read access to `sc-research` with a separate R2 token (AD-36).
+2. Give the model team read access to `sc-research` with a separate R2 token (AD-36).
 
 ---
 
@@ -201,6 +199,7 @@ Q1–Q7 are answered in §9.
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Build: camera files as static files (§2.2, proposed AD-46); §2.1 function names and engine parameters; §2.4 limit is one photo per view per set |
 | 2026-12-08 | Spec revised with all owner answers; approved for one build ("plan and execute a single build") |
 | 2026-12-08 | Owner answers (§9) |
 | 2026-12-08 | First draft |

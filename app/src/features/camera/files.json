@@ -1,0 +1,9 @@
+{
+  "base": "models/estimate-v0/1.0.0/",
+  "files": {
+    "vision_wasm_internal.js": { "sha256": "", "bytes": 0 },
+    "vision_wasm_internal.wasm": { "sha256": "", "bytes": 0 },
+    "pose_landmarker_lite.task": { "sha256": "", "bytes": 0 },
+    "blaze_face_short_range.tflite": { "sha256": "", "bytes": 0 }
+  }
+}

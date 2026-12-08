@@ -206,9 +206,16 @@ The migration `m4b_clients_orders` is already pushed. One step tells clients whe
 
 The Worker ignores updates that do not change the status, and reads the order again from the database before it sends anything. The order summary uses the Workers AI binding that translation already uses: nothing to set up.
 
-## 10. Later milestones
+## 10. M5: camera measurement
+
+1. **R2 bucket `sc-research`** (Keep my photos, AD-36): create it the same way as `sc-public` in §5 (Western Europe, Standard, public access off, no custom domain, no Public Development URL). Tell Claude "bucket created"; Claude then binds it in `app/wrangler.jsonc` as `RESEARCH_BUCKET`. Until then the camera works and saves sets, but no photos are kept (the upload answers 503).
+2. **Camera files:** nothing to upload. They ship with the app (proposed AD-46). The build copies MediaPipe's WebAssembly from the installed package; the two model files are in `app/public/models/estimate-v0/1.0.0/`.
+3. Say **"approve db push"** for `m5_camera`. Claude then runs the push.
+4. Later (AD-36): give the model team read access to `sc-research` with a separate R2 token. Not needed for M5 to work.
+
+## 11. Later milestones
 
 | When | What |
 |---|---|
-| M5–M6 | R2 buckets `sc-research`, `sc-backup` |
+| M6 | R2 bucket `sc-backup` |
 | M7 | Own domain; dedicated WhatsApp business SIM; Meta business verification |

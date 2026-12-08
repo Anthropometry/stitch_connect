@@ -8,3 +8,5 @@ coverage/
 *.tsbuildinfo
 supabase/.temp/
 supabase/.branches/
+# M5: copied from node_modules by scripts/camera-files.mjs (the model files are kept)
+public/models/**/vision_wasm_internal.*

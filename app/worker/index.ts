@@ -18,6 +18,8 @@ import * as chats from './routes/chat'
 import * as files from './routes/media'
 import * as pushes from './routes/push'
 import * as orderRoutes from './routes/orders'
+import * as researchRoutes from './routes/research'
+import { supabaseResearch } from './lib/research'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
@@ -25,6 +27,8 @@ export interface Env extends SecretsEnv {
   PUBLIC_BUCKET?: R2Bucket
   /** R2 bucket sc-private (M3): chat photos, PDFs and voice notes, served only to participants. */
   PRIVATE_BUCKET?: R2Bucket
+  /** R2 bucket sc-research (M5): face-hidden photos kept with agreement (AD-36). Never served. */
+  RESEARCH_BUCKET?: R2Bucket
   /** Workers AI (M3): EN↔FR translation (AD-19); M4b: order summary (AD-18). */
   AI?: AiBinding
   /** M3b: public push key (VAPID), given to the app. */
@@ -45,6 +49,7 @@ interface Ctx {
   chat: chats.Chat | null
   push: pushes.Push | null
   orders: orderRoutes.Orders | null
+  research: researchRoutes.Research | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -118,6 +123,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
     POST: needs((_d, c, b) => (c.push ? pushes.send(c.push, c.request, b, c.wait) : json(503, { error: 'not_configured' }))),
   },
   // M4b: fill an order's details from the client's recent messages (spec §1.8).
+  '/api/research-photos': {
+    // M5: the face-hidden JPEG as the body (not JSON); limits in routes/research.ts.
+    POST: needs((d, c) => (c.research ? researchRoutes.researchPhoto(d, c.research, c.request, c.url) : json(503, { error: 'not_configured' })), false),
+  },
   '/api/orders/summarise': {
     POST: needs((d, c, b) => (c.orders ? orderRoutes.summarise(d, c.orders, c.request, b) : json(503, { error: 'not_configured' }))),
   },
@@ -132,11 +141,12 @@ export async function handleApi(
   chat: chats.Chat | null = null,
   push: pushes.Push | null = null,
   orders: orderRoutes.Orders | null = null,
+  research: researchRoutes.Research | null = null,
 ): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
   // Uploads have their own, larger limit (checked while reading).
-  if (url.pathname !== '/api/upload' && isTooLarge(request)) return json(413, { error: 'too_large' })
+  if (url.pathname !== '/api/upload' && url.pathname !== '/api/research-photos' && isTooLarge(request)) return json(413, { error: 'too_large' })
 
   const route = ROUTES[url.pathname]
   if (!route) return json(404, { error: 'not_found' })
@@ -145,7 +155,7 @@ export async function handleApi(
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, media, chat, push, orders, wait })
+    return await handler({ request, url, env, deps, media, chat, push, orders, research, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
@@ -199,6 +209,15 @@ function ordersFor(env: Env): orderRoutes.Orders | null {
   return { store: supabaseOrders(admin), summarise: env.AI ? workersAiSummariser(env.AI) : null }
 }
 
+/** Face-hidden photo storage, or null until the server key is set; 503 until sc-research is bound. */
+function researchFor(env: Env): researchRoutes.Research | null {
+  if (!env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return { bucket: (env.RESEARCH_BUCKET as unknown as researchRoutes.Research['bucket']) ?? null, store: supabaseResearch(admin) }
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
@@ -208,7 +227,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)
-    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env))
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env), researchFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(_event, env, ctx): Promise<void> {
@@ -216,5 +235,7 @@ export default {
     if (deps) ctx.waitUntil(auth.daily(deps))
     const media = mediaFor(env)
     if (media) ctx.waitUntil(files.cleanFiles(media))
+    const research = researchFor(env)
+    if (research) ctx.waitUntil(researchRoutes.cleanResearch(research))
   },
 } satisfies ExportedHandler<Env>

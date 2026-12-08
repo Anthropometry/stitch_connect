@@ -1,0 +1,67 @@
+/**
+ * M5 camera data (spec §2.1, §2.4): saving a camera set through the database function (which checks the
+ * person, the limits and the result), and sending face-hidden photos to the Worker. Photos go nowhere
+ * else, and only as a FaceHidden (SEC-100).
+ */
+import type { FaceHidden } from '../features/camera/faceHide'
+import { ApiError } from './api'
+import type { Values } from './measureCatalogue'
+import { supabase } from './supabase'
+
+export interface CameraSave {
+  /** Null: the client measures themselves. Otherwise the tailor's client or walk-in. */
+  client: { kind: 'app' | 'walk'; id: string } | null
+  label: string
+  height: number
+  weight: number | null
+  values: Values
+  engine: 'estimate-v0' | 'bodym-r4'
+  engineVersion: string
+  result: object
+  capture: object
+  /** The Keep my photos agreement's version, or null when not ticked. */
+  keepPhotos: string | null
+}
+
+export async function saveCameraSet(s: CameraSave): Promise<string> {
+  const { data, error } = await supabase.rpc('save_camera_measurement', {
+    p_client: s.client?.kind === 'app' ? s.client.id : null,
+    p_walk_in: s.client?.kind === 'walk' ? s.client.id : null,
+    p_label: s.label,
+    p_height: s.height,
+    p_weight: s.weight,
+    p_values: s.values,
+    p_engine: s.engine,
+    p_engine_version: s.engineVersion,
+    p_result: s.result,
+    p_capture: s.capture,
+    p_keep_photos: s.keepPhotos,
+  })
+  if (error) {
+    const m = error.message ?? ''
+    if (/adults only/.test(m)) throw new ApiError('adults_only')
+    if (/too many sets/.test(m)) throw new ApiError('too_many_sets')
+    if (/out of range/.test(m)) throw new ApiError('out_of_range')
+    if (/no values/.test(m)) throw new ApiError('no_values')
+    throw new ApiError('server_error')
+  }
+  return data as string
+}
+
+/** Sends one face-hidden photo of a camera set saved with Keep my photos. */
+export async function uploadResearchPhoto(setId: string, view: 'front' | 'side' | 'back', photo: FaceHidden, accessToken: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`/api/research-photos?m=${encodeURIComponent(setId)}&view=${view}&faces=${photo.faces}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'image/jpeg' },
+      body: photo.blob,
+    })
+  } catch {
+    throw new ApiError('network')
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null
+    throw new ApiError(data?.error || 'server_error')
+  }
+}

@@ -16,7 +16,8 @@ export const CONTENT_SECURITY_POLICY = [
   // Voice notes play from memory after a signed-in download (M3).
   "media-src 'self' blob:",
   "font-src 'self'",
-  `connect-src 'self' https://${SUPABASE_HOST} wss://${SUPABASE_HOST}`,
+  // blob: the camera's WebAssembly is checked in memory, then handed to MediaPipe as a blob address (M5).
+  `connect-src 'self' blob: https://${SUPABASE_HOST} wss://${SUPABASE_HOST}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
