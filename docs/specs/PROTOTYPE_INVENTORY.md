@@ -75,7 +75,7 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 - [ ] Photos as image bubbles; PDFs as file chips with size and "tap to open".
 - [x] Attach sheet "Send something": client's saved measurements list, "Photo or PDF" (measurements: M4a).
 - [x] Measurement card inside chat; "Measurements (removed)" after un-share (M4a). Owner change: "Edited" marks with old → new values for the tailor (M4 Q6).
-- [ ] Client's order tracker at the top of the thread (see §7).
+- [x] Client's order tracker at the top of the thread (see §7) (M4b).
 
 ## 6. Measurements (M4, camera M5)
 
@@ -89,13 +89,13 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 ## 7. Tailor's clients and orders (M4)
 
-- [ ] Clients tab: title, "Add client", Open orders / All with counts, search when more than five clients, cards with avatar, name, Walk-in/Virtual tag, order summary, asked-about piece thumbnail, deadline chip, measurement count; empty states.
-- [ ] Deadline chip: "Due [date] · in N days / today / tomorrow / N days ago", amber when ≤ 3 days, red when late.
-- [ ] Walk-in form: "Show this to your client" consent box, client name, phone (optional, with hint), Woman/Man, required consent box, optional anonymous-use box, "Agree and take measurements". Owner change: invites and claim review (F20).
-- [ ] Measure choice: camera, type in, upload; toasts "Saved to [name]'s file".
-- [ ] Client file: avatar, name, tag, phone, sizes, "writes in …", Message (not for walk-ins), Call, asked-about piece, order card, measurements with "+ Add" and empty card "Take measurements".
-- [ ] Order card: "Update progress" New / Sewing / Ready / Delivered ("Progress updated"), details grid (deadline, what to make, occasion, fabric, colours, style and fit, size, budget, your notes), "What they asked for" list, Edit sheet ("Fix anything the app read wrong…", "Order details saved"). Owner change: multiple orders, price agreed, deposit, reference image (F21); automatic summary label (F22).
-- [ ] Client's tracker: "Your order · [garments]", status words (Order received, Being sewn, Ready for pickup, Delivered), four steps, deadline chip.
+- [x] Clients tab (M4b): title, "Add client", Open orders / All with counts, search (owner change: always visible, D7), cards with avatar, name, Walk-in/Virtual tag, order summary, asked-about piece thumbnail, deadline chip, measurement count; empty states.
+- [ ] Deadline chip: "Due [date] · in N days / today / tomorrow / N days ago", amber when ≤ 3 days, red when late. M4b: "Due [date] · in N days" seen in the browser; amber and red not yet checked.
+- [x] Walk-in form: "Show this to your client" consent box, client name, phone (optional, with hint), Woman/Man, required consent box, optional anonymous-use box, "Agree and take measurements" (M4b). Owner changes: no anonymous-use box (D6); invites (F20); Under 18 with the parent's name and phone (Q10). The claim review waits for the WhatsApp check (Q7).
+- [x] Measure choice: camera ("Coming soon", Q8), type in, upload; toasts "Saved to [name]'s file" (M4b; the toast is in the code, the save was seen).
+- [x] Client file (M4b): avatar, name, tag, phone, sizes, "writes in …", Message (not for walk-ins), Call, asked-about piece, order card, measurements with "+ Add" and empty card "Take measurements".
+- [x] Order card (M4b): "Update progress" New / Sewing / Ready / Delivered ("Progress updated"), details grid (deadline, what to make, occasion, fabric, colours, style and fit, size, budget, your notes), "What they asked for" list, Edit sheet ("Fix anything the app read wrong…", "Order details saved"). Owner change: multiple orders, price agreed, deposit, reference image (F21); automatic summary label (F22).
+- [x] Client's tracker (M4b): "Your order · [garments]", status words (Order received, Being sewn, Ready for pickup, Delivered), four steps, deadline chip. Owner change: price agreed, deposit and balance shown to the client (Q5); live updates.
 
 ## 8. App frame (M2 onward)
 
@@ -111,6 +111,7 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | M4b items ticked after a browser check on the local Worker with a test tailor and two test clients (English and French), 375 px and wider |
 | 2026-12-06 | M4a items ticked after a two-account browser check on the local Worker (client and tailor, 1024 px and 375 px) |
 | 2026-12-06 | M2 items ticked after browser checks on the local Worker (visitor, test client, test tailor; 320–1280 px) |
 | 2026-12-05 | First version, from a full read of the prototype after the owner's request |

@@ -5,7 +5,7 @@
 import type { Deps } from '../lib/deps'
 import { safeEqual } from '../lib/crypto'
 import { json } from '../lib/http'
-import { noticeFor, type PushStore, type Sender, subscriptionOf } from '../lib/push'
+import { type Notice, noticeFor, noticeForOrder, type PushStore, type Sender, subscriptionOf } from '../lib/push'
 import { signedInUser } from './auth'
 
 export interface Push {
@@ -39,31 +39,53 @@ export async function unsubscribe(deps: Deps, push: Push, request: Request, b: R
 }
 
 /**
- * POST /api/push/send: called by the Supabase database webhook on each new message, with the
- * shared secret in `x-webhook-secret`. The message is read again from the database (the webhook's
- * copy is not trusted). Answers at once; sending continues in the background.
+ * POST /api/push/send: called by the Supabase database webhooks, with the shared secret in
+ * `x-webhook-secret`: on each new message (M3b), and on each order update (M4b, told only when the
+ * status changed). What to say is read again from the database (the webhook's copy is not trusted).
+ * Answers at once; sending continues in the background.
  */
 export async function send(push: Push, request: Request, b: Record<string, unknown>, wait: (p: Promise<unknown>) => void): Promise<Response> {
   const given = request.headers.get('x-webhook-secret') ?? ''
   if (!push.webhookSecret || !given || !safeEqual(given, push.webhookSecret)) return json(401, { error: 'unauthorized' })
   const record = (b.record && typeof b.record === 'object' ? b.record : {}) as Record<string, unknown>
+  const old = (b.old_record && typeof b.old_record === 'object' ? b.old_record : {}) as Record<string, unknown>
   const id = typeof record.id === 'string' ? record.id : ''
-  if (b.type !== 'INSERT' || b.table !== 'messages' || !UUID.test(id)) return json(400, { error: 'bad_request' })
-  if (!push.send) return json(202, { sent: 0 })
-  wait(deliver(push, id).catch(() => {}))
-  return json(202, { ok: true })
+  if (!UUID.test(id)) return json(400, { error: 'bad_request' })
+  if (b.type === 'INSERT' && b.table === 'messages') {
+    if (!push.send) return json(202, { sent: 0 })
+    wait(deliver(push, id).catch(() => {}))
+    return json(202, { ok: true })
+  }
+  if (b.type === 'UPDATE' && b.table === 'orders') {
+    if (typeof record.status !== 'string' || record.status === old.status) return json(202, { sent: 0 })
+    if (!push.send) return json(202, { sent: 0 })
+    wait(deliverOrder(push, id).catch(() => {}))
+    return json(202, { ok: true })
+  }
+  return json(400, { error: 'bad_request' })
+}
+
+/** M4b: tells the client that their order's status changed (P13). */
+export async function deliverOrder(push: Push, orderId: string): Promise<number> {
+  if (!push.send) return 0
+  const target = await push.store.orderTarget(orderId)
+  if (!target) return 0
+  return sendAll(push, target.recipient, noticeForOrder(target), orderId.replace(/-/g, ''))
 }
 
 /** Sends to every device of the other person; forgets devices the push service no longer knows. */
 export async function deliver(push: Push, messageId: string): Promise<number> {
-  const send = push.send
-  if (!send) return 0
+  if (!push.send) return 0
   const target = await push.store.target(messageId)
   if (!target) return 0
-  const devices = await push.store.subscriptions(target.recipient)
+  return sendAll(push, target.recipient, noticeFor(target), target.conversationId.replace(/-/g, ''))
+}
+
+async function sendAll(push: Push, recipient: string, notice: Notice, topic: string): Promise<number> {
+  const send = push.send
+  if (!send) return 0
+  const devices = await push.store.subscriptions(recipient)
   if (!devices.length) return 0
-  const notice = noticeFor(target)
-  const topic = target.conversationId.replace(/-/g, '')
   let sent = 0
   await Promise.all(
     devices.map(async (d) => {

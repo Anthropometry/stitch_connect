@@ -30,12 +30,26 @@ import {
 } from '../../lib/chat'
 import { enablePush, markPushAsked, pushAsked, pushState, type PushState } from '../../lib/push'
 import { activeRole, useSession } from '../../lib/session'
-import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
+import { Avatar, EmptyState, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
 import { NotFound } from '../not-found/NotFound'
 import { ChatSetCard, useMySets } from '../measurements/Measurements'
 import { onMeasurementChanges, sendSet } from '../../lib/measurements'
+import {
+  clientOrders,
+  createOrder,
+  fetchOrders,
+  firstOrder,
+  isOpen,
+  nudgeDismissedAt,
+  onOrderChanges,
+  setReference,
+  type ClientOrder,
+  type Order,
+  type Status,
+} from '../../lib/orders'
+import { InviteCards, NudgeCard, nudgeFor, OrderTracker, statusText } from '../orders/Orders'
 
 /**
  * Messages (M3a): inbox and thread ported from the prototype (Inbox, Thread, TextBubble, FileBubble,
@@ -113,7 +127,31 @@ export function Inbox() {
   const [query, setQuery] = useState('')
   const [inText, setInText] = useState<{ q: string; ids: Set<string> } | null>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const [chips, setChips] = useState<Map<string, Status>>(new Map())
   const term = query.trim()
+
+  // The order-status chip on each row (inventory §5): the order shown first for that person.
+  useEffect(() => {
+    let live = true
+    const load = () =>
+      (role === 'tailor'
+        ? fetchOrders().then((l) => l.filter((o) => o.client_id).map((o) => ({ who: o.client_id!, status: o.status, deadline: o.deadline, created_at: o.created_at })))
+        : clientOrders().then((l) => l.map((o) => ({ who: o.tailor_id, status: o.status, deadline: o.deadline, created_at: o.created_at })))
+      )
+        .then((list) => {
+          if (!live) return
+          const by = new Map<string, typeof list>()
+          for (const o of list) by.set(o.who, [...(by.get(o.who) ?? []), o])
+          setChips(new Map([...by].map(([who, l]) => [who, firstOrder(l)!.status])))
+        })
+        .catch(() => {})
+    void load()
+    const stop = role === 'tailor' ? onOrderChanges(() => void load()) : onChatChanges({ conversation: () => void load() })
+    return () => {
+      live = false
+      stop()
+    }
+  }, [role])
 
   useEffect(() => {
     let live = true
@@ -183,10 +221,29 @@ export function Inbox() {
           </label>
         )}
       </div>
+      {role === 'client' && !showArchived && (
+        <div className="pad">
+          <InviteCards />
+        </div>
+      )}
       {list === null ? (
         <Loading />
       ) : list.length === 0 ? (
-        <p className="muted pad">{t(role === 'tailor' ? 'chat.empty.tailor' : 'chat.empty.client')}</p>
+        role === 'tailor' ? (
+          <EmptyState
+            icon="inbox"
+            title={t('chat.emptyTitle.tailor')}
+            text={t('chat.empty.tailor')}
+            action={{ label: t('chat.emptyAction.tailor'), onClick: () => navigate('/workshop') }}
+          />
+        ) : (
+          <EmptyState
+            icon="chat"
+            title={t('chat.emptyTitle.client')}
+            text={t('chat.empty.client')}
+            action={{ label: t('chat.emptyAction.client'), icon: 'search', onClick: () => navigate('/tailors') }}
+          />
+        )
       ) : (
         <div className="list pad">
           {shown.map((c) => (
@@ -200,6 +257,9 @@ export function Inbox() {
               <span className="row-text">
                 <b>{c.other_deleted ? t('chat.deletedUser') : titleOf(c)}</b>
                 <Preview c={c} />
+                {c.other_id && chips.has(c.other_id) && (
+                  <span className={'order-chip s-' + chips.get(c.other_id)}>{statusText(t, chips.get(c.other_id)!, role)}</span>
+                )}
               </span>
               <span className="row-meta">
                 <small className="muted">{dates.short(c.last_at)}</small>
@@ -207,7 +267,7 @@ export function Inbox() {
               </span>
             </button>
           ))}
-          {searching && shown.length === 0 && <p className="muted">{fmt(t('chat.noFound'), { q: term })}</p>}
+          {searching && shown.length === 0 && <EmptyState compact icon="search" title={fmt(t('chat.noFound'), { q: term })} />}
           {!searching && !showArchived && archivedCount > 0 && (
             <button className="link center" onClick={() => setShowArchived(true)}>
               {fmt(t('chat.archived'), { n: archivedCount })}
@@ -269,6 +329,12 @@ export function ThreadPage({ id }: { id: string }) {
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null)
   const [pdf, setPdf] = useState<Message | null>(null)
   const [measVersion, setMeasVersion] = useState(0)
+  // M4b: the client's orders with this tailor; the tailor's with this client and the nudge.
+  const [myOrders, setMyOrders] = useState<ClientOrder[]>([])
+  const [tailorOrders, setTailorOrders] = useState<Order[]>([])
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const [orderList, setOrderList] = useState(false)
+  const [orderVersion, setOrderVersion] = useState(0)
   const mySets = useMySets(attach && role === 'client')
   const endRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -319,15 +385,40 @@ export function ThreadPage({ id }: { id: string }) {
       conversation: () => {
         void loadConv().catch(() => {})
         setMeasVersion((v) => v + 1)
+        setOrderVersion((v) => v + 1)
       },
     })
     const stopMeas = onMeasurementChanges(() => setMeasVersion((v) => v + 1))
+    const stopOrders = onOrderChanges(() => setOrderVersion((v) => v + 1))
     return () => {
       live = false
       stop()
       stopMeas()
+      stopOrders()
     }
   }, [id, me.id, findConv, loadConv, t])
+
+  // Orders between the two (M4b): the client's tracker; the tailor's nudge and "Use for this order".
+  const otherId = conv && conv !== 'missing' ? conv.other_id : null
+  useEffect(() => {
+    if (!role || !otherId) return
+    let live = true
+    if (role === 'client')
+      clientOrders()
+        .then((l) => live && setMyOrders(l.filter((o) => o.tailor_id === otherId)))
+        .catch(() => {})
+    else
+      Promise.all([fetchOrders(), nudgeDismissedAt(id)])
+        .then(([l, d]) => {
+          if (!live) return
+          setTailorOrders(l.filter((o) => o.client_id === otherId))
+          setDismissed(d)
+        })
+        .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [role, otherId, id, orderVersion])
 
   // "Ask about this piece": the piece and a ready first message (prototype, plus Materials, D8).
   useEffect(() => {
@@ -389,6 +480,16 @@ export function ThreadPage({ id }: { id: string }) {
 
   const otherName = conv.other_deleted ? t('chat.deletedUser') : titleOf(conv)
   const otherFirst = first(conv.other_name || otherName)
+  const openOrders = role === 'client' ? myOrders.filter((o) => isOpen(o.status)) : []
+  const tracked = role === 'client' ? firstOrder(myOrders) : null
+  const latestOrder = tailorOrders.map((o) => o.created_at).sort().at(-1) ?? null
+  const hint = role === 'tailor' && !conv.other_deleted ? nudgeFor(messages, [latestOrder, dismissed].filter(Boolean).sort().at(-1) ?? null) : null
+  // Orders a chat photo can be used for (FB-C6): open ones the person can see.
+  const usable: { id: string; what: string }[] =
+    role === 'tailor'
+      ? tailorOrders.filter((o) => isOpen(o.status)).map((o) => ({ id: o.id, what: o.details.what ?? '' }))
+      : openOrders.map((o) => ({ id: o.id, what: o.what }))
+  const canAct = (m: Message) => canDelete(m, me.id) || (m.kind === 'photo' && !m.deleted_at && usable.length > 0)
 
   const run = async (fn: () => Promise<unknown>) => {
     setSending(true)
@@ -454,6 +555,26 @@ export function ThreadPage({ id }: { id: string }) {
           </span>
         }
       />
+      {role === 'client' && tracked && (
+        <OrderTracker order={tracked} more={openOrders.length - (isOpen(tracked.status) ? 1 : 0)} onMore={() => setOrderList(true)} />
+      )}
+      {role === 'tailor' && hint && otherId && (
+        <div className="pad-x">
+          <NudgeCard
+            hint={hint}
+            conversationId={id}
+            onCreate={() =>
+              void run(async () => {
+                // The client file runs the summary when it opens (newest open order), so no wait here.
+                await createOrder({ kind: 'app', id: otherId }, { what: hint.what }, hint.deadline ?? null)
+                toast(t('order.createdToast'))
+                navigate(`/clients/app/${otherId}`)
+              })
+            }
+            onDismissed={() => setOrderVersion((v) => v + 1)}
+          />
+        </div>
+      )}
       {!conv.other_deleted && conv.other_lang !== me.chat_language && (
         <p className="lang-banner">
           <Icon name="globe" size={14} />{' '}
@@ -489,7 +610,7 @@ export function ThreadPage({ id }: { id: string }) {
               <div
                 className={'msg' + (mine ? ' mine' : '')}
                 onContextMenu={(e) => {
-                  if (!deletable) return
+                  if (!canAct(m)) return
                   e.preventDefault()
                   setActing(m)
                 }}
@@ -535,8 +656,8 @@ export function ThreadPage({ id }: { id: string }) {
                 )}
                 <small>
                   {dates.time(m.created_at)}
-                  {deletable && (
-                    <button className="msg-more" onClick={() => setActing(m)} aria-label={t('chat.deleteForAll')}>
+                  {canAct(m) && (
+                    <button className="msg-more" onClick={() => setActing(m)} aria-label={deletable ? t('chat.deleteForAll') : t('order.useForOrder')}>
                       <Icon name="more" size={14} />
                     </button>
                   )}
@@ -637,6 +758,11 @@ export function ThreadPage({ id }: { id: string }) {
         <Sheet onClose={() => setOptions(false)}>
           <div className="sheet-body">
             <h2 className="serif h2">{otherName}</h2>
+            {role === 'tailor' && otherId && (
+              <button className="btn ghost" onClick={() => navigate(`/clients/app/${otherId}`)}>
+                <Icon name="people" size={18} /> {t('clients.openFile')}
+              </button>
+            )}
             {!conv.other_deleted &&
               (conv.i_shared ? (
                 <>
@@ -715,6 +841,29 @@ export function ThreadPage({ id }: { id: string }) {
       {acting && (
         <Sheet onClose={() => setActing(null)}>
           <div className="sheet-body">
+            {acting.kind === 'photo' && !acting.deleted_at && usable.length > 0 && (
+              <>
+                <h2 className="serif h2">{t('order.useForOrder')}</h2>
+                {usable.map((o) => (
+                  <button
+                    key={o.id}
+                    className="btn ghost"
+                    disabled={sending}
+                    onClick={() =>
+                      void run(async () => {
+                        await setReference(o.id, { message: acting.id }, true)
+                        setActing(null)
+                        toast(t('order.pictureToast'))
+                      })
+                    }
+                  >
+                    <Icon name="pin" size={18} /> {o.what ? fmt(t('order.useFor'), { what: o.what }) : t('order.useForOrder')}
+                  </button>
+                ))}
+              </>
+            )}
+            {canDelete(acting, me.id) && (
+              <>
             <h2 className="serif h2">{t('chat.deleteForAll')}</h2>
             <p className="muted">{fmt(t('chat.deleteConfirm'), { name: otherFirst })}</p>
             <button
@@ -731,6 +880,8 @@ export function ThreadPage({ id }: { id: string }) {
             >
               <Icon name="trash" size={18} /> {t('chat.deleteForAll')}
             </button>
+              </>
+            )}
             <button className="btn ghost" onClick={() => setActing(null)}>
               {t('common.cancel')}
             </button>
@@ -738,6 +889,19 @@ export function ThreadPage({ id }: { id: string }) {
         </Sheet>
       )}
 
+      {orderList && (
+        <Sheet onClose={() => setOrderList(false)}>
+          <div className="sheet-body">
+            <h2 className="serif h2">{t('order.yourOrders')}</h2>
+            {myOrders.map((o) => (
+              <OrderTracker key={o.id} order={o} />
+            ))}
+            <button className="btn ghost" onClick={() => setOrderList(false)}>
+              {t('common.close')}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {viewing && <ImageViewer photos={[{ src: viewing.src, label: '' }]} title={viewing.title} onClose={() => setViewing(null)} />}
       {pdf && <PdfSheet m={pdf} onClose={() => setPdf(null)} />}
     </div>

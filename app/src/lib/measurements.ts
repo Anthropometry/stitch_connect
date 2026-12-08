@@ -66,6 +66,21 @@ export async function fetchSets(ids: string[]): Promise<MeasurementSet[]> {
   return ((data ?? []) as unknown as Row[]).map(toSet)
 }
 
+/**
+ * The sets a tailor sees in a client's file (§1.5): an in-app client's sets shared with them or taken
+ * by them, and the sets of the walk-in records behind the file. RLS decides what comes back.
+ */
+export async function fetchClientSets(ownerId: string | null, walkIns: string[]): Promise<MeasurementSet[]> {
+  const ids = walkIns.filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+  const parts = [ownerId && /^[0-9a-f-]{36}$/i.test(ownerId) ? `owner_id.eq.${ownerId}` : '', ids.length ? `walk_in_id.in.(${ids.join(',')})` : '']
+    .filter(Boolean)
+    .join(',')
+  if (!parts) return []
+  const { data, error } = await supabase.from('measurements').select(COLUMNS).or(parts).order('created_at', { ascending: false })
+  fail(error)
+  return ((data ?? []) as unknown as Row[]).map(toSet)
+}
+
 /** Shares of the given sets that the caller may read (the owner sees all; a tailor sees theirs). */
 export async function fetchShares(ids: string[]): Promise<Share[]> {
   if (ids.length === 0) return []

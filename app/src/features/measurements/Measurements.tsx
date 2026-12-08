@@ -3,7 +3,7 @@ import { Redirect, useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
 import { errorText } from '../../lib/api'
-import { compressImage, mediaUrl } from '../../lib/catalogue'
+import { compressImage, fetchTailor, mediaUrl } from '../../lib/catalogue'
 import { listConversations, titleOf, uploadChatFile, type Conversation } from '../../lib/chat'
 import {
   changedCodes,
@@ -30,6 +30,7 @@ import {
   type MeasurementSet,
   type Share,
 } from '../../lib/measurements'
+import { saveClientSet } from '../../lib/orders'
 import { useSession } from '../../lib/session'
 import { Avatar, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading } from '../../ui/catalogue'
@@ -75,6 +76,7 @@ export function SetCard({
   takenBy,
   seen,
   onOpen,
+  source,
 }: {
   m: MeasurementSet
   actions?: ReactNode
@@ -82,6 +84,8 @@ export function SetCard({
   takenBy?: string
   seen?: { values: Values; height: number | null }
   onOpen?: () => void
+  /** Replaces the source line ("Taken by you", "Shared by Amina" in a client's file). */
+  source?: string
 }) {
   const { t, lang } = useI18n()
   const { unit, show } = useUnit()
@@ -109,7 +113,7 @@ export function SetCard({
         <span className="row-text">
           <b className="break">{m.label}</b>
           <small>
-            {dateOf(m.created_at, lang)} · {sourceText(m, t, takenBy)}
+            {dateOf(m.created_at, lang)} · {source ?? sourceText(m, t, takenBy)}
           </small>
           {changed.size > 0 && (
             <small>
@@ -209,7 +213,11 @@ function SetFile({ m, onClose }: { m: MeasurementSet; onClose: () => void }) {
 async function fetchTab(me: string) {
   const [sets, convs] = await Promise.all([fetchMySets(me), listConversations('client').catch(() => [] as Conversation[])])
   const shares = await fetchShares(sets.map((m) => m.id))
-  return { sets, shares, convs }
+  // Workshops that took a set for the client (P22), also when there is no conversation with them.
+  const takers = [...new Set(sets.map((m) => m.taken_by).filter((x): x is string => !!x && !convs.some((c) => c.other_id === x)))]
+  const found = await Promise.all(takers.map((id) => fetchTailor(id).catch(() => null)))
+  const names = Object.fromEntries(found.filter(Boolean).map((tl) => [tl!.id, tl!.workshop_name || tl!.name]))
+  return { sets, shares, convs, names }
 }
 
 export function MeasurementsPage() {
@@ -220,6 +228,7 @@ export function MeasurementsPage() {
   const [sets, setSets] = useState<MeasurementSet[] | null>(null)
   const [shares, setShares] = useState<Share[]>([])
   const [convs, setConvs] = useState<Conversation[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState<MeasurementSet | null>(null)
   const [deleting, setDeleting] = useState<MeasurementSet | null>(null)
@@ -231,6 +240,7 @@ export function MeasurementsPage() {
     setSets(d.sets)
     setShares(d.shares)
     setConvs(d.convs)
+    setNames(d.names)
   }, [me.id])
 
   useEffect(() => {
@@ -243,6 +253,7 @@ export function MeasurementsPage() {
           setSets(d.sets)
           setShares(d.shares)
           setConvs(d.convs)
+          setNames(d.names)
         })
         .catch((e) => {
           if (!live) return
@@ -263,7 +274,7 @@ export function MeasurementsPage() {
 
   const nameOf = (tailor: string) => {
     const c = convs.find((x) => x.other_id === tailor)
-    return c ? titleOf(c) : ''
+    return c ? titleOf(c) : (names[tailor] ?? '')
   }
 
   const upload = async (file?: File | null) => {
@@ -334,6 +345,7 @@ export function MeasurementsPage() {
                 key={m.id}
                 m={m}
                 compact
+                takenBy={m.taken_by ? nameOf(m.taken_by) : undefined}
                 actions={
                   <>
                     <button className="chip" onClick={() => setSending(m)}>
@@ -460,27 +472,36 @@ export function SendSheet({ convs, onClose, onPick }: { convs: Conversation[]; o
 
 // ---------- type in / edit (prototype ManualMeasure + ValuesEditor) ----------
 
-export function SetFormPage({ id }: { id?: string }) {
+/** Who a tailor is measuring (M4b): an in-app client or a walk-in, with their set. */
+export interface MeasureTarget {
+  kind: 'app' | 'walk'
+  id: string
+  set: SetKind
+  name: string
+}
+
+export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarget }) {
   const { t } = useI18n()
   const [, navigate] = useLocation()
   const me = useSession().profile!
   const { unit, show } = useUnit()
   const [cur, setCur] = useState<MeasurementSet | null | 'missing'>(id ? null : 'missing')
-  const [label, setLabel] = useState(t('meas.defaultLabel'))
+  const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
   const [height, setHeight] = useState('')
   const [texts, setTexts] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
-  const set: SetKind = cur && cur !== 'missing' ? cur.set_kind : me.gender_set === 'male' ? 'men' : 'women'
+  const set: SetKind = cur && cur !== 'missing' ? cur.set_kind : client ? client.set : me.gender_set === 'male' ? 'men' : 'women'
   const u = t(`meas.unit.${unit}` as MessageKey)
+  const home = client ? `/clients/${client.kind}/${client.id}` : '/measurements'
 
   useEffect(() => {
     if (!id) return
     let live = true
-    fetchMySets(me.id)
+    ;(client ? fetchSets([id]) : fetchMySets(me.id))
       .then((list) => {
         if (!live) return
-        const m = list.find((x) => x.id === id && !x.taken_by)
+        const m = list.find((x) => x.id === id && (client ? x.taken_by === me.id : !x.taken_by))
         setCur(m ?? 'missing')
         if (!m) return
         setLabel(m.label)
@@ -495,7 +516,7 @@ export function SetFormPage({ id }: { id?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, me.id])
 
-  const back = () => navigate('/measurements')
+  const back = () => navigate(home)
   if (id && cur === null)
     return (
       <div className="page">
@@ -503,7 +524,7 @@ export function SetFormPage({ id }: { id?: string }) {
         <Loading />
       </div>
     )
-  if (id && cur === 'missing') return <Redirect to="/measurements" replace />
+  if (id && cur === 'missing') return <Redirect to={home} replace />
 
   const save = async () => {
     const name = label.trim()
@@ -521,12 +542,17 @@ export function SetFormPage({ id }: { id?: string }) {
       h = parseValue(height, unit)
       if (h === null || !inRange('height', h)) return toast(fmt(t('meas.check'), { name: t('meas.height'), value: height.trim(), unit: u }))
     }
-    const typed = !id || (cur !== 'missing' && cur?.source === 'typed')
+    const typed = !id || (cur !== 'missing' && (cur?.source === 'typed' || cur?.source === 'tape'))
     if (typed && Object.keys(values).length === 0 && h === null) return toast(t('meas.needOne'))
     setBusy(true)
     try {
-      await saveSet({ id: id ?? null, label: name, height: h, values, notes: notes.trim() })
-      toast(t('meas.savedToast'))
+      if (client) {
+        await saveClientSet({ id: id ?? null, client: id ? undefined : client, label: name, height: h, values, notes: notes.trim() })
+        toast(fmt(t('clients.savedTo'), { name: client.name }))
+      } else {
+        await saveSet({ id: id ?? null, label: name, height: h, values, notes: notes.trim() })
+        toast(t('meas.savedToast'))
+      }
       back()
     } catch (e) {
       toast(errorText(e, t))
@@ -540,9 +566,12 @@ export function SetFormPage({ id }: { id?: string }) {
 
   return (
     <div className="page fade-in">
-      <TopBar onBack={back} title={t(id ? 'meas.editTitle' : 'meas.formTitle')} />
+      <TopBar
+        onBack={back}
+        title={id ? t('meas.editTitle') : client ? fmt(t('clients.measureTitle'), { name: client.name }) : t('meas.formTitle')}
+      />
       <div className="pad form">
-        <p className="muted">{t('meas.formIntro')}</p>
+        <p className="muted">{client && `${t(set === 'men' ? 'clients.set.men' : 'clients.set.women')} · `}{t('meas.formIntro')}</p>
         <label className="field">
           <span>{t('meas.label')}</span>
           <input value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} />

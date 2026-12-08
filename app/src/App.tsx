@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Redirect, Route, Switch, useSearch } from 'wouter'
 import { I18nProvider } from './i18n/I18nProvider'
 import { homePath, SessionProvider, useSession } from './lib/session'
-import { ComingSoon, WithTabs } from './features/app/AppFrame'
+import { WithTabs } from './features/app/AppFrame'
 import { Tailors } from './features/tailors/Tailors'
 import { Inbox, ThreadPage } from './features/chat/Chat'
 import { OwnWorkshop, TailorWorkshopPage } from './features/workshop/WorkshopPages'
@@ -12,6 +12,7 @@ import { Splash, SPLASH_MS } from './features/welcome/Splash'
 import { Welcome } from './features/welcome/Welcome'
 import { NotFound } from './features/not-found/NotFound'
 import { MeasurementsPage, SetFormPage } from './features/measurements/Measurements'
+import { ClientFilePage, ClientSetPage, ClientsPage, MeasureChoicePage, WalkInPage } from './features/clients/Clients'
 import { ToastHost } from './ui/chrome'
 
 /**
@@ -43,6 +44,9 @@ function Start() {
     </SignedOutOnly>
   )
 }
+/** /clients/:kind/:id only for real kinds and ids. */
+const clientKind = (k: string, id: string) => ((k === 'app' || k === 'walk') && /^[0-9a-f-]{36}$/i.test(id) ? k : null)
+
 function Home() {
   const s = useSession()
   return <Redirect to={s.status === 'in' && s.profile ? homePath(s.profile) : '/'} replace />
@@ -124,8 +128,61 @@ function Screens() {
       </Route>
       <Route path="/clients">
         <SignedInOnly>
-          <ComingSoon title="tab.clients" />
+          <ClientsPage />
         </SignedInOnly>
+      </Route>
+      <Route path="/clients/new">
+        <SignedInBare>
+          <WalkInPage />
+        </SignedInBare>
+      </Route>
+      <Route path="/clients/:kind/:id/measure">
+        {(p) => {
+          const k = clientKind(p.kind, p.id)
+          return k ? (
+            <SignedInBare>
+              <MeasureChoicePage key={p.id} kind={k} id={p.id} />
+            </SignedInBare>
+          ) : (
+            <NotFound />
+          )
+        }}
+      </Route>
+      <Route path="/clients/:kind/:id/sets/new">
+        {(p) => {
+          const k = clientKind(p.kind, p.id)
+          return k ? (
+            <SignedInBare>
+              <ClientSetPage key={p.id} kind={k} id={p.id} />
+            </SignedInBare>
+          ) : (
+            <NotFound />
+          )
+        }}
+      </Route>
+      <Route path="/clients/:kind/:id/sets/:setId/edit">
+        {(p) => {
+          const k = clientKind(p.kind, p.id)
+          return k ? (
+            <SignedInBare>
+              <ClientSetPage key={p.setId} kind={k} id={p.id} setId={p.setId} />
+            </SignedInBare>
+          ) : (
+            <NotFound />
+          )
+        }}
+      </Route>
+      <Route path="/clients/:kind/:id">
+        {(p) => {
+          const k = clientKind(p.kind, p.id)
+          return k ? (
+            <SignedInOnly>
+              <ClientFilePage key={p.kind + p.id} kind={k} id={p.id} />
+            </SignedInOnly>
+          ) : (
+            <NotFound />
+          )
+        }}
       </Route>
       <Route component={NotFound} />
     </Switch>

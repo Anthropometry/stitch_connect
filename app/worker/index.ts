@@ -12,10 +12,12 @@ import { makeDeps, type SecretsEnv } from './lib/supabase'
 import { supabaseFiles } from './lib/media'
 import { type AiBinding, supabaseChat, workersAiTranslator } from './lib/chat'
 import { supabasePush, webPushSender } from './lib/push'
+import { supabaseOrders, workersAiSummariser } from './lib/orders'
 import * as auth from './routes/auth'
 import * as chats from './routes/chat'
 import * as files from './routes/media'
 import * as pushes from './routes/push'
+import * as orderRoutes from './routes/orders'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
@@ -23,7 +25,7 @@ export interface Env extends SecretsEnv {
   PUBLIC_BUCKET?: R2Bucket
   /** R2 bucket sc-private (M3): chat photos, PDFs and voice notes, served only to participants. */
   PRIVATE_BUCKET?: R2Bucket
-  /** Workers AI (M3): EN↔FR translation (AD-19). */
+  /** Workers AI (M3): EN↔FR translation (AD-19); M4b: order summary (AD-18). */
   AI?: AiBinding
   /** M3b: public push key (VAPID), given to the app. */
   VAPID_PUBLIC_KEY?: string
@@ -42,6 +44,7 @@ interface Ctx {
   media: files.Media | null
   chat: chats.Chat | null
   push: pushes.Push | null
+  orders: orderRoutes.Orders | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -114,6 +117,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   '/api/push/send': {
     POST: needs((_d, c, b) => (c.push ? pushes.send(c.push, c.request, b, c.wait) : json(503, { error: 'not_configured' }))),
   },
+  // M4b: fill an order's details from the client's recent messages (spec §1.8).
+  '/api/orders/summarise': {
+    POST: needs((d, c, b) => (c.orders ? orderRoutes.summarise(d, c.orders, c.request, b) : json(503, { error: 'not_configured' }))),
+  },
 }
 
 export async function handleApi(
@@ -124,6 +131,7 @@ export async function handleApi(
   media: files.Media | null = null,
   chat: chats.Chat | null = null,
   push: pushes.Push | null = null,
+  orders: orderRoutes.Orders | null = null,
 ): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
@@ -137,7 +145,7 @@ export async function handleApi(
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, media, chat, push, wait })
+    return await handler({ request, url, env, deps, media, chat, push, orders, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
@@ -182,6 +190,15 @@ function pushFor(env: Env): pushes.Push | null {
   }
 }
 
+/** Order summary, or null until the server key is set. Without the AI binding the rules fill orders. */
+function ordersFor(env: Env): orderRoutes.Orders | null {
+  if (!env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return { store: supabaseOrders(admin), summarise: env.AI ? workersAiSummariser(env.AI) : null }
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
@@ -191,7 +208,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)
-    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env))
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(_event, env, ctx): Promise<void> {
