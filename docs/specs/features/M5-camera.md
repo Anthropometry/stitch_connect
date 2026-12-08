@@ -1,13 +1,13 @@
 # M5: Camera measurement (estimate-v0)
 
-**Status:** draft, waiting for the owner's answers in §8
+**Status:** approved by the owner, 2026-12-08 ("plan and execute a single build"), with the answers in §9
 **Milestone:** M5 (`docs/IMPLEMENTATION_ROADMAP.md`)
-**Branch:** `m5-spec` (spec), then the build branch(es) in Q1
-**Implements:** F25–F29b · AD-21 (engine slot), AD-22 (capture flow), AD-23 (model delivery), AD-27, AD-28 (contract), AD-31 (three photos), AD-32 (no added warning), AD-35, AD-36 (face-hidden photos), AD-39, AD-42, AD-43 · SEC-70, SEC-100…107 · T-BM-01, 03, 04, 05, 07, 07b, 07c, 08, 10 · inventory §6 camera items and §7 "Measure choice: camera"
+**Branch:** `m5-spec` (spec), then `m5-camera` (one build, owner)
+**Implements:** F25–F28, F29b (F29 PDF dropped by the owner) · AD-21 (engine slot), AD-22 (capture flow), AD-23 (model delivery), AD-27, AD-28 (contract), AD-31 (three photos), AD-32 (no added warning), AD-35, AD-36 (face-hidden photos), AD-39, AD-42, AD-43 · SEC-70, SEC-100…107 · T-BM-01, 03, 04, 05, 06, 07, 07b, 07c, 08, 10 · inventory §6 camera items and §7 "Measure choice: camera"
 
 ## Goal (one sentence)
 
-A client (or a tailor, for a client standing in front of them) takes three photos with the phone, and the app works out a set of measurements on the phone, shows clearly that they are estimates to confirm at the fitting, and saves them like any other set.
+A client (or a tailor, for a client standing in front of them) takes three photos with the phone; each photo is checked and, if unusable, rejected with the reason so it can be retaken; the phone then works out a set of measurements and saves it like any other set.
 
 ---
 
@@ -16,76 +16,89 @@ A client (or a tailor, for a client standing in front of them) takes three photo
 ### 1.1 Where the camera starts
 
 - **Client:** the "Live measurement" tile on the Measurements tab (today "Coming soon", M4 Q8).
-- **Tailor:** "Camera" in the Measure choice of a client file, for walk-ins and in-app clients (today "Coming soon", M4 Q8). See Q7.
-- **Under 18:** the camera is refused (AD-28, SEC-105). The tile says so and offers "Type them in". Minor walk-ins (M4 Q10) get the same.
+- **Tailor:** "Camera" in the Measure choice of a client file, for walk-ins and in-app clients standing in front of them (owner, Q7).
+- **Under 18:** the camera is not offered for a walk-in marked "Under 18" (M4 Q10); the tailor measures by tape or upload, as today. The camera intro says the camera works only for people 18 and older for now (owner). Sign-up is unchanged (owner: do not change it).
 
 ### 1.2 Camera intro (inventory §6)
 
-Prototype: "Three photos, one minute", checklist (fitted clothes, two metres of space, phone at waist height), height 100–230 cm required, voice guide toggle with language, enter-by-hand fallback.
+Prototype: "Three photos, one minute", checklist (fitted clothes, two metres of space, phone at waist height), height 100–230 cm required, voice guide toggle with language, enter-by-hand fallback. Kept, with:
 
-Changes from approved decisions:
-
-- **Height kind** (tape-measured or stated) next to the height (AD-22).
-- **Weight (optional, kg)** with its kind (scale or stated). Range 20–250 (T-BM-05).
-- **Age range** (`18-24` … `65+`), asked once and kept on the profile (§2.1); for walk-ins the tailor picks it.
-- **Sex** comes from the set kind (women's / men's), as today.
-- **Keep my photos** box (AD-36): "Keep my photos, with my face hidden, to improve measurements?" Off unless ticked. Only in the build part that has face hiding (Q1).
-- **First use:** the camera files download once (size shown, "use Wi-Fi if you can", progress, resume). After that it works offline (T-BM-08).
+- **Height kind:** "Measured with a tape" / "My usual height" (contract `measured` / `stated`).
+- **Weight (optional, kg)** with its kind ("Weighed on a scale" / "My usual weight"). Range 20–250.
+- **Sex** comes from the set kind (women's / men's), as today. **No age question** (owner: Body M does not use age).
+- "The camera works only for people 18 and older for now."
+- **Keep my photos** (AD-36): a separate tick, off unless ticked: "Keep my photos, with my face hidden, to improve measurements." On the tailor's phone it is the client's choice, read to them.
+- **First use:** the camera files download once (size shown, "use Wi-Fi if you can", progress). After that the camera works offline (T-BM-08).
+- **Which camera:** the front (selfie) camera when a client measures themselves, as in the prototype; the back camera when a tailor measures someone.
 
 ### 1.3 Live camera (inventory §6)
 
-Prototype: close, three-step indicator, voice on/off, outline guide, countdown, spoken and written instructions, loading text, camera-problem messages with "open in its own tab" and enter-by-hand.
+Prototype: close, three-step indicator, voice on/off, outline guide, countdown, spoken and written instructions, loading text, camera-problem messages with "open in its own tab" and enter-by-hand. Kept, with:
 
-Changes from approved decisions:
-
-- **Views:** front, side, back (AD-31), in the **BodyM pose** (front: arms a little away from the body, feet apart; side: arms hanging by the sides, feet together), with anthro-collect's drawings (AD-22).
-- **Automatic shutter** as in the prototype: the pose check (whole body, centred, close enough, right way round) must pass and the person holds still, then "3, 2, 1".
-- **Level:** the phone's motion sensor; above 5° the shutter waits and says "Hold the phone straight" (AD-22, SEC-103). See Q3 for phones without the sensor.
+- **Views:** front, side, back (AD-31), in the **BodyM pose** (front: arms a little away from the body, feet apart; side: arms hanging by the sides, feet together; back: as front).
+- **Automatic shutter** as in the prototype: the live check (§1.4, first group) must pass and the person holds still, then "3, 2, 1".
+- **Level bar** (owner, Q3): green when the phone is upright, amber when it leans more than 5°. It never blocks. The angles at the shutter are kept with the result. On phones without the sensor, or when the person refuses the iPhone motion permission, there is no bar and the angle is recorded as unknown.
 - **Photos stay in memory only.** Nothing is written to the gallery, IndexedDB or cache (SEC-101).
 
-### 1.4 Working it out
+### 1.4 Photo checks: rejected with the reason (owner, Q2)
 
-- Loading state of several seconds (contract rule 5).
+Every photo is checked; an unusable one is rejected with a plain reason and retaken. No value is made up.
+
+**Before the shutter (live, spoken and written, as in the prototype):** step into the picture; feet in the picture; head in the picture; come closer; move to the middle; face the phone / turn your back / turn to your side; arms a little away from the body; hold still; **only one person in the picture** (new).
+
+**After the shutter (the photo is shown with the reason and "Take it again"):**
+
+| Check | Reason shown |
+|---|---|
+| No body outline found | "We could not see your outline clearly. Stand in front of a plain wall, in good light." |
+| Picture too dark | "The picture is too dark. Turn on a light or face a window." |
+| Outline too thin or broken at the chest, waist or hips | "We could not see your outline clearly. Wear fitted clothes and stand in front of a plain wall." |
+| A value from this photo far from what is possible for the height (the prototype's limits, 0.55–1.7 × typical) | "This photo gave sizes that cannot be right. Check the pose and take it again." |
+| Arms not found away from the body (front, back) | "Hold your arms a little away from your body." |
+
+The side photo's girth depths are checked the same way. When all three photos pass, the measurements are worked out.
+
+### 1.5 Working it out
+
+- Loading state of a few seconds.
 - `estimate-v0` runs on the phone: the prototype's method (MediaPipe pose + body outline + geometry), self-hosted (no CDN, audit S-13), wrapped to return `anthro-output/1` (AD-28). Every value: `quality: rough`, `source: geometry`.
 - The app checks `schema === "anthro-output/1"`; anything else is a clear error (T-BM-01).
 
-### 1.5 Results (inventory §6)
+### 1.6 Results (inventory §6)
 
-Prototype: photo thumbnails, values with "estimated" flags, text to check against the tape, "Save as", "Save as PDF", retake.
+Prototype: photo thumbnails, values with "estimated" flags, text to check against the tape, "Save as", "Save as PDF", retake. Kept, with:
 
-Changes from approved decisions (contract screen rules, AD-28, AD-32):
+- **No "Save as PDF"** (owner: dropped; no export is the only restraint for now).
+- Values grouped as on the type-in form, in the viewer's unit. Each value can be corrected before saving; corrected values keep the original in the result and show "edited".
+- **Quality:** while the engine is `estimate-v0`, every value is `rough`; the screen says it once at the top ("Estimate from photos: confirm at the fitting") instead of a mark on every row, so the list stays clean. Rows show "± x cm" when the result has it.
+- The result's `warnings` are shown as written, to client and tailor. The app adds no warning of its own (AD-32).
+- The **four contract states** are handled for engines that return them (needed for `bodym-r4`, M8): success; retake recommended (retake offered first); partial (`not_available` rows say "Not available, measure by hand"); refused (back to the failing photo with every reason). With `estimate-v0`, the photo checks (§1.4) mean only success occurs.
+- **Thumbnails** only on this screen, from memory.
+- **Save as** (name) → saved set with `source = camera`; it appears in the list as "Camera · [date]" and can be sent to a tailor like any other set. Saved camera sets are not edited afterwards (M4a rule).
 
-- **Four states:**
-  - success;
-  - success with retake recommended (offer the retake first);
-  - partial (`not_available` rows say "Not available, measure by hand"; never hidden);
-  - refused (back to the failing photo, every reason shown at once).
-- Each value shows its **quality** ("estimate"). `rough` never looks like a measured value. `± x cm` when the result has it; a small marker for `definition_match` = `differs` / `presumed`.
-- The model's `warnings` are shown as written, to client and tailor. **The app adds no warning of its own** (AD-32). The fixed label "Estimate, confirm at fitting" stays (architecture §9.1).
-- **Save as** a set (name), like the other sources: `source = camera`, `engine_id`, `engine_version`, height, weight, and the full result kept with the values (§2.1). The usual Edit keeps the original and marks "edited".
-- **Thumbnails:** only on this screen, from memory. Gone when the screen closes.
-- **Save as PDF:** see Q5.
+### 1.7 Keep my photos (F29b, AD-36)
 
-### 1.6 Keep my photos (F29b, AD-36)
+Only when the tick is on:
 
-Only when the person ticked the box (§1.2):
+1. After saving, each photo is face-hidden **on the phone** with anthro-collect's method (F6 Amendment C): the MediaPipe face detector (boxes enlarged about 40%) **and** a fixed head zone from the pose points, always covered with one flat colour. No head zone found → that photo is not uploaded (SEC-107).
+2. The JPEG is made fresh from the canvas (no location or camera data), at most 4 MB.
+3. Upload through `POST /api/research-photos` only; the upload code accepts only the face-hiding step's output (SEC-100).
+4. The Worker accepts it only for a camera set the caller saved with the tick on, one photo per view, JPEG only, and stores it in the private R2 bucket `sc-research`. A `research_photos` row records the set, view, size and faces found; no image, no name.
+5. When the person's account (or the tailor's walk-in record) is deleted, the photos are deleted by the daily clean-up.
 
-1. Each of the three photos is face-hidden **on the phone** with anthro-collect's method (F6 Amendment C): MediaPipe face detector, boxes enlarged, plus a fixed head-zone cover from the pose landmarks, always. No head zone found → that photo is not uploaded (SEC-107).
-2. The JPEG is made fresh from the canvas (no location or camera data).
-3. Upload to the private R2 bucket `sc-research` through one Worker route that accepts only the face-hiding step's output and only while the agreement is on (SEC-100, T-BM-07).
-4. A `research_photos` row links each photo to the measurement. Deleted with the account.
+Without the tick, no request carries image data during a whole capture (T-BM-07).
 
-Without the agreement, no request carries image data during a whole capture (T-BM-07).
-
-### 1.7 Deliberate differences from the prototype (D-list)
+### 1.8 Deliberate differences from the prototype (D-list)
 
 | # | Prototype | M5 | Why |
 |---|---|---|---|
 | D1 | MediaPipe from jsDelivr and Google storage | Served from our own address, hash-checked | AD-23, SEC-70, audit S-13 |
-| D2 | Missing values filled with a typical value, flagged "estimated" | See Q2 | Contract rule: show `not_available` |
-| D3 | No height kind, weight, age range | Asked (§1.2) | AD-22, AD-28 |
-| D4 | Pose: prototype drawings | BodyM pose, anthro-collect drawings | AD-22 |
-| D5 | Photos discarded | Kept face-hidden only with agreement | AD-36 |
+| D2 | Missing or impossible values replaced by a typical value, flagged "estimated" | The photo is rejected with the reason and retaken | Owner, Q2 |
+| D3 | No height kind or weight | Asked (§1.2) | AD-22, AD-28 |
+| D4 | Pose: prototype drawings | BodyM pose | AD-22 |
+| D5 | Photos discarded | Kept face-hidden only with the tick | AD-36 |
+| D6 | "Save as PDF" (saved a PDF with the set) | Removed | Owner |
+| D7 | Front camera for the tailor too | Back camera when the tailor measures someone | Tailor holds the phone |
 
 ---
 
@@ -93,33 +106,41 @@ Without the agreement, no request carries image data during a whole capture (T-B
 
 ### 2.1 Database (migration `m5_camera`)
 
-- `profiles.age_range` (`18-24`, `25-34`, `35-44`, `45-54`, `55-64`, `65+`, or null). Walk-ins get the same column.
-- `measurements.result jsonb`: the full `anthro-output/1` object for camera sets (null for other sources). Size-checked; only the owner and shared tailors read it (same RLS as the row).
-- `save_measurement` / `save_client_measurement` accept `source = 'camera'` with `engine_id`, `engine_version`, `result`; the server checks `schema`, the codes against the catalogue and the ranges.
-- **Build part with photos (Q1):** `research_photos` (measurement, view, size, faces found, tilt; no image, no name). Not readable by app users; the owner's separate key only (AD-36).
+- `measurements` gets:
+  - `result jsonb`: the `anthro-output/1` object for camera sets (null otherwise), at most 32 KB;
+  - `capture jsonb`: height kind, weight kind, the phone angles per view (or unknown), at most 4 KB;
+  - `keep_photos_at timestamptz`, `keep_photos_version text`: the Keep my photos agreement for this set.
+- `save_camera_measurement(p_client, p_walk_in, p_label, p_height, p_weight, p_values, p_result, p_capture, p_keep_photos)`:
+  - the client for themselves (both ids null), or a tailor for their client or walk-in (`is_client_of`, own walk-in);
+  - refused for a minor walk-in;
+  - checks height 100–230, weight 20–250 or none, `result.schema = 'anthro-output/1'`, `result.engine` known, the values with `clean_values`, sizes;
+  - `source = 'camera'`, `engine_id`, `engine_version` from the result.
+- `research_photos` (id, measurement_id → set null, owner_id → set null, walk_in_id → set null, view, key, bytes, faces, created_at). RLS on, no grants to app users. Rows with neither owner nor walk-in left are deleted with their file by the daily clean-up.
+- Worker-only functions (service role): `research_photo_target`, `add_research_photo`, `research_photos_to_delete`.
 
 ### 2.2 Camera files (AD-23)
 
-- `@mediapipe/tasks-vision` (Apache-2.0), its WebAssembly files and `pose_landmarker_lite` served from R2 `sc-public/models/estimate-v0/<version>/…` (face detector added with §1.6).
-- `models/manifest.json` lists each file with SHA-256 and size. One changed byte → the engine refuses to load (T-BM-06 / T-SEC-70).
-- Cached by the service worker after the first use. Total size measured at build time and shown to the user.
-- Loaded only when the camera opens, so the app's first load stays within the size budget.
+- `@mediapipe/tasks-vision` (Apache-2.0) from npm; its WebAssembly files, `pose_landmarker_lite.task` and `blaze_face_short_range.tflite` (from Google's MediaPipe model store, copied once) are put in R2 `sc-public` under `models/estimate-v0/<version>/` and served at `/media/models/…`.
+- `models/estimate-v0/<version>/manifest.json` lists every file with SHA-256 and size. The app checks each file before use; one changed byte → the camera refuses to load (T-BM-06 / T-SEC-70).
+- The files are cached by the service worker on first use (own cache, not precached), so the first app load stays within budget.
+- A script uploads the files and the manifest (`npm run models:upload`; `--local` for development).
 
 ### 2.3 Engine slot (AD-21)
 
 - `MeasurementEngine` as in architecture §9.1. `estimate-v0` declares `views: front, side, back`. `bodym-r4` plugs in later (M8) with front and side.
-- The prototype's camelCase names map to catalogue codes in one table (`shoulderWidth` → the shoulder code, etc.), tested.
+- The prototype's names map to catalogue codes in one table (`neck` → `neck_girth`, `bust` → `bust_girth` or `chest_girth`, …), tested.
 
 ### 2.4 Worker routes
 
-- `POST /api/research-photos` (build part with photos only): signed-in user, agreement on, JPEG only, size limit, rate limit; writes to `sc-research`.
+- `POST /api/research-photos?m=<set>&view=<front|side|back>`: signed in; the set is a camera set the caller saved with the tick on; view not yet stored; JPEG by its first bytes; at most 4 MB; rate limit. 503 until `sc-research` is bound.
 
 ---
 
 ## 3. Owner setup
 
-- R2: upload the camera files to `sc-public/models/estimate-v0/…` (script in the repo).
-- Build part with photos: create the private `sc-research` bucket and the owner's read key.
+1. Create the private R2 bucket `sc-research` and bind it as `RESEARCH_BUCKET` (wrangler config is in the PR).
+2. Run `npm run models:upload` once per engine version (uploads the camera files to `sc-public`).
+3. Give the model team read access to `sc-research` with a separate R2 token (AD-36).
 
 ---
 
@@ -128,56 +149,51 @@ Without the agreement, no request carries image data during a whole capture (T-B
 - [ ] Inventory §6 camera items and the §7 camera choice are ticked or changed by a recorded decision.
 - [ ] At the AD-42 sizes the new screens fit with no sideways scrolling.
 - [ ] A capture works on the owner's iPhone and a tester's Android; after the first download it works in airplane mode.
-- [ ] Results show all four states from fixture JSON; `rough` never looks measured; warnings shown as written; a wrong `schema` gives a clear error.
-- [ ] Height outside 100–230, weight outside 20–250, under 18, tilt above 5° are refused before measuring, on the phone and by the database where stored.
+- [ ] Each §1.4 check rejects a bad photo with its reason; a good photo passes.
+- [ ] Results render all four contract states from fixture JSON; warnings shown as written; a wrong `schema` gives a clear error.
+- [ ] Height outside 100–230, weight outside 20–250 and a minor walk-in are refused on the phone and by the database.
 - [ ] A tampered camera file is refused.
 - [ ] The wrapped estimator gives the prototype's numbers on recorded landmark fixtures, all `rough` (T-BM-10).
-- [ ] Without "Keep my photos", no request carries image data during a full capture. With it, only face-hidden images reach `sc-research`; on the fixture photos no face is visible (build part with photos).
-- [ ] A saved camera set shows "Camera · estimate" to the client and to tailors it is shared with, and can be edited with "edited" marks.
-- [ ] CI is green; RLS tests cover the new columns and table (deny cases first).
+- [ ] Without "Keep my photos", no request carries image data during a full capture. With it, only face-hidden images reach `sc-research`; on fixture photos no face is visible; no head zone → not uploaded.
+- [ ] A saved camera set shows in the client's list and the tailor's client file, and can be sent to a tailor.
+- [ ] CI is green; RLS tests cover the new columns, functions and table (deny cases first).
 
 ## 5. Tests to write (from `TEST_STRATEGY.md`)
 
-T-BM-01, 03, 04, 05, 06, 07, 07b, 07c, 08, 10; T-SEC-70, 100, 101, 107; database deny tests for `result`, `age_range`, `research_photos`; the name-map test; screen-size sweep.
+T-BM-01, 03, 04, 05, 06, 07, 07b, 07c, 08 (manual), 10; T-SEC-70, 100, 101, 107; database deny tests for `save_camera_measurement`, `research_photos` and the Worker-only functions; Worker route tests for `/api/research-photos`; the name-map test; photo-check tests on fixture masks; screen-size sweep.
 
-## 6. Dependencies to approve
+## 6. Dependencies
 
-- `@mediapipe/tasks-vision` (Apache-2.0), self-hosted. Already used by the prototype from a CDN. See Q6.
-- Nothing for the PDF if Q5 is answered "print".
+- `@mediapipe/tasks-vision` (Apache-2.0): approved by the owner (Q6).
 
 ## 7. Out of scope for M5
 
-- `bodym-r4` (M8), and its cut-out model and ONNX Runtime Web.
-- Showing the kept photos to anyone in the app.
-- Measuring more than one person per capture.
+- `bodym-r4` (M8), its cut-out model and ONNX Runtime Web.
+- Save as PDF (dropped).
+- Showing kept photos to anyone in the app.
+- More than one person per capture.
+- An age step at sign-up (owner: unchanged).
 
 ---
 
-## 8. Questions for the owner
+## 8. Questions for the owner (first draft)
 
-**Q1. Build in two parts?** Recommended:
-- **M5a:** intro, live camera, `estimate-v0`, results, save, camera files and hashes, tailor camera.
-- **M5b:** Keep my photos (face hiding, `sc-research`, `research_photos`) and Save as PDF.
+Q1–Q7 are answered in §9.
 
-M5a is usable on its own; M5b carries the most sensitive data and gets its own review and phone test.
+---
 
-**Q2. Values the estimator cannot work out.** The prototype filled them with a typical value for the height and flagged them "estimated". The contract says such values are `not_available` and shown as "Not available, measure by hand".
-- **A (recommended):** follow the contract: no made-up value.
-- **B:** keep the prototype: a typical value, flagged.
+## 9. Owner answers (2026-12-08)
 
-**Q3. Phones without a level sensor** (or when the person refuses the iPhone motion permission).
-- **A (recommended):** allow the capture for `estimate-v0`, record "tilt not checked", and show "Hold the phone straight" as a reminder. `bodym-r4` will require the sensor.
-- **B:** refuse the camera without the sensor.
-
-**Q4. Age range.** Asked once at the first camera use and kept on the profile (editable in Profile)? For walk-ins, the tailor picks it. Recommended: yes.
-
-**Q5. Save as PDF** (M4 Q9: "the PDF comes with M5's single PDF design").
-- **A (recommended):** a print-ready page of the set (name, date, source, values in the viewer's unit, quality, warnings), saved with the phone's "Print → Save as PDF". No new library.
-- **B:** a PDF file built in the app (needs a library, about 100–300 KB, loaded only when used).
-
-**Q6. Approve `@mediapipe/tasks-vision`** as a dependency (self-hosted files, hash-checked)?
-
-**Q7. Tailor camera.** The tailor can use the camera for a walk-in or an in-app client standing in front of them (M4 Measure choice). The client's photo agreement (Keep my photos) is asked of the client on the tailor's phone. Recommended: yes.
+- **Q1 (two parts):** one build.
+- **Q2 (values the camera cannot work out):** each photo is checked and **rejected with the reason**, so the person retakes a better photo. No made-up values.
+- **Q3 (level):** collect the angle; a soft bar that does not block (as in Data_Collector set 2).
+- **Q4 (age range):** not asked. Body M does not use age in its calculations.
+- **Q5 (Save as PDF):** dropped. An easy export could take clients away from the app's tailors.
+- **Q6:** `@mediapipe/tasks-vision` approved.
+- **Q7:** approved. The tailor can use the camera for a client standing in front of them.
+- **Keep my photos:** a separate tick at the camera step, as in AD-36. No change to the legal drafts.
+- **Keeping clients with the app's tailors:** no export is the only restraint for now. The goal of the platform is not estimates; the "estimate" wording stays only while the engine is `estimate-v0`.
+- **Age:** the camera intro says it works only for people 18 and older for now; tailors measure minors by hand and save, as today. **Sign-up is not changed.**
 
 ---
 
@@ -185,4 +201,6 @@ M5a is usable on its own; M5b carries the most sensitive data and gets its own r
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Spec revised with all owner answers; approved for one build ("plan and execute a single build") |
+| 2026-12-08 | Owner answers (§9) |
 | 2026-12-08 | First draft |
