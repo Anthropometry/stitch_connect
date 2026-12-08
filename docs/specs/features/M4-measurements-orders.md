@@ -154,22 +154,22 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 
 ## 4. Acceptance criteria (testable)
 
-- [ ] Every inventory §6 (non-camera) and §7 item, and the §5 measurement items, are ticked and measure the same as `/reference/` (except the D-list and AD-43 wording).
-- [ ] At the AD-42 sizes the new screens fit with no sideways scrolling.
-- [ ] A client types a set in inches; it is stored in cm and shown back in inches; an out-of-range value is refused on the phone and by the database.
-- [ ] A client uploads a PDF set; it opens in the in-app viewer with Close.
-- [ ] Sending a set in chat gives that tailor access; **Stop sharing** removes it at once (the tailor's next read is denied) and the chat card shows "Measurements (removed)".
-- [ ] A third tailor, signed in, cannot read a set, its file or its values, even with the ids.
-- [ ] A set a tailor took for an in-app client shows in the client's list as "Taken by [workshop]"; the tailor's private notes never reach the client (screens or network).
-- [ ] Walk-in with a number that has an account: the tailor sees no name, photo or measurements of that account until the client accepts; declining leaves the walk-in unlinked.
-- [ ] Sign-up with a walk-in's number shows the review screen; "Remove them" deletes the sets.
-- [ ] Two orders with one client are independent (status, deadline, reference picture). The client sees an order only after its first status change, and never the private fields.
-- [ ] An English and a French test chat each fill what to make, fabric, colour, deadline and budget; with the model switched off, rules fill them and `engine = rules`; the card shows the automatic label; tailor edits survive a new summary.
-- [ ] Hostile messages cannot make the summary change anything outside its fields (T-SEC-53).
-- [ ] The Clients search box is visible with one client and matches by name.
-- [ ] The closest size is highlighted for the fixed test vectors; nothing is highlighted without enough values.
-- [ ] A status change reaches the client as a push notification.
-- [ ] CI is green; RLS tests cover every new table and function (deny cases first).
+- [x] Every inventory §6 (non-camera) and §7 item, and the §5 measurement items, are ticked and measure the same as `/reference/` (except the D-list and AD-43 wording).
+- [x] At the AD-42 sizes the new screens fit with no sideways scrolling.
+- [x] A client types a set in inches; it is stored in cm and shown back in inches; an out-of-range value is refused on the phone and by the database.
+- [x] A client uploads a PDF set; it opens in the in-app viewer with Close.
+- [x] Sending a set in chat gives that tailor access; **Stop sharing** removes it at once (the tailor's next read is denied) and the chat card shows "Measurements (removed)".
+- [x] A third tailor, signed in, cannot read a set, its file or its values, even with the ids.
+- [x] A set a tailor took for an in-app client shows in the client's list as "Taken by [workshop]"; the tailor's private notes never reach the client (screens or network).
+- [x] Walk-in with a number that has an account: the tailor sees no name, photo or measurements of that account until the client accepts; declining leaves the walk-in unlinked.
+- [ ] Sign-up with a walk-in's number shows the review screen; "Remove them" deletes the sets. *Open: held with the WhatsApp check (Q7).*
+- [x] Two orders with one client are independent (status, deadline, reference picture). The client sees an order only after its first status change, and never the private fields.
+- [x] An English and a French test chat each fill what to make, fabric, colour, deadline and budget; with the model switched off, rules fill them and `engine = rules`; the card shows the automatic label; tailor edits survive a new summary.
+- [x] Hostile messages cannot make the summary change anything outside its fields (T-SEC-53).
+- [x] The Clients search box is visible with one client and matches by name.
+- [x] The closest size is highlighted for the fixed test vectors; nothing is highlighted without enough values.
+- [ ] A status change reaches the client as a push notification. *Open: the owner's phone test.*
+- [x] CI is green; RLS tests cover every new table and function (deny cases first).
 
 ## 5. Tests to write (from `TEST_STRATEGY.md`)
 
@@ -228,6 +228,8 @@ All screens are **ported from the prototype** (`MeasurementsTab`, `ManualForm`, 
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Done-when list checked: 14 of 16 ticked (browser at the nine AD-42 sizes, client and tailor; tests for the rest). Amber and red deadline chips; direct deny tests for the M4 helper functions. Fix: on 320px phones the four bottom tabs now fit and the cm \| in switch goes under the title. Still open: the push on a status change (owner's phone test) and the walk-in sign-up review (held for the WhatsApp check, Q7). |
+| 2026-12-08 | Owner: one name and one button. The action is called **Create order** everywhere (the client file's "+ New order" link is renamed). The order suggestion no longer has its own button: the line "This looks like an order: Kaba, due 20 Dec" opens the same form, with **Not an order** below it, so each screen has one Create order |
 | 2026-12-08 | Owner decisions on the order flow (from sample designs; goal: less to remember, no clutter). **(1)** Every tailor chat has **Create order** in the top bar, always (it never changes into something else). Under the top bar, a thin line shows open orders: none → no line; one → "Kaba · Sewing · due 20 Dec", opening that order; two or more → "2 open orders · next due …", opening the list. Delivered and cancelled orders leave the line and stay in the client file. The ⋯ menu keeps Open client file, Share my number and Archive; the Call icon stays when the other person shared their number. **(2)** **Create order** (top bar, order suggestion, client file) opens a form filled from the chat; nothing is saved until **Save order**, so closing it leaves no empty order. Fields the tailor saves in the form are kept by later summaries. **(3)** Each order has a ⋯ menu: **Edit details**, **Cancel order**, **Delete order**. Delete is offered only while the order is at the first step and asks first ("cannot be undone"); after that only Cancel, so the client's history stays true. **(4)** The tip "Never send money before you have met or seen the work" shows to clients only (was both sides, M3 §1.6). **(5)** The tailor tab **Requests** is renamed **Messages**. **(6)** The tab stays **Clients** (option A), opening on open orders, nearest deadline first. **(7)** The tailor's first order step is named **To do** / **À faire** instead of "New" (read as "new message" in the list); the client keeps "Order received" |
 | 2026-12-08 | Owner phone test: **(1)** a **cm | in** switch on the Measurements page (beside the title) and on the type-in form. It saves the person's unit, the same setting as Profile (D9), so saved sets, size tags and best fit follow. Values already typed are converted when switching, and keep their exact cm (170 cm switched to inches and back is still 170). The line "You can change the unit in Profile" is removed. **(2)** The chat box grows with the text, up to about 6 lines, then scrolls, so a long message can be read before sending (applies to every chat, not only M4) |
 | 2026-12-06 | Owner design request: empty lists should not be plain text. Clients, Requests and Messages now show an icon, a title, one line and the main button in the middle of the page when empty ("Add client", "Go to your workshop", "Find a tailor"); once there are entries, "Add client" sits at the top. Empty filters and searches show a small version. This replaces the prototype's plain empty text |

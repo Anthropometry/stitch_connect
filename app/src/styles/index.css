@@ -232,7 +232,7 @@
 .sf .composer textarea:disabled { opacity: 0.55; }
 
 /* cm | in switch on Measurements and the type-in form (owner, 2026-12-08). */
-.sf .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sf .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .sf .unit-toggle { display: inline-flex; flex: none; padding: 3px; gap: 2px; background: #ece3d8; border-radius: 12px; }
 .sf .unit-toggle button { min-width: 46px; height: 34px; padding: 0 12px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--muted); }
 .sf .unit-toggle button.on { background: var(--card); color: var(--ink, #2b2118); box-shadow: 0 1px 3px rgba(60, 40, 20, 0.15); }
@@ -248,3 +248,13 @@
 .sf .open-orders .order-chip { margin-top: 0; align-self: center; flex: none; }
 .sf .open-orders .muted { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf .open-orders svg { transform: rotate(180deg); flex: none; color: var(--muted); }
+
+/* Order suggestion (owner, 2026-12-08): the line itself opens the form, so each screen has one "Create order". */
+.sf .nudge { gap: 4px; padding: 6px 8px 6px 6px; }
+.sf .nudge-line { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border-radius: 12px; text-align: left; font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.sf .nudge-line span { flex: 1; min-width: 0; }
+.sf .nudge-line svg:last-child { transform: rotate(180deg); flex: none; color: var(--muted); }
+.sf .nudge-line:active { background: rgba(0, 0, 0, 0.04); }
+.sf .nudge-dismiss { align-self: flex-end; padding: 0 8px 6px; }
+/* Smallest phones (320px): four tabs fit (the prototype's 84px minimum needs 360px); the unit switch goes under the title. */
+@media (max-width: 359px) { .sf .tab { min-width: 0; flex: 1 1 0; } .sf .title-row { flex-wrap: wrap; } }

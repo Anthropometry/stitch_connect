@@ -12,6 +12,7 @@ import {
   byDeadline,
   createOrder,
   daysUntil,
+  deadlineTone,
   deleteFitting,
   deleteOrder,
   DETAIL_KEYS,
@@ -68,9 +69,9 @@ export function DeadlineChip({ date, done }: { date: string; done?: boolean }) {
         : n === 1
           ? t('due.tomorrow')
           : fmt(t('due.inDays'), { n })
-  const cls = done ? '' : n < 0 ? ' late' : n <= 3 ? ' soon' : ''
+  const tone = deadlineTone(date, done)
   return (
-    <span className={'due' + cls}>
+    <span className={'due' + (tone ? ' ' + tone : '')}>
       <Icon name="clock" size={13} /> {fmt(t(done ? 'due.was' : 'due.due'), { date: shortDate(date, lang) })} · {when}
     </span>
   )
@@ -673,29 +674,28 @@ export function NudgeCard({
   onDismissed: () => void
 }) {
   const { t, lang } = useI18n()
+  // One "Create order" per screen (owner, 2026-12-08): the reminder itself opens the same form.
   return (
     <div className="nudge">
-      <p>
-        <Icon name="spark" size={15} />{' '}
-        {hint.deadline
-          ? fmt(t('order.nudgeDue'), { what: hint.what, date: shortDate(hint.deadline, lang) })
-          : fmt(t('order.nudge'), { what: hint.what })}
-      </p>
-      <span className="nudge-actions">
-        <button className="btn primary slim" onClick={onCreate}>
-          {t('order.create')}
-        </button>
-        <button
-          className="btn ghost slim"
-          onClick={() =>
-            void dismissNudge(conversationId)
-              .then(onDismissed)
-              .catch((e) => toast(errorText(e, t)))
-          }
-        >
-          {t('order.notOrder')}
-        </button>
-      </span>
+      <button className="nudge-line" onClick={onCreate}>
+        <Icon name="spark" size={15} />
+        <span>
+          {hint.deadline
+            ? fmt(t('order.nudgeDue'), { what: hint.what, date: shortDate(hint.deadline, lang) })
+            : fmt(t('order.nudge'), { what: hint.what })}
+        </span>
+        <Icon name="back" size={16} />
+      </button>
+      <button
+        className="link small nudge-dismiss"
+        onClick={() =>
+          void dismissNudge(conversationId)
+            .then(onDismissed)
+            .catch((e) => toast(errorText(e, t)))
+        }
+      >
+        {t('order.notOrder')}
+      </button>
     </div>
   )
 }

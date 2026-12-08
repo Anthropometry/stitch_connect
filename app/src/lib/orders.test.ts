@@ -285,6 +285,16 @@ describe('helpers', () => {
     expect(o.balanceOf({ price_agreed: null, deposit_paid: 15000 })).toBeNull()
   })
 
+  it('deadline colour: amber at 3 days or less, red when late, plain when closed', () => {
+    const now = new Date(2026, 11, 8, 9, 0)
+    expect(o.deadlineTone('2026-12-20', false, now)).toBe('')
+    expect(o.deadlineTone('2026-12-12', false, now)).toBe('')
+    expect(o.deadlineTone('2026-12-11', false, now)).toBe('soon')
+    expect(o.deadlineTone('2026-12-08', false, now)).toBe('soon')
+    expect(o.deadlineTone('2026-12-07', false, now)).toBe('late')
+    expect(o.deadlineTone('2026-12-07', true, now)).toBe('')
+  })
+
   it('byDeadline: nearest first, no deadline last, then newest', () => {
     const r = (id: string, deadline: string | null, created_at: string) => ({ id, deadline, created_at })
     const sorted = [

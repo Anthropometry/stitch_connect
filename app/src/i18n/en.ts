@@ -612,7 +612,6 @@ export const en = {
 
   // M4b: orders (prototype STATUS, OrderTracker, DeadlineChip, BriefCard, BriefEditor)
   'order.kicker': 'Order',
-  'order.new': '+ New order',
   'order.progress': 'Update progress',
   'order.status.new': 'To do',
   'order.status.sewing': 'Sewing',

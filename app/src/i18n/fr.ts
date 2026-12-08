@@ -592,7 +592,6 @@ export const fr: Messages = {
   'walkIn.needParentAgree': 'Le parent doit être d’accord avant que vous mesuriez l’enfant.',
 
   'order.kicker': 'Commande',
-  'order.new': '+ Nouvelle commande',
   'order.progress': 'Mettre à jour l’avancement',
   'order.status.new': 'À faire',
   'order.status.sewing': 'Couture',

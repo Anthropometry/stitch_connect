@@ -61,7 +61,7 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 
 ## 5. Messages (M3)
 
-- [ ] Inbox: title (client "Messages", tailor "Requests"), rows with avatar, name, last message preview ("You: ", "Voice note", "Measurements", "Photo or file", translated text), order status chip, date, unread dot; empty-state texts.
+- [ ] Inbox: title ("Messages" for both; the tailor's was "Requests" until the owner's 2026-12-08 decision), rows with avatar, name, last message preview ("You: ", "Voice note", "Measurements", "Photo or file", translated text), order status chip, date, unread dot; empty-state texts.
 - [ ] Tab badges with unread counts.
 - [ ] Thread top bar: name (tap opens workshop or client file), Call button.
 - [ ] Language banner: "[Name] writes in [language]. Their messages are translated for you."
@@ -90,7 +90,7 @@ Signed-in prototype screens can be viewed locally at `/reference/?as=client` and
 ## 7. Tailor's clients and orders (M4)
 
 - [x] Clients tab (M4b): title, "Add client", Open orders / All with counts, search (owner change: always visible, D7), cards with avatar, name, Walk-in/Virtual tag, order summary, asked-about piece thumbnail, deadline chip, measurement count; empty states.
-- [ ] Deadline chip: "Due [date] · in N days / today / tomorrow / N days ago", amber when ≤ 3 days, red when late. M4b: "Due [date] · in N days" seen in the browser; amber and red not yet checked.
+- [x] Deadline chip: "Due [date] · in N days / today / tomorrow / N days ago", amber when ≤ 3 days, red when late. Amber and red seen in the browser (M4c, 2026-12-08).
 - [x] Walk-in form: "Show this to your client" consent box, client name, phone (optional, with hint), Woman/Man, required consent box, optional anonymous-use box, "Agree and take measurements" (M4b). Owner changes: no anonymous-use box (D6); invites (F20); Under 18 with the parent's name and phone (Q10). The claim review waits for the WhatsApp check (Q7).
 - [x] Measure choice: camera ("Coming soon", Q8), type in, upload; toasts "Saved to [name]'s file" (M4b; the toast is in the code, the save was seen).
 - [x] Client file (M4b): avatar, name, tag, phone, sizes, "writes in …", Message (not for walk-ins), Call, asked-about piece, order card, measurements with "+ Add" and empty card "Take measurements".
