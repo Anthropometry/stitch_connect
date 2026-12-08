@@ -66,6 +66,25 @@ describe('DENY: creating and deleting orders', () => {
   })
 })
 
+describe('DENY: helper functions behind the M4 rules', () => {
+  it('the row checks answer only for the caller; the Worker-side helpers are closed to app users', async () => {
+    const o = await create(T)
+    const m = await id(C, 'select public.save_measurement(null, $1, null, $2, $3, null) as id', ['Main', JSON.stringify({ waist_girth: 70 }), ''])
+    const ask = async (who: string, sql: string, arg: string) => (await one<{ v: boolean }>(who, `select ${sql}($1) as v`, [arg])).v
+    expect(await ask(T, 'public.my_order', o)).toBe(true)
+    expect(await ask(T2, 'public.my_order', o)).toBe(false)
+    expect(await ask(C, 'public.my_order', o)).toBe(false)
+    expect(await ask(C, 'public.my_measurement', m)).toBe(true)
+    expect(await ask(T, 'public.my_measurement', m)).toBe(false)
+    expect(await ask(T, 'public.shared_with_me', m)).toBe(false)
+    for (const fn of ['my_order', 'my_measurement', 'shared_with_me']) {
+      await expect(as('anon', `select public.${fn}($1)`, [o])).rejects.toThrow(/permission denied/)
+    }
+    await expect(as(T, 'select public.touch_pair($1, $2)', [C, T])).rejects.toThrow(/permission denied/)
+    await expect(as(T, 'select public.invite_for(w) from public.walk_in_clients w limit 1')).rejects.toThrow(/permission denied/)
+  })
+})
+
 describe('creating from the form', () => {
   it('saves price and deposit, and marks what the tailor saved so a summary keeps it', async () => {
     const o = await create(T, { details: { what: 'Kaba', fabric: 'Wax' }, deadline: '2026-12-20', price: 25000, deposit: 10000 })

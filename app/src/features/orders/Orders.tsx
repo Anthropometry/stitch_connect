@@ -12,6 +12,7 @@ import {
   byDeadline,
   createOrder,
   daysUntil,
+  deadlineTone,
   deleteFitting,
   deleteOrder,
   DETAIL_KEYS,
@@ -68,9 +69,9 @@ export function DeadlineChip({ date, done }: { date: string; done?: boolean }) {
         : n === 1
           ? t('due.tomorrow')
           : fmt(t('due.inDays'), { n })
-  const cls = done ? '' : n < 0 ? ' late' : n <= 3 ? ' soon' : ''
+  const tone = deadlineTone(date, done)
   return (
-    <span className={'due' + cls}>
+    <span className={'due' + (tone ? ' ' + tone : '')}>
       <Icon name="clock" size={13} /> {fmt(t(done ? 'due.was' : 'due.due'), { date: shortDate(date, lang) })} · {when}
     </span>
   )

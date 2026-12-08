@@ -290,6 +290,13 @@ export function daysUntil(isoDate: string, now = new Date()): number {
   return Math.round((due.getTime() - today.getTime()) / 86400000)
 }
 
+/** Deadline colour (§1.4): amber at 3 days or less, red when late, plain once the order is closed. */
+export function deadlineTone(isoDate: string, done = false, now = new Date()): '' | 'soon' | 'late' {
+  if (done) return ''
+  const n = daysUntil(isoDate, now)
+  return n < 0 ? 'late' : n <= 3 ? 'soon' : ''
+}
+
 /** The order to show first: open ones by nearest deadline (none last), then the latest closed one. */
 export function firstOrder<T extends { status: Status; deadline: string | null; created_at: string }>(list: T[]): T | null {
   const open = list.filter((o) => isOpen(o.status))
