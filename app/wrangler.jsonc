@@ -18,7 +18,9 @@
     { "binding": "PUBLIC_BUCKET", "bucket_name": "sc-public" },
     { "binding": "PRIVATE_BUCKET", "bucket_name": "sc-private" },
     // M5 kept photos, face-hidden (AD-36). The owner creates the bucket first (SETUP.md §10).
-    { "binding": "RESEARCH_BUCKET", "bucket_name": "sc-research" }
+    { "binding": "RESEARCH_BUCKET", "bucket_name": "sc-research" },
+    // M8 Body M model files (never in Git, model team rule D-014), served by the Worker from our own address.
+    { "binding": "MODELS_BUCKET", "bucket_name": "sc-models" }
   ],
   // EN↔FR chat translation (M3, AD-19), within Workers AI's free daily allowance.
   "ai": { "binding": "AI" },

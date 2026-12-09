@@ -21,3 +21,6 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Body M model files from the model team: never committed (model team rule D-014)
+/Model/
