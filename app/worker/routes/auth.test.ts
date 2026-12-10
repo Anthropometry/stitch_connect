@@ -97,7 +97,7 @@ describe('setup guard', () => {
     } as Env
     const res = await handleApi(new Request(ORIGIN + '/api/config'), e, null)
     const body = await res.json()
-    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp', vapidPublicKey: 'BPUBLIC' })
+    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp', vapidPublicKey: 'BPUBLIC', bodymAllowed: false, cameraEngine: 'estimate-v0' })
     for (const secret of ['sb_secret', 'private-push-key', 'hook-secret']) expect(JSON.stringify(body)).not.toContain(secret)
   })
 })

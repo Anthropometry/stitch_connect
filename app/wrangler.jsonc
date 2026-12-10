@@ -10,7 +10,7 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*"]
+    "run_worker_first": ["/api/*", "/media/*", "/models/anthro/*"]
   },
   // Public catalogue images (M2, AD-14). The owner creates the bucket first (SETUP.md §5).
   // Chat files (M3, AD-14): sc-private, never public, served only through /api/file (SETUP.md §6).
@@ -38,7 +38,12 @@
     // switch it back on before the product goes to other testers.
     "PHONE_CHECK": "off",
     // M3b: public push key (VAPID), public by design; its private half is the secret VAPID_PRIVATE_KEY.
-    "VAPID_PUBLIC_KEY": "BPFdgog1cYyIyh3U5YbYkO6dA_Vwf0NSrQIbAjYY7BaGk_1cdBJiqXNIoYFikK-_rLJJZF3M78odRPrcK02QNoI"
+    "VAPID_PUBLIC_KEY": "BPFdgog1cYyIyh3U5YbYkO6dA_Vwf0NSrQIbAjYY7BaGk_1cdBJiqXNIoYFikK-_rLJJZF3M78odRPrcK02QNoI",
+    // M8 (F41, AD-29): Body M is served only while this is "on" (non-commercial operation).
+    "BODYM_ALLOWED": "on",
+    // M8: the camera's engine for everyone. Stays "estimate-v0" until the speed test on a mid-range phone
+    // passes (spec §4 stage D); then "bodym-r4". Admins already get Body M before that, for the speed test.
+    "CAMERA_ENGINE": "estimate-v0"
   }
   // Secrets (never here): VAPID_PRIVATE_KEY, PUSH_WEBHOOK_SECRET, SUPABASE_SECRET_KEY, PIN_PEPPER, META_APP_SECRET, META_VERIFY_TOKEN,
   // META_ACCESS_TOKEN, META_PHONE_NUMBER_ID, TURNSTILE_SECRET_KEY, set with `npx.cmd wrangler secret put`.

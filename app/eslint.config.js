@@ -5,7 +5,7 @@ import globals from 'globals'
 
 export default tseslint.config(
   // reference/ is the dev-only harness around the legacy prototype (AD-39): not app code.
-  { ignores: ['dist', 'dev-dist', 'coverage', '.wrangler', 'node_modules', 'supabase/.temp', 'reference', 'public/models'] },
+  { ignores: ['dist', 'dev-dist', 'coverage', '.wrangler', 'node_modules', 'supabase/.temp', 'reference', 'public/models', 'src/lib/anthro'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

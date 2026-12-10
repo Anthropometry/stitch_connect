@@ -86,6 +86,8 @@ None in the app (owner, 2026-12-10: "List nothing about the licence. I know abou
 
 `bodym-r4` replaces `estimate-v0` as the camera's engine once §5 passes. Whether `estimate-v0` stays anywhere: §8 Q1.
 
+**Build note (stages B–C, 2026-12-10; for owner approval):** the switch is a Worker var `CAMERA_ENGINE` (`estimate-v0` now, `bodym-r4` at stage D), read by the app through `/api/config` together with `BODYM_ALLOWED`. Before the switch, accounts in the admins table already get Body M, so the stage D speed test runs on the owner's phone on the live app without switching anyone else. The phone check (O4) refuses phones that report less than 2 GB of memory (`navigator.deviceMemory`; phones that do not report it are allowed); T-BM-09 confirms or changes that figure.
+
 ### 3.4 Database
 
 None. `save_camera_set` already accepts `bodym-r4` (migration `m5_camera`).
@@ -157,3 +159,4 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 | 2026-12-09 | First draft with owner decisions O1–O6 and seven questions |
 | 2026-12-10 | A6: pilot accuracy check dropped; AD-48 approved |
 | 2026-12-10 | Owner answers A1–A7: estimate-v0 removed after switch-on, no server backend, copying approved, no licence text, own EN/FR warning text, AD-47 approved |
+| 2026-12-10 | Stages B–C built: model code copied (705cc25) with its tests in vitest, real r4 check within 0.1 cm (local), files route, trust anchor, resumable download, phone check, Web Worker, results and EN/FR text; build note in §3.3 |
