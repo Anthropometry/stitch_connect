@@ -439,12 +439,24 @@ describe('M6: suspended accounts and sample accounts', () => {
     f.deps.config.sampleToken = TOKEN
   }
 
-  it('a suspended person cannot sign in, and the new session is ended', async () => {
+  it('a suspended person cannot sign in, sees the reason, and the new session is ended', async () => {
     await signUp(PHONE, '1234')
-    f.store.profiles[0].suspended_at = '2026-12-10T00:00:00Z'
-
-    expect(await login(PHONE, '1234')).toEqual({ status: 403, body: { error: 'suspended' } })
+    Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
+    expect(await login(PHONE, '1234')).toEqual({ status: 403, body: { error: 'suspended', reason: 'Fake pieces', appeal: '' } })
     expect(f.auth.tokens.size).toBe(0)
+  })
+
+  it('appeal: number and PIN, one at a time, only when suspended', async () => {
+    await signUp(PHONE, '1234')
+    const appeal = (pin: string, text = 'Please look again') => call('/api/appeal', { phone: PHONE, pin, text }).then(read)
+    expect((await appeal('1234')).body).toEqual({ error: 'not_suspended' })
+    Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
+    expect((await appeal('0000')).status).toBe(401)
+    expect((await appeal('1234', 'x')).body).toEqual({ error: 'appeal_text' })
+    expect(await appeal('1234')).toEqual({ status: 200, body: { ok: true } })
+    expect((await appeal('1234')).body).toEqual({ error: 'appeal_open' })
+    expect(f.auth.tokens.size).toBe(0)
+    expect((await login(PHONE, '1234')).body).toMatchObject({ error: 'suspended', appeal: 'open' })
   })
 
   it('sample routes are closed without the secret, with a wrong or short token', async () => {

@@ -218,7 +218,8 @@ export async function login(deps: Deps, request: Request, b: Body) {
     // M6: suspended by the admin. The session just made is ended at once.
     await deps.auth.signOutAll(r.session.access_token)
     await deps.store.audit(r.userId, 'signin_suspended')
-    return fail(403, 'suspended')
+    // The reason and any appeal are shown, so the person can ask the admin to look again (owner, 2026-12-10).
+    return fail(403, 'suspended', { reason: profile.suspended_reason ?? '', appeal: await deps.store.appealStatus(r.userId) })
   }
   const held = b.role === 'client' ? profile?.is_client : profile?.is_tailor
   await deps.store.updateProfile(r.userId, { last_seen_at: iso(deps.now()), ...(held ? { last_role: b.role } : {}) })
@@ -309,6 +310,22 @@ export async function accountDelete(deps: Deps, request: Request, b: Body) {
   return json(200, { ok: true })
 }
 
+/** POST /api/appeal: a suspended person asks the admin to look again. Number and PIN, as they cannot sign in. */
+export async function appeal(deps: Deps, request: Request, b: Body) {
+  const phone = normalisePhone(b.phone)
+  if (!phone || !isPin(b.pin)) return fail(401, 'signin')
+  const text = typeof b.text === 'string' ? b.text.trim().slice(0, 1000) : ''
+  if (text.length < 3) return fail(400, 'appeal_text')
+  const r = await checkPin(deps, phone, b.pin, clientIp(request))
+  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
+  if (r.kind === 'bad') return fail(401, 'signin')
+  await deps.auth.signOutAll(r.session.access_token)
+  const result = await deps.store.submitAppeal(r.userId, text)
+  if (result === 'not_suspended') return fail(409, 'not_suspended')
+  if (result === 'open') return fail(409, 'appeal_open')
+  return json(200, { ok: true })
+}
+
 /** M6 Download my data (spec §4): PIN required, once a day, logged. */
 export async function accountExport(deps: Deps, request: Request, b: Body) {
   const me = await signedInUser(deps, request)
@@ -329,7 +346,8 @@ export async function accountExport(deps: Deps, request: Request, b: Body) {
 export async function daily(deps: Deps) {
   await deps.store.deleteOldChallenges(ago(deps, 24 * 3_600_000))
   const n = await deps.store.revokeInactive(90)
-  await deps.store.audit(null, 'cron_daily', { signed_out: n })
+  const purged = await deps.store.purgeAudit()
+  await deps.store.audit(null, 'cron_daily', { signed_out: n, audit_purged: purged })
 }
 
 /**

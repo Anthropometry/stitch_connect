@@ -16,6 +16,7 @@ import {
   adminHidePiece,
   adminKeepPiece,
   adminReportMessages,
+  adminRejectAppeal,
   adminReports,
   adminResolve,
   adminSuspend,
@@ -280,10 +281,23 @@ function People() {
             {when(p.suspended_at, lang)}
           </small>
           {p.reason && <p className="small">“{p.reason}”</p>}
+          {p.appeal_text && (
+            <div className={'admin-msg' + (p.appeal_status === 'open' ? ' reported' : '')}>
+              <small className="muted">
+                {t(p.appeal_status === 'open' ? 'admin.appealOpen' : 'admin.appealRejected')} · {when(p.appeal_at!, lang)}
+              </small>
+              <p>{p.appeal_text}</p>
+            </div>
+          )}
           <div className="admin-actions">
             <button className="link small" onClick={() => void act(() => adminUnsuspend(p.id), 'admin.unsuspended')}>
               {t('admin.unsuspend')}
             </button>
+            {p.appeal_status === 'open' && (
+              <button className="link small danger" onClick={() => void act(() => adminRejectAppeal(p.id), 'admin.saved')}>
+                {t('admin.keepSuspended')}
+              </button>
+            )}
           </div>
         </div>
       ))}
@@ -303,6 +317,7 @@ const COUNT_ROWS = [
   'orders_7d',
   'messages_7d',
   'open_reports',
+  'open_appeals',
   'flagged',
   'suspended',
   'type_requests',

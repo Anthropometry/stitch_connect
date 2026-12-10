@@ -118,11 +118,12 @@ People can report and block, an admin can act on reports without reading private
 - **Q10:** "I want a single build."
 - **Sample accounts:** "let us have tagged sample on the live app. Yes use that block of numbers. Put some ghana and Cameroon. You have my permission to download free-licence photos online. Alright do that for the pins and number file." See AD-49.
 
-### 9.2 Still open (the build uses the default shown)
+- **Admin account (2026-12-10):** the owner gave the number of the one admin account. It is set in the database by the owner (SETUP.md §11); the number is not written in the repository.
+- **Q5 Suspend effects (2026-12-10):** "The reason for a workshop block should be shown and an appeal route." Built: the admin must give a reason; the person is signed out at once, cannot sign in, and their workshop and pieces are hidden. When they try to sign in they see the reason and can send an appeal (number and PIN, one open appeal at a time). The admin sees appeals in Admin → Suspended and either lifts the suspension or keeps it; the person sees the outcome at their next sign-in attempt and may appeal again.
+- **Q8 Audit log (2026-12-10):** "yes keeep the audit log for a year." The daily job removes entries older than one year.
 
-- Which account becomes the admin (its phone number). Until then, no admin exists.
-- **Q5 Suspend effects:** built as signed out at once, cannot sign in ("This account is suspended…"), workshop and pieces hidden; the reason is kept in the log, not shown to the person.
-- **Q8 Audit log kept 1 year:** nothing deletes the audit log yet.
+### 9.2 Still open
+
 - Backups (§6): need the owner's setup (`sc-backup` bucket, an age key, GitHub secrets).
 
 ## Change history
@@ -131,3 +132,4 @@ People can report and block, an admin can act on reports without reading private
 | --- | --- |
 | 2026-12-09 | First draft with ten questions |
 | 2026-12-10 | Owner answers recorded (§9.1); open items with build defaults (§9.2); sample accounts (AD-49) |
+| 2026-12-10 | Admin account chosen; suspension reason shown with an appeal route; audit log kept one year |

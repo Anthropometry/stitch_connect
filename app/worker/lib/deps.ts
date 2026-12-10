@@ -24,6 +24,7 @@ export interface ProfileRow {
   is_tailor: boolean
   /** M6: set by the admin; a suspended person cannot sign in. */
   suspended_at?: string | null
+  suspended_reason?: string | null
   /** M6: sample account (owner, 2026-12-10). */
   is_sample?: boolean
 }
@@ -51,6 +52,12 @@ export interface Store {
   sampleIds(): Promise<string[]>
   /** M6 Download my data: the person's own data as one object (database function export_user_data). */
   exportData(id: string): Promise<Record<string, unknown>>
+  /** M6 appeal by a suspended person (database function submit_appeal). */
+  submitAppeal(id: string, text: string): Promise<'sent' | 'open' | 'not_suspended'>
+  /** The latest appeal's status since the suspension: '', 'open', 'accepted' or 'rejected'. */
+  appealStatus(id: string): Promise<string>
+  /** Removes audit entries older than one year (owner, 2026-12-10); returns how many. */
+  purgeAudit(): Promise<number>
   /** Whether this person has an audit entry of this kind since the given time. */
   auditedSince(actor: string, action: string, sinceIso: string): Promise<boolean>
   createAccountRows(a: {

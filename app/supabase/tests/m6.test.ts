@@ -54,6 +54,7 @@ describe('DENY: admin functions refuse everyone else (T-SEC-07)', () => {
     [`select public.admin_resolve_report(gen_random_uuid(), 'dismissed')`, []],
     [`select * from public.admin_report_messages(gen_random_uuid())`, []],
     [`select public.admin_add_type(null, 'capes', 'Cape', 'Cape')`, []],
+    [`select public.admin_reject_appeal($1)`, [C2]],
   ]
   it.each(calls)('%s → refused for a client, a tailor and a visitor', async (sql, params) => {
     for (const who of [C, T]) await expect(as(who, sql, params)).rejects.toThrow(/admins only/)
@@ -61,13 +62,17 @@ describe('DENY: admin functions refuse everyone else (T-SEC-07)', () => {
   })
 
   it('app users cannot read or write admins, reports or blocks directly', async () => {
-    for (const table of ['admins', 'reports', 'blocks']) {
+    for (const table of ['admins', 'reports', 'blocks', 'appeals']) {
       await expect(as(C, `select * from public.${table}`)).rejects.toThrow(/permission denied/)
     }
     await expect(as(C, `insert into public.admins (profile_id) values ($1)`, [C])).rejects.toThrow(/permission denied/)
     await expect(as(C, `update public.profiles set is_sample = true where id = $1`, [C])).rejects.toThrow(/permission denied/)
     await expect(as(C, `update public.profiles set suspended_at = null where id = $1`, [C])).rejects.toThrow(/permission denied/)
     await expect(as(C, `select public.mark_sample($1)`, [C])).rejects.toThrow(/permission denied/)
+    // Appeals and the log clean-up are for the Worker only.
+    await expect(as(C, `select public.submit_appeal($1, 'please')`, [C])).rejects.toThrow(/permission denied/)
+    await expect(as(C, `select public.appeal_status($1)`, [C])).rejects.toThrow(/permission denied/)
+    await expect(as(C, `select public.purge_audit_log()`)).rejects.toThrow(/permission denied/)
   })
 
   it('a tailor cannot hide or un-hide pieces themself', async () => {
@@ -169,6 +174,30 @@ describe('admin actions', () => {
     expect((await as('anon', `select id from public.public_tailors`)).rows).toHaveLength(1)
     const actions = (await owner<{ action: string }>(`select action from public.audit_log order by id`)).map((r) => r.action)
     expect(actions).toEqual(expect.arrayContaining(['admin_suspend', 'admin_unsuspend']))
+  })
+
+  it('suspension needs a reason; one appeal at a time; the admin keeps or lifts it', async () => {
+    await expect(as(A, `select public.admin_suspend($1, ' ')`, [T])).rejects.toThrow(/reason needed/)
+    expect((await owner<{ r: string }>(`select public.submit_appeal($1, 'I did nothing wrong') as r`, [T]))[0].r).toBe('not_suspended')
+    await one(A, `select public.admin_suspend($1, 'Fake pieces')`, [T])
+    expect((await owner<{ r: string }>(`select public.appeal_status($1) as r`, [T]))[0].r).toBe('')
+    expect((await owner<{ r: string }>(`select public.submit_appeal($1, 'I did nothing wrong') as r`, [T]))[0].r).toBe('sent')
+    expect((await owner<{ r: string }>(`select public.submit_appeal($1, 'again') as r`, [T]))[0].r).toBe('open')
+    const row = (await as<{ appeal_text: string; appeal_status: string; reason: string }>(A, `select * from public.admin_suspended()`)).rows[0]
+    expect(row).toMatchObject({ appeal_text: 'I did nothing wrong', appeal_status: 'open', reason: 'Fake pieces' })
+    expect((await one<{ c: { open_appeals: number } }>(A, `select public.admin_counts() as c`))!.c.open_appeals).toBe(1)
+    await one(A, `select public.admin_reject_appeal($1)`, [T])
+    expect((await owner<{ r: string }>(`select public.appeal_status($1) as r`, [T]))[0].r).toBe('rejected')
+    await expect(as(A, `select public.admin_reject_appeal($1)`, [T])).rejects.toThrow(/no open appeal/)
+    expect((await owner<{ r: string }>(`select public.submit_appeal($1, 'second try') as r`, [T]))[0].r).toBe('sent')
+    await one(A, `select public.admin_unsuspend($1)`, [T])
+    expect(await owner(`select status from public.appeals where person_id = $1 order by created_at`, [T])).toEqual([{ status: 'rejected' }, { status: 'accepted' }])
+  })
+
+  it('the audit log keeps one year', async () => {
+    await seed(db, `insert into public.audit_log (actor, action, detail, at) values (null, 'old', '{}', now() - interval '13 months'), (null, 'recent', '{}', now() - interval '11 months');`)
+    expect((await owner<{ n: number }>(`select public.purge_audit_log() as n`))[0].n).toBe(1)
+    expect((await owner<{ action: string }>(`select action from public.audit_log where action in ('old', 'recent')`)).map((r) => r.action)).toEqual(['recent'])
   })
 
   it('flagged piece: the tailor\'s phone flags it, the admin keeps it', async () => {

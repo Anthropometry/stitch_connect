@@ -93,6 +93,20 @@ export class MemoryStore implements Store {
   async auditedSince(actor: string, action: string, sinceIso: string) {
     return this.audits.some((a) => a.actor === actor && a.action === action && a.at >= sinceIso)
   }
+  appeals: { person: string; text: string; status: string }[] = []
+  async submitAppeal(id: string, text: string) {
+    const p = this.profiles.find((x) => x.id === id)
+    if (!p?.suspended_at) return 'not_suspended' as const
+    if (this.appeals.some((a) => a.person === id && a.status === 'open')) return 'open' as const
+    this.appeals.push({ person: id, text, status: 'open' })
+    return 'sent' as const
+  }
+  async appealStatus(id: string) {
+    return this.appeals.filter((a) => a.person === id).at(-1)?.status ?? ''
+  }
+  async purgeAudit() {
+    return 0
+  }
   async exportData(id: string) {
     const p = this.profiles.find((x) => x.id === id)
     return { profile: p ? { phone: p.phone } : null }

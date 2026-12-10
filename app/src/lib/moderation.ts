@@ -97,6 +97,7 @@ export const adminHidePiece = (piece: string, hidden: boolean) => rpc<null>('adm
 export const adminKeepPiece = (piece: string) => rpc<null>('admin_keep_piece', { p_piece: piece })
 export const adminSuspend = (person: string, reason: string) => rpc<null>('admin_suspend', { p_person: person, p_reason: reason })
 export const adminUnsuspend = (person: string) => rpc<null>('admin_unsuspend', { p_person: person })
+export const adminRejectAppeal = (person: string) => rpc<null>('admin_reject_appeal', { p_person: person })
 
 export interface FlaggedPiece {
   id: string
@@ -116,6 +117,9 @@ export interface SuspendedPerson {
   workshop: string
   suspended_at: string
   reason: string
+  appeal_text: string | null
+  appeal_at: string | null
+  appeal_status: 'open' | 'accepted' | 'rejected' | null
 }
 export const adminSuspended = () => rpc<SuspendedPerson[]>('admin_suspended').then((r) => r ?? [])
 

@@ -104,10 +104,10 @@ export function supabaseStore(db: SupabaseClient): Store {
       ok(await db.from('login_guard').delete().eq('key', key), 'guardClear')
     },
     async profileByPhone(phone) {
-      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, is_sample').eq('phone', phone).maybeSingle(), 'profileByPhone') as ProfileRow) ?? null
+      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, suspended_reason, is_sample').eq('phone', phone).maybeSingle(), 'profileByPhone') as ProfileRow) ?? null
     },
     async profileById(id) {
-      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, is_sample').eq('id', id).maybeSingle(), 'profileById') as ProfileRow) ?? null
+      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, suspended_reason, is_sample').eq('id', id).maybeSingle(), 'profileById') as ProfileRow) ?? null
     },
     async createAccountRows(a) {
       ok(
@@ -140,12 +140,21 @@ export function supabaseStore(db: SupabaseClient): Store {
     async markSample(id) {
       ok(await db.rpc('mark_sample', { p_id: id }), 'markSample')
     },
+    async submitAppeal(id, text) {
+      return ok(await db.rpc('submit_appeal', { p_person: id, p_text: text }), 'submitAppeal') as 'sent' | 'open' | 'not_suspended'
+    },
+    async appealStatus(id) {
+      return (ok(await db.rpc('appeal_status', { p_person: id }), 'appealStatus') as string | null) ?? ''
+    },
+    async purgeAudit() {
+      return (ok(await db.rpc('purge_audit_log'), 'purgeAudit') as number | null) ?? 0
+    },
     async exportData(id) {
       return ok(await db.rpc('export_user_data', { uid: id }), 'exportData') as Record<string, unknown>
     },
     async auditedSince(actor, action, sinceIso) {
       const r = ok(
-        await db.from('audit_log').select('id').eq('actor', actor).eq('action', action).gte('created_at', sinceIso).limit(1),
+        await db.from('audit_log').select('id').eq('actor', actor).eq('action', action).gte('at', sinceIso).limit(1),
         'auditedSince',
       ) as unknown[] | null
       return (r ?? []).length > 0

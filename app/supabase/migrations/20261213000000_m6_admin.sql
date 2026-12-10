@@ -430,13 +430,15 @@ begin
 end;
 $$;
 
--- Suspend: no sign-in, every session ended, workshop and pieces hidden (spec §2).
+-- Suspend: no sign-in, every session ended, workshop and pieces hidden (spec §2). The reason is shown
+-- to the person when they try to sign in, with a way to appeal (owner, 2026-12-10).
 create function public.admin_suspend(p_person uuid, p_reason text) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare admin uuid := public.need_admin();
 begin
   if p_person = admin then raise exception 'not yourself' using errcode = '42501'; end if;
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason needed' using errcode = '22023'; end if;
   update public.profiles set suspended_at = now(), suspended_reason = left(btrim(coalesce(p_reason, '')), 300)
   where id = p_person and suspended_at is null;
   if not found then raise exception 'person not found' using errcode = '42501'; end if;
@@ -454,20 +456,97 @@ as $$
 declare admin uuid := public.need_admin();
 begin
   update public.profiles set suspended_at = null, suspended_reason = null where id = p_person;
+  update public.appeals set status = 'accepted', resolved_at = now(), resolved_by = admin where person_id = p_person and status = 'open';
   insert into public.audit_log (actor, action, detail) values (admin, 'admin_unsuspend', jsonb_build_object('person', p_person));
 end;
 $$;
 
+-- Appeals (owner, 2026-12-10): a suspended person can ask the admin to look again, one open appeal at a time.
+-- Written only by the Worker after it checks the person's PIN (they cannot sign in).
+create table public.appeals (
+  id          uuid primary key default gen_random_uuid(),
+  person_id   uuid not null references public.profiles (id) on delete cascade,
+  text        text not null check (char_length(btrim(text)) between 3 and 1000),
+  status      text not null default 'open' check (status in ('open', 'accepted', 'rejected')),
+  created_at  timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolved_by uuid references public.profiles (id) on delete set null
+);
+create unique index appeals_one_open on public.appeals (person_id) where status = 'open';
+alter table public.appeals enable row level security;
+revoke all on public.appeals from anon, authenticated;
+
+-- Returns 'sent', 'open' (one already waiting) or 'not_suspended'.
+create function public.submit_appeal(p_person uuid, p_text text) returns text
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.profiles where id = p_person and suspended_at is not null) then return 'not_suspended'; end if;
+  if exists (select 1 from public.appeals where person_id = p_person and status = 'open') then return 'open'; end if;
+  insert into public.appeals (person_id, text) values (p_person, left(btrim(p_text), 1000));
+  insert into public.audit_log (actor, action, detail) values (p_person, 'appeal_sent', '{}'::jsonb);
+  return 'sent';
+end;
+$$;
+
+-- The latest appeal's status since the suspension, for the sign-in screen ('' when none).
+create function public.appeal_status(p_person uuid) returns text
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select a.status from public.appeals a join public.profiles p on p.id = a.person_id
+                   where a.person_id = p_person and a.created_at >= p.suspended_at
+                   order by a.created_at desc limit 1), '')
+$$;
+
+create function public.admin_reject_appeal(p_person uuid) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare admin uuid := public.need_admin();
+begin
+  update public.appeals set status = 'rejected', resolved_at = now(), resolved_by = admin where person_id = p_person and status = 'open';
+  if not found then raise exception 'no open appeal' using errcode = '22023'; end if;
+  insert into public.audit_log (actor, action, detail) values (admin, 'admin_reject_appeal', jsonb_build_object('person', p_person));
+end;
+$$;
+
+-- The audit log is kept one year (owner, 2026-12-10); the daily cron removes older entries.
+create function public.purge_audit_log() returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare n integer;
+begin
+  delete from public.audit_log where at < now() - interval '1 year';
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+revoke all on function public.submit_appeal(uuid, text) from public, anon, authenticated;
+revoke all on function public.appeal_status(uuid) from public, anon, authenticated;
+revoke all on function public.purge_audit_log() from public, anon, authenticated;
+grant execute on function public.submit_appeal(uuid, text) to service_role;
+grant execute on function public.appeal_status(uuid) to service_role;
+grant execute on function public.purge_audit_log() to service_role;
+revoke all on function public.admin_reject_appeal(uuid) from public, anon;
+grant execute on function public.admin_reject_appeal(uuid) to authenticated;
+
 create function public.admin_suspended()
-returns table (id uuid, name text, workshop text, suspended_at timestamptz, reason text)
+returns table (id uuid, name text, workshop text, suspended_at timestamptz, reason text,
+               appeal_text text, appeal_at timestamptz, appeal_status text)
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
   perform public.need_admin();
   return query
-    select p.id, p.name, coalesce(t.workshop_name, ''), p.suspended_at, coalesce(p.suspended_reason, '')
-    from public.profiles p left join public.tailor_profiles t on t.profile_id = p.id
-    where p.suspended_at is not null order by p.suspended_at desc;
+    select p.id, p.name, coalesce(t.workshop_name, ''), p.suspended_at, coalesce(p.suspended_reason, ''),
+           a.text, a.created_at, a.status
+    from public.profiles p
+    left join public.tailor_profiles t on t.profile_id = p.id
+    left join lateral (select ap.text, ap.created_at, ap.status from public.appeals ap
+                       where ap.person_id = p.id and ap.created_at >= p.suspended_at
+                       order by ap.created_at desc limit 1) a on true
+    where p.suspended_at is not null
+    order by (a.status = 'open') desc nulls last, p.suspended_at desc;
 end;
 $$;
 
@@ -490,6 +569,7 @@ begin
     'orders_7d', (select count(*) from public.orders where created_at > now() - interval '7 days'),
     'messages_7d', (select count(*) from public.messages where created_at > now() - interval '7 days'),
     'open_reports', (select count(*) from public.reports where status = 'open'),
+    'open_appeals', (select count(*) from public.appeals where status = 'open'),
     'flagged', (select count(*) from public.pieces where flagged_at is not null and status = 'active'),
     'suspended', (select count(*) from public.profiles where suspended_at is not null),
     'type_requests', (select count(*) from public.type_suggestions)

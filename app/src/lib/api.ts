@@ -81,6 +81,9 @@ const CODES: Record<string, MessageKey> = {
   adults_only: 'err.adultsOnly',
   blocked: 'err.blocked',
   once_a_day: 'err.onceADay',
+  appeal_open: 'suspended.appealWaiting',
+  appeal_text: 'suspended.appealShort',
+  not_suspended: 'suspended.notSuspended',
   suspended: 'err.suspended',
   admins_only: 'err.generic',
 }
