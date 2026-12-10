@@ -42,6 +42,7 @@ export async function api<T>(path: string, body?: unknown, accessToken?: string)
 
 const CODES: Record<string, MessageKey> = {
   human: 'err.human',
+  human_load: 'err.humanLoad',
   rate: 'err.rate',
   phone: 'err.phoneEnter',
   not_configured: 'err.notConfigured',

@@ -58,6 +58,9 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-52 | **Device layouts:** the app picks its layout from the screen width (phone under 768 px, tablet 768–1199 px, computer 1200 px and up), not from the device brand. Tablets get a side rail, computers a side menu, wide pages and Messages as list beside chat; mouse users get hover states. Extends AD-42 | Approved (owner, 2026-12-10) |
+| AD-51 | **Camera photos from the gallery:** everyone may pick the camera photos from their gallery instead of taking them live; each photo gets the same checks and is refused with the reason if it fails. The person is asked for recent photos. Gallery photos are treated like camera photos, "Keep my photos" included | Approved (owner, 2026-12-10) |
+| AD-50 | **Tailor privacy:** the public (visitors and other users) sees a tailor's workshop name and town, never their personal name or area; search does not match them | Approved (owner, 2026-12-10) |
 | AD-49 | **Sample accounts on the live app**, tagged "Sample", in the number block +237 699 00 0xxx, made through a Worker route open only while a temporary secret is set. Amends architecture §S-3 ("No auto-seeding") for these accounts only | Approved (owner, 2026-12-10) |
 | AD-48 | **Body M warnings in our own words:** the app writes its own English and French text for each known model warning, with the same meaning; an unknown warning is shown as the model returns it. Amends AD-32 for model warnings | Approved (owner, 2026-12-10) |
 | AD-47 | **Body M files in R2 `sc-models`** (private), served by the Worker at `/models/anthro/<version>/`, with the SHA-256 of `MANIFEST.json` built into the app. Amends AD-46 for Body M only; MediaPipe stays as in AD-46 | Approved (owner, 2026-12-10) |
@@ -295,6 +298,24 @@
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
 
+### AD-52: Device layouts (extends AD-42)
+- **Context:** laptop feedback: the app "did not seem like an app but like clicking pages". AD-42 already asks for a layout per device.
+- **Decision (owner, 2026-12-10):** "on the laptop layout, detect the decice and let the experience betailored to the devoce, from a phonce of differnt screen sizes to a tablet(ios or androisd) and a laptop or desktop display. put on you design and user expereience hat for this."
+- **How:** the screen width decides (`src/lib/useScreen.ts`, same numbers in `index.css`), which is right for any brand, foldables and turned tablets. Brand detection (user agent) was not used: it is unreliable and cannot tell a small laptop window from a large one. Spec: `specs/features/M7-device-layouts.md`.
+- **Status:** approved by the owner, 2026-12-10.
+
+### AD-51: Camera photos from the gallery
+- **Context:** while testing Body M the owner uploaded photos from the device; testers may not be at a place to take photos.
+- **Decision (owner, 2026-12-10):** "Let us give the photo upload option to everyone. If soeone decideds to add the photos from galerey, then they should ne notified to upload a recent image. No do not keeep them out." (the last part answers whether gallery photos should be left out of "Keep my photos").
+- **How:** on the camera intro, "Use photos from my gallery" beside "Start camera". Each view (front, back, side) is picked and checked like a live photo (one person, pose, arms, feet, light, outline). A refused photo shows why, and the person picks another. A note asks for recent photos; one older than 90 days by its file date gets an extra note (it does not block). Photos stay in memory as in SEC-101. Spec: M5 §1.9.
+- **Status:** approved by the owner, 2026-12-10.
+
+### AD-50: Tailor privacy on the public workshop
+- **Context:** the public tailor list carried the tailor's personal name and area; cards and the workshop page showed them.
+- **Decision (owner, 2026-12-10):** "yes enforce the tailor privacy" (answer to: show only the workshop name and location, hide the personal name and address?).
+- **How:** `public_tailors.name` is the workshop name and `area` is empty (migration `20261214000000_m7_privacy_fixes.sql`); search matches neither. The personal name stays in the tailor's own profile and in their conversations. Matches PRIVACY_POLICY §2 (the public workshop page lists the workshop name, not the person's name).
+- **Status:** approved by the owner, 2026-12-10. Reaches production after "approve db push".
+
 ### AD-49: Sample accounts on the live app (amends architecture S-3 for these accounts)
 - **Context:** the owner wants testers to "appreciate the app in action with sample people on it": tailors in Cameroon and Ghana with pieces, and some clients. Architecture S-3 says "No auto-seeding. Demo data exists only in local development seeds." Accounts made locally cannot sign in on the live app (different PIN pepper).
 - **Decision (owner, 2026-12-10):** "let us have tagged sample on the live app. Yes use that block of numbers. Put some ghana and Cameroon. You have my permission to download free-licence photos online. Alright do that for the pins and number file."
@@ -432,3 +453,4 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | 2026-12-10 | AD-47 approved by the owner |
 | 2026-12-10 | AD-48 (own EN/FR Body M warnings) approved by the owner; M8 pilot accuracy check (T-BM-11) dropped |
 | 2026-12-10 | AD-49 (sample accounts on the live app) approved by the owner. AD-47 and AD-48 are on the M8 branch |
+| 2026-12-10 | AD-50 (tailor privacy), AD-51 (camera photos from the gallery) and AD-52 (device layouts) approved by the owner |

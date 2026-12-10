@@ -6,20 +6,9 @@ import { warm } from './chrome'
 
 /** Catalogue building blocks ported from the prototype (CoverImg, Swatch, PhotoButton, Loading, TabBar, ImageViewer), AD-39. */
 
-/** A wide photo fills the cover; a logo or square picture sits whole in the middle. */
+/** The cover photo always fills the whole cover, cropped from the centre (owner, 2026-12-10: no empty bands). */
 export function CoverImg({ src, alt }: { src: string; alt: string }) {
-  const [fit, setFit] = useState<'cover' | 'contain'>('cover')
-  return (
-    <img
-      className={'cover-img ' + fit}
-      src={src}
-      alt={alt}
-      onLoad={(e) => {
-        const i = e.currentTarget
-        setFit(i.naturalWidth / Math.max(1, i.naturalHeight) < 1.6 ? 'contain' : 'cover')
-      }}
-    />
-  )
+  return <img className="cover-img" src={src} alt={alt} />
 }
 
 export function Swatch({ piece }: { piece: Pick<Piece, 'name' | 'tone' | 'front'> }) {
@@ -31,13 +20,25 @@ export function Swatch({ piece }: { piece: Pick<Piece, 'name' | 'tone' | 'front'
   )
 }
 
-export function PhotoButton({ label, onPick, busy }: { label: string; onPick: (file: File) => void; busy: boolean }) {
+export function PhotoButton({
+  label,
+  onPick,
+  busy,
+  icon = 'camera',
+  className = 'chip',
+}: {
+  label: string
+  onPick: (file: File) => void
+  busy: boolean
+  icon?: IconName
+  className?: string
+}) {
   const { t } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <button type="button" className="chip" onClick={() => input.current?.click()} disabled={busy}>
-        <Icon name="camera" size={15} /> {busy ? t('photo.uploading') : label}
+      <button type="button" className={className} onClick={() => input.current?.click()} disabled={busy}>
+        <Icon name={icon} size={15} /> {busy ? t('photo.uploading') : label}
       </button>
       <input
         ref={input}
@@ -72,11 +73,34 @@ export interface TabItem<T extends string> {
   avatar?: string
 }
 
-export function TabBar<T extends string>({ items, active, onPick }: { items: TabItem<T>[]; active: T; onPick: (id: T) => void }) {
+/**
+ * Bottom tab bar on phones; on tablets a side rail and on computers a side menu with the logo
+ * (M7 device layouts, CSS only). `label` names the navigation for screen readers.
+ */
+export function TabBar<T extends string>({
+  items,
+  active,
+  onPick,
+  label,
+}: {
+  items: TabItem<T>[]
+  active: T
+  onPick: (id: T) => void
+  label?: string
+}) {
   return (
-    <nav className="tabbar">
+    <nav className="tabbar" aria-label={label}>
+      <span className="tabbar-brand" aria-hidden="true">
+        <img src="/brand/stitch-logo.png" alt="" />
+        Stitch Connect
+      </span>
       {items.map((item) => (
-        <button key={item.id} className={'tab' + (item.id === active ? ' on' : '')} onClick={() => onPick(item.id)}>
+        <button
+          key={item.id}
+          className={'tab' + (item.id === active ? ' on' : '')}
+          aria-current={item.id === active ? 'page' : undefined}
+          onClick={() => onPick(item.id)}
+        >
           <span className="tab-icon">
             {item.avatar ? <img className="tab-avatar" src={item.avatar} alt="" /> : <Icon name={item.icon} size={22} />}
             {item.badge ? <em className="badge">{item.badge}</em> : null}

@@ -170,8 +170,16 @@ describe('admin actions', () => {
     expect((await as('anon', `select id from public.pieces`)).rows).toHaveLength(0)
     expect((await as(A, `select * from public.admin_suspended()`)).rows).toHaveLength(1)
     await expect(as(A, `select public.admin_suspend($1, '')`, [A])).rejects.toThrow(/not yourself/)
+    // M7 fix: no new chat with, and no recommendation of, a suspended tailor.
+    await expect(as(C, `select public.start_conversation($1)`, [T])).rejects.toThrow(/no such tailor/)
+    await one(C, `select public.recommend_tailor($1)`, [T])
+    expect(await owner(`select id from public.conversations`)).toHaveLength(0)
     await one(A, `select public.admin_unsuspend($1)`, [T])
     expect((await as('anon', `select id from public.public_tailors`)).rows).toHaveLength(1)
+    // M7 fix: unsuspending someone not suspended (or unknown) is an error, not a silent no-op.
+    await expect(as(A, `select public.admin_unsuspend($1)`, [T])).rejects.toThrow(/person not found/)
+    await expect(as(A, `select public.admin_unsuspend(gen_random_uuid())`)).rejects.toThrow(/person not found/)
+    expect(await start()).toBeTruthy()
     const actions = (await owner<{ action: string }>(`select action from public.audit_log order by id`)).map((r) => r.action)
     expect(actions).toEqual(expect.arrayContaining(['admin_suspend', 'admin_unsuspend']))
   })

@@ -192,3 +192,16 @@ Photos (M2), workshop and pieces (M2), browsing (M2), chat (M3), the data downlo
 - **Q3:** chat language EN/FR only for now (D7). OK?
 - **Q4:** profile and cover photos wait for M2 (D12). OK?
 - **Q5:** the Terms and Privacy Policy shown in the app are the approved **English working drafts** until the French versions and the filled-in `[brackets]` are ready. OK for testing?
+
+## Owner feedback (2026-12-10): the security check
+
+Owner: "somethime the cloudfalre turnstile does not aprea on the screen for the person to tick it but restarins the persons from login saying that the the security check is not validated."
+
+Found: the check is invisible while Cloudflare decides; on a slow link its box appeared only after about 15 s. A tap on Sign in before that sent no token, and the server refused it. At sign-up (WhatsApp check paused, AD-41) the token was taken on the number step and used later on the PIN step, so it could expire, and a second try reused a spent token.
+
+Applied:
+- Sign in, sign-up and the WhatsApp check now **wait for the check to finish** (up to 60 s) before sending, instead of sending no token.
+- A line under the form says "Security check in progress…" while it runs, and "Tick the box above…" when Cloudflare shows its box.
+- At sign-up the check sits on the PIN step, and a fresh token is taken for each try.
+- If the check cannot load at all (no network, a blocker), the person is told so instead of "complete the security check".
+- The server check is unchanged (fails closed).

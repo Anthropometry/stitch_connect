@@ -40,7 +40,6 @@ import { flagPiece } from '../../lib/moderation'
  * garment type (D5), size tags from the built-in chart (D6).
  */
 
-const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
 const SHELF_LABEL: Record<Shelf, MessageKey> = { make: 'shelf.make', ready: 'shelf.ready', material: 'shelf.material' }
 const KICKER: Record<Shelf, MessageKey> = { make: 'ws.madeToMeasure', ready: 'shelf.ready', material: 'piece.kicker.material' }
 const UNIT_LABEL: Record<PriceUnit, MessageKey> = { yard: 'unit.yard', metre: 'unit.metre', piece: 'unit.piece' }
@@ -131,7 +130,7 @@ export function WorkshopView({
   const title = tailor.workshop_name || tailor.name
 
   return (
-    <div className="page fade-in">
+    <div className="page wide fade-in">
       <div className="cover" style={{ background: warm(tailor.tone) }}>
         {tailor.cover_key && <CoverImg src={mediaUrl(tailor.cover_key)} alt={title + ' cover'} />}
         <div className="cover-bar">
@@ -144,8 +143,8 @@ export function WorkshopView({
           )}
           <span className="cover-actions">
             {owner ? (
-              <button className="icon-btn light" onClick={onEdit} aria-label={t('ws.edit')}>
-                <Icon name="edit" />
+              <button className="chip cover-chip" onClick={onEdit}>
+                <Icon name="edit" size={15} /> {t('ws.edit')}
               </button>
             ) : (
               <button className="icon-btn light" onClick={() => setRecommend(true)} aria-label={t('ws.recommend')}>
@@ -159,7 +158,6 @@ export function WorkshopView({
         <Avatar name={tailor.name} tone={tailor.tone} photo={mediaUrl(tailor.avatar_key)} size={76} />
         <h1 className="serif h1">{title}</h1>
         {tailor.is_sample && <SampleTag />}
-        <p className="muted">{tailor.name}</p>
         {where && (
           <p className="place">
             <Icon name="pin" size={14} /> {where}
@@ -388,7 +386,7 @@ export function PieceSheet({
         ) : (
           <>
             <button className="btn primary top-gap" onClick={() => void openChat(tailor.id, piece)}>
-              {fmt(t(piece.shelf === 'ready' ? 'piece.askReserve' : 'piece.askAbout'), { name: first(tailor.name) })}
+              {fmt(t(piece.shelf === 'ready' ? 'piece.askReserve' : 'piece.askAbout'), { name: tailor.name })}
             </button>
             {signedIn && (
               <button className="link small report-line" onClick={() => setReporting(true)}>
@@ -735,10 +733,10 @@ export function RecommendSheet({ tailor, onClose }: { tailor: PublicTailor; onCl
   return (
     <Sheet onClose={onClose}>
       <div className="sheet-body">
-        <h2 className="serif h2">{fmt(t('rec.title'), { first: first(tailor.name) })}</h2>
+        <h2 className="serif h2">{fmt(t('rec.title'), { first: name })}</h2>
         <p className="muted">
           {fmt(t('rec.body'), { name })}
-          {canTell && ' ' + fmt(t('rec.told'), { first: first(tailor.name) })}
+          {canTell && ' ' + fmt(t('rec.told'), { first: name })}
         </p>
         <div className="share-grid">
           <a className="share-btn" href={'https://wa.me/?text=' + encodeURIComponent(text)} target="_blank" rel="noreferrer" onClick={tell}>

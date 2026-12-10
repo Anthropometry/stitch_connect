@@ -234,6 +234,16 @@ describe('public tailors and phone numbers', () => {
     expect(JSON.stringify(rows)).not.toContain('+2376')
   })
 
+  it("DENY: the public never sees the tailor's personal name or area (owner, 2026-12-10)", async () => {
+    await as(T, `update public.tailor_profiles set area = 'Bastos' where profile_id = '${T}'`)
+    const { rows } = await as<{ name: string; workshop_name: string; area: string | null }>('anon', `select * from public.public_tailors where id = '${T}'`)
+    expect(rows[0].name).toBe(rows[0].workshop_name)
+    expect(rows[0].area).toBeNull()
+    expect(JSON.stringify(rows)).not.toContain('Bastos')
+    const personal = (await db.query<{ name: string }>(`select name from public.profiles where id = '${T}'`)).rows[0].name
+    expect(JSON.stringify(rows)).not.toContain(personal)
+  })
+
   it('DENY: the view cannot be changed', async () => {
     await expect(as(T, `update public.public_tailors set bio = 'x'`)).rejects.toThrow(/permission denied|cannot update view/)
   })
@@ -265,6 +275,13 @@ describe('search', () => {
     expect((await search('kaba')).rows.filter((r) => r.kind === 'piece')).toHaveLength(2)
     expect((await search('eclat')).rows.map((r) => r.id)).toEqual([T])
     expect((await search('YAOUNDE')).rows.map((r) => r.id)).toEqual([T])
+  })
+
+  it("DENY: a tailor's personal name or area finds nothing (owner, 2026-12-10)", async () => {
+    await db.exec(`update public.tailor_profiles set area = 'Bastos' where profile_id = '${T}'`)
+    const personal = (await db.query<{ name: string }>(`select name from public.profiles where id = '${T}'`)).rows[0].name
+    expect((await search(personal)).rows.filter((r) => r.kind === 'tailor')).toHaveLength(0)
+    expect((await search('bastos')).rows).toHaveLength(0)
   })
 
   it('needs two letters and treats % and _ as text', async () => {

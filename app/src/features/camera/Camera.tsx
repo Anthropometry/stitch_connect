@@ -235,6 +235,32 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     setStep('results')
   }
 
+  const taken = (list: Taken[]) => {
+    const all = { ...shots }
+    for (const s of list) {
+      const old = all[s.view]
+      if (old) clear(old.canvas)
+      all[s.view] = s
+    }
+    setShots(all)
+    void work(all, intro!)
+  }
+  const leave = () => setStep(Object.keys(shots).length === VIEWS.length && out ? 'results' : 'intro')
+
+  if (step === 'camera' && intro?.source === 'gallery')
+    return (
+      <GalleryPick
+        key={todo.join()}
+        set={set}
+        views={todo}
+        intro={intro}
+        reasons={refused}
+        onCancel={leave}
+        onManual={() => navigate(byHand)}
+        onDone={taken}
+      />
+    )
+
   if (step === 'camera' && intro)
     return (
       <LiveCamera
@@ -244,18 +270,9 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
         intro={intro}
         tailor={!!client}
         reasons={refused}
-        onCancel={() => setStep(Object.keys(shots).length === VIEWS.length && out ? 'results' : 'intro')}
+        onCancel={leave}
         onManual={() => navigate(byHand)}
-        onDone={(taken) => {
-          const all = { ...shots }
-          for (const s of taken) {
-            const old = all[s.view]
-            if (old) clear(old.canvas)
-            all[s.view] = s
-          }
-          setShots(all)
-          void work(all, intro)
-        }}
+        onDone={taken}
       />
     )
 
@@ -353,6 +370,8 @@ interface IntroAnswers {
   voice: boolean
   keep: boolean
   motion: boolean
+  /** Photos from the camera, or picked from the gallery (owner, 2026-12-10: everyone can upload). */
+  source: 'camera' | 'gallery'
 }
 
 function Intro({
@@ -383,7 +402,7 @@ function Intro({
   const u = t(`meas.unit.${unit}` as MessageKey)
   const name = client?.name
 
-  const start = async () => {
+  const start = async (source: 'camera' | 'gallery' = 'camera') => {
     setError('')
     const h = parseValue(height, unit)
     const w = weight.trim() ? parseValue(weight, 'cm') : null
@@ -393,10 +412,11 @@ function Intro({
     if (bad === 'height') return setError(fmt(t('cam.needHeight'), { min: show(LIMITS.height.min), max: show(LIMITS.height.max), unit: u }))
     if (bad === 'weight') return setError(fmt(t('cam.needWeight'), { min: LIMITS.weight.min, max: LIMITS.weight.max }))
     // Speaking once inside the tap unlocks the voice on iPhone; motion access is asked inside the tap too.
-    if (voice && 'speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '))
-    const motion = await askMotion()
+    const camera = source === 'camera'
+    if (camera && voice && 'speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '))
+    const motion = camera ? await askMotion() : false
     void loadTools().catch(() => {})
-    onStart({ heightCm: h, heightKind, weightKg: w, weightKind: w === null ? null : weightKind, voice, keep, motion })
+    onStart({ heightCm: h, heightKind, weightKg: w, weightKind: w === null ? null : weightKind, voice, keep, motion, source })
   }
 
   const seg = <T extends string>(value: T, options: [T, MessageKey][], pick: (v: T) => void) => (
@@ -458,6 +478,9 @@ function Intro({
       <div className="foot">
         <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || !ready}>
           <Icon name="camera" size={18} /> {t('cam.start')}
+        </button>
+        <button className="btn ghost" onClick={() => void start('gallery')} disabled={!height.trim() || !ready}>
+          <Icon name="image" size={18} /> {t('pick.start')}
         </button>
         <button className="btn ghost" onClick={onManual}>
           {t('cam.byHand')}
@@ -799,6 +822,179 @@ function LiveCamera({
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+// ---------- photos from the gallery (owner, 2026-12-10) ----------
+
+/** Older than this, the person is reminded that the body may have changed. Never blocks. */
+const OLD_DAYS = 90
+const DAY_MS = 24 * 3600 * 1000
+/** Body M's cut-out wants the short side at 1024 px or more; very large photos are scaled down to this long side. */
+const MAX_SIDE = 2560
+
+/** Runs the pose tool on one still picture (IMAGE mode), then puts it back for the live camera. */
+async function poseOf(tools: Tools, canvas: HTMLCanvasElement) {
+  await tools.pose.setOptions({ runningMode: 'IMAGE' })
+  try {
+    let pts: Pt[] | null = null
+    let people = 0
+    let mask: Shot['mask'] = null
+    tools.pose.detect(canvas, (res) => {
+      people = res.landmarks.length
+      const raw = res.landmarks[0]
+      pts = raw ? raw.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) : null
+      // The outline must be copied inside this callback, while MediaPipe still holds it.
+      try {
+        const m = res.segmentationMasks?.[0]
+        if (m) mask = { w: m.width, h: m.height, data: m.getAsFloat32Array().slice() }
+      } catch {
+        mask = null
+      }
+    })
+    return { pts: pts as Pt[] | null, people, mask: mask as Shot['mask'] }
+  } finally {
+    await tools.pose.setOptions({ runningMode: 'VIDEO' }).catch(() => {})
+  }
+}
+
+/** The picked file, upright (phone photos carry their turn in EXIF), in a canvas kept in memory only. */
+async function canvasOf(file: File): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * scale)
+  c.height = Math.round(bmp.height * scale)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close()
+  return c
+}
+
+/**
+ * The same views as the live camera, each picked from the phone's gallery and checked the same way
+ * (pose, one person, arms, feet, light, outline). A photo that fails is refused with the reason and
+ * the person picks another. A reminder asks for recent photos; one older than 90 days gets a note.
+ */
+function GalleryPick({
+  set,
+  views,
+  intro,
+  reasons,
+  onDone,
+  onCancel,
+  onManual,
+}: {
+  set: SetKind
+  views: ViewId[]
+  intro: IntroAnswers
+  reasons: string[]
+  onDone: (shots: Taken[]) => void
+  onCancel: () => void
+  onManual: () => void
+}) {
+  const { t } = useI18n()
+  const [idx, setIdx] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [old, setOld] = useState(false)
+  const taken = useRef<Taken[]>([])
+  const delivered = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  const view = views[idx]
+
+  // Photos not handed over (closed mid-way) are cleared (SEC-101).
+  useEffect(
+    () => () => {
+      if (!delivered.current) for (const s of taken.current) clear(s.canvas)
+    },
+    [],
+  )
+
+  const pick = async (file?: File) => {
+    if (!file) return
+    setProblem('')
+    setBusy(true)
+    let canvas: HTMLCanvasElement | null = null
+    try {
+      canvas = await canvasOf(file).catch(() => {
+        throw new Error(t('err.notImage'))
+      })
+      const tools = await loadTools().catch((e: Error) => {
+        throw new Error(t(e.name === 'IntegrityError' ? 'cam.err.files' : 'cam.err.load'))
+      })
+      const { pts, people, mask } = await poseOf(tools, canvas)
+      const issue = judge(view, pts, people)
+      if (issue) throw new Error(t(`pick.issue.${issue}` as MessageKey))
+      const small = document.createElement('canvas')
+      small.width = 36
+      small.height = 64
+      const sctx = small.getContext('2d', { willReadFrequently: true })!
+      sctx.drawImage(canvas, 0, 0, small.width, small.height)
+      const luma = meanLuma(sctx.getImageData(0, 0, small.width, small.height).data)
+      const shot: Taken = { view, pts: pts as Pt[], mask, w: canvas.width, h: canvas.height, canvas, tilt: null }
+      const bad = checkShot(shot, intro.heightCm, set, luma)
+      if (bad) throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
+      setOld(Date.now() - file.lastModified > OLD_DAYS * DAY_MS)
+      taken.current = [...taken.current.filter((s) => s.view !== view), shot]
+      canvas = null
+      if (idx < views.length - 1) setIdx(idx + 1)
+      else {
+        delivered.current = true
+        onDone(taken.current)
+      }
+    } catch (e) {
+      setProblem((e as Error).message || t('cam.err.load'))
+    } finally {
+      if (canvas) clear(canvas)
+      setBusy(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  return (
+    <div className="page fade-in">
+      <TopBar onBack={onCancel} title={t('pick.title')} />
+      <div className="pad form">
+        <div className="cam-steps light" aria-label={t('pick.title')}>
+          {views.map((v, i) => (
+            <span key={v} className={i < idx ? 'done' : i === idx ? 'on' : ''}>
+              {i < idx ? <Icon name="check" size={13} /> : null}
+              {t(`cam.view.${v}` as MessageKey)}
+            </span>
+          ))}
+        </div>
+        <p className="hint">{t('pick.recent')}</p>
+        {old && <p className="hint">{t('pick.old')}</p>}
+        {reasons.length > 0 && <ReasonList reasons={reasons} />}
+        <div className="pick-view">
+          <svg className="pick-guide" viewBox="0 0 120 240" aria-hidden="true">
+            {view === 'side' ? (
+              <path d="M60 14a13 13 0 110 26 13 13 0 010-26zM55 44h11l4 32 2 52-4 46 2 52H58l-4-52-2-46-2-52z" />
+            ) : (
+              <path d="M60 14a13 13 0 110 26 13 13 0 010-26zM40 46h40l14 54-8 3-8-32v52l4 62H70l-10-58-10 58H38l4-62V71l-8 32-8-3z" />
+            )}
+          </svg>
+          <span>
+            <b>{t(`cam.view.${view}` as MessageKey)}</b>
+            <small>{t(`pick.how.${view}` as MessageKey)}</small>
+          </span>
+        </div>
+        {problem && (
+          <p className="error" role="alert">
+            {t('pick.bad')} {problem}
+          </p>
+        )}
+      </div>
+      <div className="foot">
+        <button className="btn primary" onClick={() => input.current?.click()} disabled={busy}>
+          <Icon name="image" size={18} /> {busy ? t('pick.checking') : t(problem ? 'pick.another' : 'pick.choose')}
+        </button>
+        <button className="btn ghost" onClick={onManual}>
+          {t('cam.byHand')}
+        </button>
+      </div>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden onChange={(e) => void pick(e.target.files?.[0])} />
     </div>
   )
 }

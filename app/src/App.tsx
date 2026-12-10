@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Redirect, Route, Switch, useSearch } from 'wouter'
 import { I18nProvider } from './i18n/I18nProvider'
 import { homePath, SessionProvider, useSession } from './lib/session'
-import { WithTabs } from './features/app/AppFrame'
+import { MessagesSplit, WithTabs } from './features/app/AppFrame'
+import { useScreen } from './lib/useScreen'
 import { Tailors } from './features/tailors/Tailors'
 import { Inbox, ThreadPage } from './features/chat/Chat'
 import { OwnWorkshop, TailorWorkshopPage } from './features/workshop/WorkshopPages'
@@ -28,6 +29,24 @@ function SignedOutOnly({ children }: { children: ReactNode }) {
 }
 function SignedInOnly({ children }: { children: ReactNode }) {
   return useSession().status === 'in' ? <WithTabs>{children}</WithTabs> : <Redirect to="/" replace />
+}
+/** The inbox: one screen on phones and tablets, list and chat side by side on computers (M7). */
+function InboxRoute({ kind }: { kind: 'client' | 'tailor' }) {
+  const wide = useScreen() === 'desktop'
+  return <SignedInOnly>{wide ? <MessagesSplit /> : <Inbox key={kind} />}</SignedInOnly>
+}
+/** A chat: full screen on phones and tablets; beside the list, with the menu, on computers (M7). */
+function ChatRoute({ id }: { id: string }) {
+  const wide = useScreen() === 'desktop'
+  return wide ? (
+    <SignedInOnly>
+      <MessagesSplit id={id} />
+    </SignedInOnly>
+  ) : (
+    <SignedInBare>
+      <ThreadPage key={id} id={id} />
+    </SignedInBare>
+  )
 }
 /** Signed in, full screen without the tab bar (a chat thread). */
 function SignedInBare({ children }: { children: ReactNode }) {
@@ -106,17 +125,9 @@ function Screens() {
         </SignedInOnly>
       </Route>
       <Route path="/messages">
-        <SignedInOnly>
-          <Inbox key="client" />
-        </SignedInOnly>
+        <InboxRoute kind="client" />
       </Route>
-      <Route path="/chat/:id">
-        {(p) => (
-          <SignedInBare>
-            <ThreadPage key={p.id} id={p.id} />
-          </SignedInBare>
-        )}
-      </Route>
+      <Route path="/chat/:id">{(p) => <ChatRoute id={p.id} />}</Route>
       <Route path="/measurements">
         <SignedInOnly>
           <MeasurementsPage />
@@ -140,9 +151,7 @@ function Screens() {
         )}
       </Route>
       <Route path="/requests">
-        <SignedInOnly>
-          <Inbox key="tailor" />
-        </SignedInOnly>
+        <InboxRoute kind="tailor" />
       </Route>
       <Route path="/clients">
         <SignedInOnly>

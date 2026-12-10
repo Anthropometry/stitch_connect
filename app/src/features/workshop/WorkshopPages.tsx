@@ -43,16 +43,17 @@ export function OwnWorkshop() {
       </div>
     )
 
+  // The tailor's own page shows what the public sees (owner, 2026-12-10): no personal name, no area.
   const tailor: PublicTailor = {
     id: me.id,
-    name: me.name,
+    name: shop.workshop_name || me.name,
     workshop_name: shop.workshop_name,
     bio: shop.bio,
     specialties: shop.specialties,
     country: shop.country,
     region: shop.region,
     city: shop.city,
-    area: shop.area,
+    area: '',
     tone: me.tone,
     avatar_key: me.avatar_key,
     cover_key: shop.cover_key,

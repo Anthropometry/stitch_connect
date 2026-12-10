@@ -120,7 +120,7 @@ export function useUnreadCount(role: Role | null): number {
 
 export function Inbox() {
   const { t } = useI18n()
-  const [, navigate] = useLocation()
+  const [path, navigate] = useLocation()
   const me = useSession().profile!
   const role = activeRole(me)
   const dates = useDates()
@@ -248,7 +248,12 @@ export function Inbox() {
       ) : (
         <div className="list pad">
           {shown.map((c) => (
-            <button key={c.id} className={'row' + (c.unread ? ' unread' : '')} onClick={() => navigate(`/chat/${c.id}`)}>
+            <button
+              key={c.id}
+              className={'row' + (c.unread ? ' unread' : '') + (path === `/chat/${c.id}` ? ' on' : '')}
+              aria-current={path === `/chat/${c.id}` ? 'page' : undefined}
+              onClick={() => navigate(`/chat/${c.id}`)}
+            >
               <Avatar
                 name={c.other_deleted ? '?' : c.other_name}
                 tone={c.other_tone}
