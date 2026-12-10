@@ -1,10 +1,10 @@
 # M8: Body M r4 engine
 
-**Status:** first draft, 2026-12-09, for the owner's approval (questions in §8)
+**Status:** owner answers recorded 2026-12-10 (§9); A6 open
 **Milestone:** M8, separate track (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m8-bodym`
 **Implements:** F37–F41 · AD-21 (engine slot), AD-23, AD-27 (ONNX Runtime Web), AD-28 (`anthro-output/1`), AD-29 (non-commercial), AD-31, AD-32, AD-46 · SEC-70 · T-BM-02, 06, 09, 11
-**Model project:** `Anthropometry/Anthropometry_Accademic_Model`, spec `specs/s9-on-device/spec.md` (approved by Ryan, 8 Dec 2026), handover `web/anthro-device/README.md` (branch `s9-device-js`), decisions D-014, D-050 to D-056
+**Model project:** `Anthropometry/Anthropometry_Accademic_Model`, spec `specs/s9-on-device/spec.md` (approved 8 Dec 2026), handover `web/anthro-device/README.md` (branch `s9-device-js`), decisions D-014, D-050 to D-056
 
 ## Goal (one sentence)
 
@@ -55,9 +55,9 @@ The camera measures with Body M r4 on the phone: the same three photos as M5, th
 - **Retake recommended** (`retake.flag`): offer a retake first; values shown as less certain.
 - Editing, Save as, and Keep my photos unchanged.
 
-### 2.5 About screen (new)
+### 2.5 Licence text
 
-Reached from Profile. Shows app version, engine and model version, and the licence: "The camera's measurement model is trained on the BodyM dataset (Amazon), CC BY-NC 4.0: non-commercial use only." Final wording: §8 Q4.
+None in the app (owner, 2026-12-10: "List nothing about the licence. I know about it already"). AD-29 (non-commercial operation) and the F41 flag stay.
 
 ## 3. How it works
 
@@ -75,7 +75,7 @@ Reached from Profile. Shows app version, engine and model version, and the licen
 2. Cut-out tool `segmenter.fp16.onnx`: input `image` [1, 3, H, W] RGB 0–255, photo resized to short side 1024 px; output `person` probability.
 3. Photo steps (`clean`, `check`, `facing`, `toBodym`, `cropPadResize`): the model project's JavaScript, stage 1, checked byte for byte against Python.
 4. 25 outline features, corrected and standardised with `geo_fit` (stage 2, model project).
-5. `bodym_r4.fp16.onnx`: input `x` [1, 5, img_h, img_w] and `g` [1, 25]; output `z` [1, 14]. **Image size read from `model_config.json` → `network.img_h`, `network.img_w`** (r4: 256 × 128, Ryan, 2026-12-09); never hard-coded.
+5. `bodym_r4.fp16.onnx`: input `x` [1, 5, img_h, img_w] and `g` [1, 25]; output `z` [1, 14]. **Image size read from `model_config.json` → `network.img_h`, `network.img_w`** (r4: 256 × 128, 2026-12-09); never hard-coded.
 6. Formulas, routing, range and order checks, output `anthro-output/1` (stage 3, model project).
 7. The app reads the result with `readOutput` and `stateOf`, as in M5.
 
@@ -98,8 +98,8 @@ A configuration value `BODYM_ALLOWED` (Worker var, default on while the app is n
 
 | Stage | What | Depends on |
 | --- | --- | --- |
-| B | ONNX Runtime Web, files route and checks, download step, phone check, higher resolution, cut-out tool on the phone, stage-1 photo code with its 10 test images, About screen | Spec approval; Ryan's permission to copy his code (§8 Q3) |
-| C | 25 features, model run, formulas and output, results screen changes, refusal mapping | Ryan's stages 2 and 3 and `model_cases.json` |
+| B | ONNX Runtime Web, files route and checks, download step, phone check, higher resolution, cut-out tool on the phone, stage-1 photo code with its 10 test images | Spec approval |
+| C | 25 features, model run, formulas and output, results screen changes, refusal mapping | The model project's stages 2 and 3 and `model_cases.json` |
 | D | Speed test on a mid-range phone, accuracy check on pilot people, switch on | Owner's phone; pilot data (model project) |
 
 Until stage D passes, the live camera keeps `estimate-v0`.
@@ -120,7 +120,7 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 ## 6. Dependencies
 
 - **New:** `onnxruntime-web` (pinned), under AD-27 (approved). No other.
-- **Copied code:** the model project's `anthro-device` module, with Ryan's permission (§8 Q3).
+- **Copied code:** the model project's `anthro-device` module (approved, §9 A3).
 
 ## 7. Out of scope
 
@@ -131,15 +131,28 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 ## 8. Questions for the owner
 
 1. **estimate-v0 after the switch:** O3 and O4 send people to entry by hand, so `estimate-v0` is no longer a fallback. Remove it from the camera once Body M is on, or keep it for something else? (The roadmap says "kept as a fallback"; your answer updates it.)
-2. **Server backend while Ryan finishes stages 2 and 3:** skip it (recommended: it sends photos off the phone and is not online), or use it for testing?
-3. **Ryan's permission** to copy `anthro-device` into Stitch Connect's public repository (his code is "all rights reserved").
-4. **About screen wording** for the licence and attribution (draft in §2.5), and whether Ryan wants credit named.
-5. **Warnings in French:** Body M's warnings are English sentences, shown as returned (AD-32). Ask Ryan for French versions, or show them in English?
-6. **Pilot people** for T-BM-11: who, and does the data stay with Ryan (TEST_STRATEGY: owner's machine or the model project only)?
+2. **Server backend while the model project finishes stages 2 and 3:** skip it (recommended: it sends photos off the phone and is not online), or use it for testing?
+3. **permission** to copy `anthro-device` into Stitch Connect's public repository (his code is "all rights reserved").
+4. **About screen wording** for the licence and attribution (draft in §2.5), and whether anyone is credited.
+5. **Warnings in French:** Body M's warnings are English sentences, shown as returned (AD-32). Ask the model project for French versions, or show them in English?
+6. **Pilot people** for T-BM-11: who, and does the data stay with the model project (TEST_STRATEGY: owner's machine or the model project only)?
 7. **Proposed AD-47:** Body M files in R2 `sc-models`, served by the Worker, manifest checksum built into the app (amends AD-46 for Body M only). Approve?
+
+## 9. Owner answers (2026-12-10)
+
+| # | Answer |
+| --- | --- |
+| A1 | `estimate-v0` is removed from the camera once Body M is switched on ("Yes") |
+| A2 | No server backend ("yes", skip it) |
+| A3 | Copying the model project's `anthro-device` code into this repository is approved ("The model team has approved the copying") |
+| A4 | No licence text and no About screen (§2.5). No person named |
+| A5 | Warnings: the app writes its own English and French text for each known model warning, same meaning; an unknown warning is shown as returned ("Can we create the english warnings from this side?"). Amends AD-32 (proposed AD-48) |
+| A6 | Pilot people (T-BM-11): open |
+| A7 | Model files stay in `sc-models`: AD-47 approved ("Yes keep the files in SC-models") |
 
 ## Change history
 
 | Date | Change |
 | --- | --- |
 | 2026-12-09 | First draft with owner decisions O1–O6 and seven questions |
+| 2026-12-10 | Owner answers A1–A7: estimate-v0 removed after switch-on, no server backend, copying approved, no licence text, own EN/FR warning text, AD-47 approved |
