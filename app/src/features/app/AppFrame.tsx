@@ -5,7 +5,7 @@ import type { MessageKey } from '../../i18n/en'
 import { mediaUrl } from '../../lib/catalogue'
 import { activeRole, useSession } from '../../lib/session'
 import { TabBar, type TabItem } from '../../ui/catalogue'
-import { useUnreadCount } from '../chat/Chat'
+import { Inbox, ThreadPage, useUnreadCount } from '../chat/Chat'
 
 /**
  * The signed-in app frame (prototype ClientApp / TailorApp): the screen above, the tab bar below.
@@ -37,11 +37,13 @@ export function WithTabs({ children }: { children: ReactNode }) {
           { id: 'profile', label: t('tab.profile'), icon: 'user', avatar },
         ]
   const active = path.slice(1).split('/')[0] as Tab
+  // Chats open from the Messages tab, so a thread keeps that tab lit (two-pane layout on computers).
+  const lit = (active as string) === 'chat' ? (role === 'tailor' ? 'requests' : 'messages') : active
   return (
-    <>
+    <div className="app-shell">
+      <TabBar items={items} active={lit} onPick={(id) => navigate('/' + id)} label={t('nav.label')} />
       <main className="with-tabs">{children}</main>
-      <TabBar items={items} active={active} onPick={(id) => navigate('/' + id)} />
-    </>
+    </div>
   )
 }
 
@@ -56,6 +58,33 @@ export function ComingSoon({ title }: { title: MessageKey }) {
       <div className="soon">
         <p>{t('soon.body')}</p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Messages on a computer (M7 device layouts): the conversation list on the left and the open chat on
+ * the right, like a desktop messaging app. Phones and tablets keep one screen at a time.
+ */
+export function MessagesSplit({ id }: { id?: string }) {
+  const { t } = useI18n()
+  const me = useSession().profile
+  const role = me ? activeRole(me) : 'client'
+  return (
+    <div className="split">
+      <section className="split-list">
+        <Inbox key={role} />
+      </section>
+      <section className="split-detail">
+        {id ? (
+          <ThreadPage key={id} id={id} />
+        ) : (
+          <div className="split-empty">
+            <p className="serif h2">{t('split.title')}</p>
+            <p className="muted">{t('split.body')}</p>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

@@ -321,8 +321,7 @@
 .sf .welcome-brand{background:none;padding:0;box-shadow:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.45))}
 .sf .avatar.photo{object-fit:cover;background:#e7ded3}
 .sf .cover{overflow:hidden}
-.sf .cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.sf .cover-img.contain{object-fit:contain;padding:14px 60px;background:#fffcf8}
+.sf .cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .sf .cover-bar{position:relative;z-index:1}
 .sf .cover .chip{background:rgba(30,20,16,.62);backdrop-filter:blur(6px)}
 .sf .overlay{position:fixed;inset:0;z-index:30;background:var(--ivory);overflow:auto;max-width:480px;margin:0 auto}

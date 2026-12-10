@@ -33,7 +33,7 @@ All screens are **ported from the prototype** (`Workshop`, `PieceSheet`, `AddPie
 - **Tailor cover:**
   - "Add cover or logo" / "Change cover" on the cover, and "Remove cover";
   - toast "Cover picture updated";
-  - a wide photo fills the cover; a logo or square picture sits whole in the middle (prototype `CoverImg`).
+  - the cover photo always fills the whole cover, cropped from the centre (owner feedback 2026-12-10, §9; replaces "a logo or square picture sits whole in the middle").
 - **Personal colour:** every account gets its own warm colour, picked at random from the prototype's eight browns when the account is created. Existing accounts get one in the migration. It colours the cover and the initials avatar.
 
 ### 1.3 Workshop (inventory §3)
@@ -204,7 +204,7 @@ No new secrets.
 - [ ] Front and back photos show and swipe. An edited piece keeps its changes. A sold size is greyed out.
 - [ ] Ready to buy needs a price and at least one size. Materials needs a photo. Clothing shelves need a garment type. All of these are refused by the database as well as by the form.
 - [ ] Tapping a size shows the chart values in cm, and in inches for an inch user.
-- [ ] Avatar and cover upload, change and remove. A logo sits whole; a wide photo fills.
+- [ ] Avatar and cover upload, change and remove. The cover photo always fills the cover (§9).
 - [ ] A visitor (not signed in) can rank, filter, search, open a workshop and a piece, but sees **no phone number anywhere** (including in network responses). Message asks them to sign up.
 - [ ] Ranking puts same-city tailors first, then same country, then same continent, then elsewhere, under labels.
 - [ ] Search for "kaba" finds a piece named "Kaba et slit" and "KABA". Searching "e" finds nothing (2-letter minimum).
@@ -269,3 +269,14 @@ No new secrets.
   - `type_suggestions` (tailor_id, text ≤ 60, created_at; the tailor inserts own, the admin reads in M6).
 
   `pieces.garment_type` references `garment_types`. `pieces` gets `price_unit` (`yard` / `metre` / `piece`, materials only).
+
+## 9. Owner feedback (2026-12-10)
+
+| # | Owner's words | Applied as |
+|---|---|---|
+| F1 | "a card for a tailor whether in app or on the leistng shoul not list everything the tailor can sew or hanve selected becuase it make it look very corwdy" | Tailor cards and search rows show **at most two specialties**, then "+N". When a style is chosen in the filter, that style is shown first. The workshop page itself still lists all of them |
+| F2 | "the back cover on the tialors pages on the listing, takes an image and does not spread it to the who backcover space which make it look terrible" | The cover photo **always fills** the whole cover, cropped from the centre. No more photo in the middle with empty bands |
+| F3 | "if a tailor soes not have a back cover, then a dress lsited becomes enlisted as the back cover. No that should not be the case" | The app never uses a piece as a cover; this came from the **sample accounts**, whose covers reused piece photos. Sample covers are now workshop or fabric pictures that are not listed as pieces |
+| F4 | "the edit pencil fo the back cover should be different from the one on the small profile" | The cover button is a dark glass chip with a picture icon ("Change cover"); the profile photo keeps the teal camera chip ("Change photo"). On the owner's workshop page, the pencil on the cover is now a labelled "Edit workshop" chip, so it is not mistaken for a cover button |
+| F5 | "yes enforce the tailor privacy" | AD-50: the public sees the workshop name and town only. `public_tailors.name` is the workshop name and `area` is empty; search no longer matches the personal name or area. The tailor's own workshop preview shows the same |
+| F6 | (seen in the audit) workshop names cut to "Bata…" on a 375 px phone by the NEW and SAMPLE tags | The tags go under the name when there is no room |

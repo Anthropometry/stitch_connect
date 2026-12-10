@@ -116,7 +116,7 @@ export function ClientsPage() {
   )
 
   return (
-    <div className="page fade-in">
+    <div className="page wide fade-in">
       <div className="pad">
         <h1 className="serif h1 top">{t('tab.clients')}</h1>
         {data && data.clients.length > 0 && (

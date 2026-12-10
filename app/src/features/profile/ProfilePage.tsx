@@ -244,25 +244,35 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
     )
   }
 
+  const signOut = () => void s.signOut().then(() => navigate('/', { replace: true }))
+
   return (
     <div className="page fade-in">
       {asTailor ? (
         <div className="cover" style={{ background: warm(me.tone) }}>
           {s.tailor?.cover_key && <CoverImg src={mediaUrl(s.tailor.cover_key)} alt="" />}
           <div className="cover-bar">
-            <span />
+            {/* Sign out at the top (owner, 2026-12-10: "has to scroll a lot on their profile to sign out"). */}
+            <button className="chip cover-chip" onClick={signOut}>
+              {t('profile.signOut')}
+            </button>
             <span className="cover-actions">
               <PhotoButton
                 label={s.tailor?.cover_key ? t('cover.change') : t('cover.add')}
                 busy={busy === 'cover'}
+                icon="image"
+                className="chip cover-chip"
                 onPick={(f) => void photo('cover', f)}
               />
             </span>
           </div>
         </div>
       ) : (
-        <div className="pad">
+        <div className="pad title-row">
           <h1 className="serif h1 top">{t('profile.title')}</h1>
+          <button className="chip ghost" onClick={signOut}>
+            {t('profile.signOut')}
+          </button>
         </div>
       )}
       <div className={'pad profile-head' + (asTailor ? ' lifted' : '')}>
@@ -520,15 +530,7 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
           </div>
         )}
         {error && <p className="error">{error}</p>}
-        <button
-          className="btn ghost top-gap"
-          onClick={() =>
-            void s.signOut().then(() => navigate('/', { replace: true }))
-          }
-        >
-          {t('profile.signOut')}
-        </button>
-        <button className="btn ghost danger" onClick={() => setSheet('delete')}>
+        <button className="btn ghost danger top-gap" onClick={() => setSheet('delete')}>
           {t('profile.delete')}
         </button>
       </div>
@@ -543,7 +545,7 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
             <h2 className="serif h2">{t('profile.download')}</h2>
             <p className="muted small">{t('profile.downloadAbout')}</p>
             <PinInput label={t('profile.currentPin')} value={downloadPin} onChange={setDownloadPin} />
-            <button className="btn primary top-gap" onClick={() => void download()} disabled={busy === 'download' || downloadPin.length !== 4}>
+            <button className="btn primary top-gap" onClick={() => void download()} disabled={busy === 'download' || !/^\d{4,6}$/.test(downloadPin)}>
               {busy === 'download' ? t('common.saving') : t('profile.downloadGo')}
             </button>
           </div>

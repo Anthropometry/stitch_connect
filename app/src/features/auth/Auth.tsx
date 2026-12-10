@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { api, ApiError, errorText, type ServerSession } from '../../lib/api'
@@ -61,6 +61,7 @@ function PinStep({
   button,
   onBack,
   onSave,
+  extra,
 }: {
   kicker?: string
   title: string
@@ -68,6 +69,8 @@ function PinStep({
   button: string
   onBack?: () => void
   onSave: (pin: string) => Promise<void>
+  /** Shown above the button (the bot check at sign-up while the WhatsApp check is paused). */
+  extra?: ReactNode
 }) {
   const { t } = useI18n()
   const [pin, setPin] = useState('')
@@ -102,6 +105,7 @@ function PinStep({
         <PinInput label={t('pin.label')} value={pin} onChange={setPin} autoFocus />
         <PinInput label={t('pin.confirm')} value={pin2} onChange={setPin2} />
         {error && <p className="error">{error}</p>}
+        {extra}
         <button className="btn primary" disabled={busy} type="submit">
           {busy ? t('common.saving') : button}
         </button>
@@ -116,8 +120,6 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const session = useSession()
   const human = useTurnstile()
   const phoneCheck = usePhoneCheck()
-  // With the WhatsApp check on hold (AD-41), the bot-check token from the number step is used at sign-up.
-  const [signupToken, setSignupToken] = useState('')
   const [mode, setMode] = useState(initialMode)
   const [step, setStep] = useState<Step>('role')
   const [role, setRole] = useState<Role>('client')
@@ -167,7 +169,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const startCheck = async (purpose: 'signup' | 'reset') => {
     setPhoneTried(true)
     if (!phoneOk) throw new Error(phoneProblem(dialCountry, number, t, lang))
-    setCheck(await api<CheckStart>('verify/start', { phone, purpose, turnstileToken: human.token }))
+    setCheck(await api<CheckStart>('verify/start', { phone, purpose, turnstileToken: await human.fresh() }))
   }
 
   const signedIn = async (s: ServerSession, roleMissing = false) => {
@@ -308,7 +310,6 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
                 // WhatsApp check on hold (AD-41): straight to the PIN; the number is saved as not verified.
                 setPhoneTried(true)
                 if (!phoneOk) throw new Error(phoneProblem(dialCountry, number, t, lang))
-                setSignupToken(human.token)
                 return go('pin')
               }
               await startCheck(forgot ? 'reset' : 'signup')
@@ -360,9 +361,13 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
         title={t('pin.title')}
         intro={t('pin.intro')}
         button={t('pin.create')}
+        // With the WhatsApp check on hold (AD-41) the bot check is on this step, so its token is fresh
+        // when the account is created (a token from the number step could expire or already be spent).
+        extra={phoneCheck === 'off' ? human.node : undefined}
         onSave={async (newPin) => {
+          const proof = phoneCheck === 'off' ? { phone, turnstileToken: await human.fresh() } : { challengeId }
           const r = await api<{ session: ServerSession }>('signup', {
-            ...(phoneCheck === 'off' ? { phone, turnstileToken: signupToken } : { challengeId }),
+            ...proof,
             role,
             name,
             workshop: studio,
@@ -373,7 +378,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
             uiLanguage: lang,
             pin: newPin,
             termsVersion: '0.1',
-          })
+          }).finally(() => human.reset())
           await signedIn(r.session)
         }}
       />
@@ -452,7 +457,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
             if (!/^\d{4,6}$/.test(pin)) throw new Error(t('err.pinEnter'))
             let r: { session: ServerSession; roleMissing: boolean }
             try {
-              r = await api<{ session: ServerSession; roleMissing: boolean }>('login', { role, phone, pin, turnstileToken: human.token })
+              r = await api<{ session: ServerSession; roleMissing: boolean }>('login', { role, phone, pin, turnstileToken: await human.fresh() })
             } catch (e) {
               if (e instanceof ApiError && e.code === 'suspended') {
                 setSuspended({ reason: String(e.extra.reason ?? ''), appeal: String(e.extra.appeal ?? '') })

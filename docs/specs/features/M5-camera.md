@@ -88,6 +88,16 @@ Only when the tick is on:
 
 Without the tick, no request carries image data during a whole capture (T-BM-07).
 
+### 1.9 Photos from the gallery (AD-51, owner 2026-12-10)
+
+- On the intro, under **Start camera**: **Use photos from my gallery**, for everyone (clients and tailors measuring a client; not for walk-ins marked Under 18, as for the camera).
+- Same height, weight and "Keep my photos" answers as the camera.
+- One step per view (front, back, side), with a body outline and how the person should stand. **Choose photo** opens the phone's gallery or files.
+- Each photo is turned upright (EXIF), scaled to at most 2560 px on its long side, and checked like a live photo: one person, the whole body, the right way round, arms away from the body, light, outline (§1.4). A failed photo shows "This photo cannot be used." with the reason, and **Choose another photo**.
+- A note asks for **recent photos** ("taken in the last few weeks"). If a photo's file date is more than 90 days old, a second note says so. Neither blocks.
+- Photos stay in memory only and are cleared when the screen closes (SEC-101). "Keep my photos" applies as for camera photos (owner: "do not keep them out").
+- The phone's tilt is not recorded for gallery photos.
+
 ### 1.8 Deliberate differences from the prototype (D-list)
 
 | # | Prototype | M5 | Why |

@@ -29,10 +29,22 @@ const TERMS = /TERMS_VERSION\s*=\s*'([^']+)'/.exec(readFileSync(join(app, 'worke
 const credits = JSON.parse(readFileSync(join(local, 'photos/credits.json'), 'utf8'))
 const outFile = join(local, 'sample-accounts.local.md')
 
+// Network calls retry a dropped connection (slow or unsteady links); the script is safe to rerun anyway.
+async function retrying(url, init, tries = 4) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fetch(url, init)
+    } catch (e) {
+      if (i >= tries) throw e
+      await new Promise((r) => setTimeout(r, 2000 * i))
+    }
+  }
+}
+
 const auth = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', origin: BASE }
 
 async function post(path, body) {
-  const res = await fetch(BASE + path, { method: 'POST', headers: auth, body: JSON.stringify(body) })
+  const res = await retrying(BASE + path, { method: 'POST', headers: auth, body: JSON.stringify(body) })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(`${path}: ${res.status} ${data.error ?? ''}`)
   return data
@@ -161,14 +173,18 @@ const credit = (n) => {
 
 // Keep PINs across reruns: they are read back from the local file.
 const known = new Map()
-if (existsSync(outFile)) for (const m of readFileSync(outFile, 'utf8').matchAll(/\| (\+237699000\d{3}) \| (\d{4}) \|/g)) known.set(m[1], m[2])
+// pins.local.md is written as soon as each account exists, so a broken run never loses a PIN.
+const pinFile = join(local, 'pins.local.md')
+for (const f of [outFile, pinFile])
+  if (existsSync(f)) for (const m of readFileSync(f, 'utf8').matchAll(/\| (\+237699000\d{3}) \| (\d{4}) \|/g)) known.set(m[1], m[2])
+const savePins = () => writeFileSync(pinFile, [...known].map(([ph, pi]) => `| ${ph} | ${pi} |`).join('\n') + '\n')
 
+// The account's own token for every database call (supabase-js accessToken option: one Authorization header).
 function supa(session) {
-  return createClient(SUPABASE_URL, PUBLISHABLE, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { authorization: `Bearer ${session.access_token}` } },
-  })
+  return createClient(SUPABASE_URL, PUBLISHABLE, { accessToken: async () => session.access_token, global: { fetch: retrying } })
 }
+// The account id is the token's subject; the Worker has just issued the token.
+const userIdOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString()).sub
 
 async function account(person, role) {
   const phone = phoneOf(person.n)
@@ -178,13 +194,14 @@ async function account(person, role) {
     ...(role === 'tailor' ? { workshop: person.workshop, specialties: person.specialties } : { genderSet: person.gender }),
   }
   const r = await post('/api/samples/account', body)
+  known.set(phone, pin)
+  savePins()
   const db = supa(r.session)
-  const { data: user } = await db.auth.getUser(r.session.access_token)
-  return { ...person, phone, pin, role, db, token: r.session.access_token, id: user.user.id, created: r.created }
+  return { ...person, phone, pin, role, db, token: r.session.access_token, id: userIdOf(r.session.access_token), created: r.created }
 }
 
 async function upload(token, n) {
-  const res = await fetch(BASE + '/api/upload', {
+  const res = await retrying(BASE + '/api/upload', {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'image/jpeg', origin: BASE },
     body: readFileSync(join(local, 'photos', `${n}.jpg`)),
@@ -203,13 +220,22 @@ const ok = ({ data, error }, what) => {
 const tailors = []
 for (const t of TAILORS) {
   const a = await account(t, 'tailor')
-  const existing = ok(await a.db.from('pieces').select('id').eq('tailor_id', a.id).eq('status', 'active'), 'pieces')
-  a.pieceIds = existing.map((x) => x.id)
-  if (a.pieceIds.length === 0) {
+  const existing = ok(await a.db.from('pieces').select('id, name').eq('tailor_id', a.id).eq('status', 'active'), 'pieces')
+  const shop = ok(await a.db.from('tailor_profiles').select('cover_file, bio').eq('profile_id', a.id).single(), 'shop')
+  if (!shop.cover_file) {
     const cover = await upload(a.token, t.cover)
     ok(await a.db.from('tailor_profiles').update({ cover_file: cover }).eq('profile_id', a.id), 'cover')
-    ok(await a.db.from('tailor_profiles').update({ bio: t.bio }).eq('profile_id', a.id), 'bio')
+  }
+  if (!shop.bio) ok(await a.db.from('tailor_profiles').update({ bio: t.bio }).eq('profile_id', a.id), 'bio')
+  // Pieces in the list order; a run that stopped half-way is completed piece by piece (matched by name).
+  a.pieceIds = []
+  {
     for (const p of t.pieces) {
+      const have = existing.find((x) => x.name === p.name)
+      if (have) {
+        a.pieceIds.push(have.id)
+        continue
+      }
       const front = await upload(a.token, p.front)
       const back = p.back ? await upload(a.token, p.back) : null
       const priced = p.shelf !== 'make'

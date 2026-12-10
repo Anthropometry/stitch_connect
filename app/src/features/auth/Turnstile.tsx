@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n/I18nProvider'
-import { publicConfig } from '../../lib/api'
+import { ApiError, publicConfig } from '../../lib/api'
 
 /**
  * Cloudflare Turnstile bot check (SEC-10/61). Usually invisible ('interaction-only'); shows a small
@@ -36,43 +36,116 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading
 }
 
-/** Returns the widget element, the current token, and a reset for after each use (tokens are single-use). */
+// Cloudflare can take 15 s or more on a slow link before it shows its box (seen 2026-12-10).
+const WAIT_MS = 60_000
+type CheckState = 'loading' | 'ready' | 'off' | 'failed'
+
+/**
+ * Returns the widget element, the current token, a reset for after each use (tokens are single-use),
+ * and fresh(), which waits for the check to finish before a form is sent. Before (owner, 2026-12-10),
+ * a tap on "Sign in" while the invisible check was still running sent no token and was refused with
+ * "complete the security check", with no box on screen to tick.
+ */
 export function useTurnstile() {
-  const { lang } = useI18n()
+  const { t, lang } = useI18n()
   // The spot for the check is tracked as state, so the check is created whenever that spot
   // appears on screen (e.g. on "Welcome back" after the role step), not only on first render.
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const widget = useRef<string | null>(null)
   const [token, setToken] = useState('')
+  const latest = useRef('')
+  // 'off': no site key (local tests); 'failed': the script could not load (network, blocker).
+  const state = useRef<CheckState>('loading')
+  const waiters = useRef<((t: string) => void)[]>([])
+  // What the person sees under the form: nothing once done, otherwise what the check is doing.
+  const [shown, setShown] = useState<'' | 'checking' | 'tick' | 'failed'>('')
+
+  const settle = (t: string) => {
+    for (const w of waiters.current.splice(0)) w(t)
+  }
+  const got = (tk: string) => {
+    latest.current = tk
+    setToken(tk)
+    if (tk) {
+      setShown('')
+      settle(tk)
+    }
+  }
 
   useEffect(() => {
     if (!box) return
     let live = true
+    state.current = 'loading'
     void publicConfig()
       .then(async (cfg) => {
-        if (!cfg.turnstileSiteKey) return
+        if (!cfg.turnstileSiteKey) {
+          state.current = 'off'
+          return settle('')
+        }
+        if (live && !latest.current) setShown('checking')
         const ts = await loadTurnstile()
         if (!live) return
+        state.current = 'ready'
         widget.current = ts.render(box, {
           sitekey: cfg.turnstileSiteKey,
           appearance: 'interaction-only',
           language: lang,
-          callback: (t: string) => setToken(t),
-          'expired-callback': () => setToken(''),
-          'error-callback': () => setToken(''),
+          'refresh-expired': 'auto',
+          retry: 'auto',
+          callback: (tk: string) => got(tk),
+          'expired-callback': () => got(''),
+          // Cloudflare is unsure and shows its box: the person must tick it.
+          'before-interactive-callback': () => setShown('tick'),
+          // Turnstile tries again by itself (retry: 'auto').
+          'error-callback': () => got(''),
         })
       })
-      .catch(() => {})
+      .catch(() => {
+        state.current = 'failed'
+        setShown('failed')
+        settle('')
+      })
     return () => {
       live = false
       if (widget.current && window.turnstile) window.turnstile.remove(widget.current)
       widget.current = null
+      latest.current = ''
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box, lang])
 
   const reset = () => {
-    setToken('')
-    if (widget.current && window.turnstile) window.turnstile.reset(widget.current)
+    got('')
+    if (widget.current && window.turnstile) {
+      setShown('checking')
+      window.turnstile.reset(widget.current)
+    }
   }
-  return { node: <div ref={setBox} className="turnstile" />, token, reset }
+
+  /** The token, waiting up to 20 s for the check to finish (the box shows if Cloudflare needs a tick). */
+  const fresh = async (): Promise<string> => {
+    const now = (): CheckState => state.current
+    if (latest.current) return latest.current
+    if (now() === 'off') return ''
+    if (now() === 'failed') throw new ApiError('human_load')
+    const tk = await new Promise<string>((resolve) => {
+      waiters.current.push(resolve)
+      setTimeout(() => resolve(latest.current), WAIT_MS)
+    })
+    if (tk || now() === 'off') return tk
+    throw new ApiError(now() === 'failed' ? 'human_load' : 'human')
+  }
+
+  const node = (
+    <>
+      <div ref={setBox} className="turnstile" />
+      {/* A failed load is told by the form's own error line when the person taps. */}
+      {(shown === 'checking' || shown === 'tick') && (
+        <p className="hint" role="status">
+          {t(shown === 'checking' ? 'human.checking' : 'human.tick')}
+        </p>
+      )}
+    </>
+  )
+  return { node, token, reset, fresh }
 }

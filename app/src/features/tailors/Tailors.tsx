@@ -34,6 +34,12 @@ import { SampleTag } from '../moderation/Moderation'
 type Near = 'any' | 'city' | 'country' | 'continent'
 const LIMIT: Record<Near, number> = { any: 3, continent: 2, country: 1, city: 0 }
 const WEEK = 7 * 24 * 3600 * 1000
+/** A card shows at most two specialties, the chosen style first, then "+N" (owner, 2026-12-10: cards looked crowded). */
+const CARD_TAGS = 2
+const cardTags = (list: string[], style: string) => {
+  const sorted = style && list.includes(style) ? [style, ...list.filter((x) => x !== style)] : list
+  return { tags: sorted.slice(0, CARD_TAGS), more: Math.max(0, sorted.length - CARD_TAGS) }
+}
 
 export function Tailors() {
   const { t, lang } = useI18n()
@@ -112,10 +118,14 @@ export function Tailors() {
         : r === 2 && continent
           ? fmt(t('find.in'), { place: t(`continent.${continent}` as MessageKey) })
           : t('find.elsewhere')
+  const tagLine = (list: string[]) => {
+    const { tags, more } = cardTags(list, style)
+    return tags.map((s) => specialtyName(s, lang)).join(', ') + (more ? ` +${more}` : '')
+  }
   const isNew = (x: PublicTailor) => now - new Date(x.joined_at).getTime() < WEEK
 
   return (
-    <div className="page fade-in">
+    <div className="page wide fade-in">
       <div className="pad home-head">
         <div>
           {me && <p className="muted small">{fmt(t('find.hi'), { name: me.name.trim().split(/\s+/)[0] })}</p>}
@@ -197,7 +207,7 @@ export function Tailors() {
                         <Avatar name={x.name} tone={x.tone} photo={mediaUrl(x.avatar_key)} size={44} />
                         <span className="row-text">
                           <b>{x.workshop_name || x.name}</b>
-                          <small>{[x.specialties.map((s) => specialtyName(s, lang)).join(', '), shortPlace(x)].filter(Boolean).join(' · ') || x.name}</small>
+                          <small>{[tagLine(x.specialties), shortPlace(x)].filter(Boolean).join(' · ') || x.name}</small>
                         </span>
                       </button>
                     ))}
@@ -223,7 +233,6 @@ export function Tailors() {
                       {isNew(x) && <em className="new-tag">{t('find.new')}</em>}
                       {x.is_sample && <SampleTag />}
                     </b>
-                    {x.workshop_name && <span className="card-person">{x.name}</span>}
                     {shortPlace(x) && (
                       <span className="card-place">
                         <Icon name="pin" size={13} />
@@ -233,14 +242,7 @@ export function Tailors() {
                     )}
                   </span>
                 </span>
-                {x.specialties.length > 0 && (
-                  <span className="card-tags">
-                    {x.specialties.slice(0, 3).map((s) => (
-                      <span key={s}>{specialtyName(s, lang)}</span>
-                    ))}
-                    {x.specialties.length > 3 && <span className="more">+{x.specialties.length - 3}</span>}
-                  </span>
-                )}
+                {x.specialties.length > 0 && <CardTags list={x.specialties} style={style} />}
                 {(previews.get(x.id) ?? []).length > 0 ? (
                   <span className="strip">
                     {previews.get(x.id)!.map((p) => (
@@ -263,5 +265,18 @@ export function Tailors() {
         <PieceSheet piece={open} tailor={byId.get(open.tailor_id)!} owner={false} onClose={() => setOpen(null)} />
       )}
     </div>
+  )
+}
+
+function CardTags({ list, style }: { list: string[]; style: string }) {
+  const { lang } = useI18n()
+  const { tags, more } = cardTags(list, style)
+  return (
+    <span className="card-tags">
+      {tags.map((s) => (
+        <span key={s}>{specialtyName(s, lang)}</span>
+      ))}
+      {more > 0 && <span className="more">+{more}</span>}
+    </span>
   )
 }

@@ -274,6 +274,69 @@ describe('bot check (Turnstile) appears on the step that needs it', () => {
   })
 })
 
+describe('bot check (Turnstile) still running when the person taps', () => {
+  // Regression (owner, 2026-12-10): a tap before the invisible check finished sent no token and was
+  // refused with "complete the security check", with no box on screen.
+  let finish: (t: string) => void = () => {}
+  beforeEach(() => {
+    replies.config = { status: 200, body: { turnstileSiteKey: 'site', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
+    window.turnstile = {
+      render: (_el: HTMLElement, opts: Record<string, unknown>) => {
+        finish = opts.callback as (t: string) => void
+        return 'w1'
+      },
+      reset: () => {},
+      remove: () => {},
+    }
+  })
+  afterEach(() => {
+    delete window.turnstile
+  })
+
+  it('sign-in waits for the token instead of sending none', async () => {
+    replies.login = { status: 401, body: { error: 'signin' } }
+    renderAuth('signin')
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    click('Continue')
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
+    await new Promise((r) => setTimeout(r, 30))
+    click('Sign in')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(calls.some((c) => c.path === 'login')).toBe(false)
+    finish('late-token')
+    await screen.findByText('Check your phone number and PIN and try again.')
+    expect(calls.find((c) => c.path === 'login')?.body).toMatchObject({ turnstileToken: 'late-token' })
+  })
+})
+
+describe('bot check (Turnstile) cannot load', () => {
+  beforeEach(() => {
+    replies.config = { status: 200, body: { turnstileSiteKey: 'site', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
+    delete window.turnstile
+    // The script tag fails to load (no network or a blocker).
+    vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
+      setTimeout(() => (node as HTMLScriptElement).onerror?.(new Event('error')), 0)
+      return node
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('says so instead of "complete the security check"', async () => {
+    renderAuth('signin')
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    click('Continue')
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
+    await new Promise((r) => setTimeout(r, 30))
+    click('Sign in')
+    expect(await screen.findByText(/security check could not load/)).toBeTruthy()
+    expect(calls.some((c) => c.path === 'login')).toBe(false)
+  })
+})
+
 describe('WhatsApp check on hold (AD-41)', () => {
   beforeEach(() => {
     replies.config = { status: 200, body: { turnstileSiteKey: '', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
