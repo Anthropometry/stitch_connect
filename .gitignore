@@ -21,3 +21,10 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Body M model files from the model team: never committed (model team rule D-014)
+/Model/
+
+# Owner-only files, never committed: the study guide and the backup private key (age)
+/docs/study-guide/
+stitch-backup-key*.txt

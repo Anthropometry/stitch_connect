@@ -1,9 +1,8 @@
-/** estimate-v0 (M5 spec §1.4–1.5): parity with the prototype (T-BM-10), photo checks, contract (T-BM-01/03/05). */
+/** estimate-v0 (M5 spec §1.4–1.5): parity with the prototype (T-BM-10), photo checks, contract checks (T-BM-01/03/05). The engine itself left the camera with M8 (A1). */
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_HEIGHT as H, shot } from './bodyFixture'
 import { checkShot, CODE_OF, DARK_LUMA, analyse, ellipse, judge, meanLuma, namesFor, rowRun } from './estimate'
 import { checkInput, oneQuality, readOutput, stateOf, valuesOf, type AnthroOutput } from './contract'
-import { estimateV0 } from './engine'
 import { analyse as legacy } from './legacyAnalyse.fixture'
 import { CODES } from '../../lib/measureCatalogue'
 
@@ -90,24 +89,15 @@ describe('live check (prototype judge, plus one person)', () => {
 })
 
 describe('anthro-output/1 (T-BM-01, T-BM-03, T-BM-05)', () => {
-  const run = (shots = three()) =>
-    estimateV0.run({ set: 'women', heightCm: H, heightKind: 'measured', weightKg: null, weightKind: null, shots })
-
-  it('estimate-v0 returns the contract, every value rough / geometry, all three views', () => {
-    const out = run()
-    expect(readOutput(JSON.parse(JSON.stringify(out))).ok).toBe(true)
-    expect(estimateV0.needs.views).toEqual(['front', 'side', 'back'])
-    expect(Object.values(out.measurements).every((m) => m.quality === 'rough' && m.source === 'geometry')).toBe(true)
-    expect(oneQuality(out)).toBe('rough')
-    expect(stateOf(out)).toBe('success')
-    expect(valuesOf(out)).toEqual(analyse(three(), H, 'women').values)
-    expect(out.person).toMatchObject({ sex: 'female', height_cm: H, height_kind: 'measured', weight_kg: null })
-  })
-
-  it('a bad photo gives a refused result with the reasons', () => {
-    const out = run([shot('front'), shot('back'), shot('side', { noMask: true })])
-    expect(stateOf(out)).toBe('refused')
-    expect(out.retake.reasons).toEqual(['side:outline'])
+  // A valid result (once made by estimate-v0, now fixed here).
+  const run = (): AnthroOutput => ({
+    schema: 'anthro-output/1',
+    catalogue: 'stitch-connect/m4a',
+    model_version: 'test',
+    person: { sex: 'female', height_cm: H, height_kind: 'measured', weight_kg: null, weight_kind: null },
+    retake: { flag: false, reasons: [] },
+    warnings: [],
+    measurements: Object.fromEntries(Object.entries(analyse(three(), H, 'women').values).map(([c, v]) => [c, { value_cm: v, quality: 'rough', source: 'geometry', definition_match: 'presumed', expected_error_cm: null, error_basis: null, flags: [] }])),
   })
 
   it('refuses anything that is not anthro-output/1', () => {

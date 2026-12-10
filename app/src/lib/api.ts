@@ -104,6 +104,8 @@ export interface PublicConfig {
   phoneCheck: 'whatsapp' | 'off'
   /** Public push key (M3b); empty until push is set up. */
   vapidPublicKey?: string
+  /** M8: Body M may run (F41, AD-29); off sends the camera to entry by hand. */
+  bodymAllowed?: boolean
 }
 
 let configPromise: Promise<PublicConfig> | null = null

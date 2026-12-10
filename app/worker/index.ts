@@ -20,6 +20,7 @@ import * as pushes from './routes/push'
 import * as orderRoutes from './routes/orders'
 import * as researchRoutes from './routes/research'
 import { supabaseResearch } from './lib/research'
+import { MODEL_PREFIX, serveModel, type ModelBucket } from './routes/models'
 
 export interface Env extends SecretsEnv {
   ASSETS: Fetcher
@@ -29,6 +30,10 @@ export interface Env extends SecretsEnv {
   PRIVATE_BUCKET?: R2Bucket
   /** R2 bucket sc-research (M5): face-hidden photos kept with agreement (AD-36). Never served. */
   RESEARCH_BUCKET?: R2Bucket
+  /** R2 bucket sc-models (M8, AD-47): Body M files, served read-only at /models/anthro/. */
+  MODELS_BUCKET?: R2Bucket
+  /** M8 (F41, AD-29): "on" while the app is non-commercial; anything else stops serving Body M. */
+  BODYM_ALLOWED?: string
   /** Workers AI (M3): EN↔FR translation (AD-19); M4b: order summary (AD-18). */
   AI?: AiBinding
   /** M3b: public push key (VAPID), given to the app. */
@@ -86,6 +91,8 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
         termsVersion: '0.1',
         phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
         vapidPublicKey: env.VAPID_PUBLIC_KEY ?? '',
+        // M8: Body M may run (licence flag, F41); off sends the camera to entry by hand.
+        bodymAllowed: env.BODYM_ALLOWED === 'on',
       }),
   },
   '/api/verify/start': { POST: needs((d, c, b) => auth.verifyStart(d, c.request, b)) },
@@ -229,6 +236,10 @@ export default {
     if (url.pathname.startsWith('/media/')) {
       if (!env.PUBLIC_BUCKET) return withSecurityHeaders(new Response('Not found', { status: 404 }))
       return withSecurityHeaders(await files.serve(env.PUBLIC_BUCKET as unknown as files.Media["bucket"], url.pathname, request))
+    }
+    if (url.pathname.startsWith(MODEL_PREFIX)) {
+      const bucket = (env.MODELS_BUCKET as unknown as ModelBucket | undefined) ?? null
+      return withSecurityHeaders(await serveModel(bucket, env.BODYM_ALLOWED === 'on', url.pathname, request))
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)

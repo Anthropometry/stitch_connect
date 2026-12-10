@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
-import type { MessageKey } from '../../i18n/en'
+import { en, type MessageKey } from '../../i18n/en'
 import { errorText, publicConfig } from '../../lib/api'
 import { saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
 import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Values } from '../../lib/measureCatalogue'
@@ -15,14 +15,16 @@ import { fmt, toast, TopBar } from '../../ui/chrome'
 import { Icon } from '../../ui/Icon'
 import { groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
 import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './contract'
-import { estimateV0 } from './engine'
+import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
+import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
 import { checkShot, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
 import { hideFaces, type Box } from './faceHide'
-import FILES from './files.json'
 import { loadTools, totalBytes, type Tools } from './vision'
 
+/** Everything the camera downloads once: Body M with its runtime, and MediaPipe for the live guidance. */
+const DOWNLOAD_MB = Math.round((bodymBytes + totalBytes) / 1e6)
+
 const LABEL_MAX = 60
-const READY_KEY = 'sc.cameraFiles'
 const LEAN_MAX = 5
 
 type Tilt = { beta: number; gamma: number } | null
@@ -124,7 +126,33 @@ async function askMotion(): Promise<boolean> {
 
 // ---------- the flow ----------
 
-type Step = 'intro' | 'camera' | 'results'
+type Step = 'intro' | 'download' | 'camera' | 'measuring' | 'cannot' | 'results'
+/** Why the camera cannot run: a failed check or download, the phone (O4), or Body M switched off (F41). */
+type Cannot = FailKind | 'off'
+type Labels = Record<string, string>
+
+const toJpeg = (c: HTMLCanvasElement) =>
+  new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('photo'))), 'image/jpeg', 0.95))
+
+/** Body M's sentences in our own words (AD-48); an unknown sentence is shown as written. */
+function useModelText() {
+  const { t } = useI18n()
+  return useCallback(
+    (m: Mapped | null, raw: string) => {
+      if (!m) return raw
+      const vars: Record<string, string> = { ...m.vars }
+      if (m.name) {
+        const key = `m.${m.name.code}`
+        vars.name = m.name.code && key in en ? t(key as MessageKey) : m.name.label.charAt(0).toUpperCase() + m.name.label.slice(1)
+      }
+      if (vars.view) vars.view = t(`cam.view.${vars.view}` as MessageKey)
+      for (const k of ['where', 'level'])
+        if (vars[k]) vars[k] = vars[k].split(' and ').map((lv) => (`bm.lv.${lv}` in en ? t(`bm.lv.${lv}` as MessageKey) : lv)).join(t('bm.and'))
+      return fmt(t(m.key), vars)
+    },
+    [t],
+  )
+}
 
 export function CameraPage({ client }: { client?: MeasureTarget }) {
   const { t } = useI18n()
@@ -139,7 +167,19 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   const [todo, setTodo] = useState<ViewId[]>([...VIEWS])
   const [out, setOut] = useState<AnthroOutput | null>(null)
   const [refused, setRefused] = useState<string[]>([])
+  const [on, setOn] = useState<boolean | null>(null)
+  const [labels, setLabels] = useState<Labels>({})
+  const [cannot, setCannot] = useState<Cannot>('run')
   const shotsRef = useRef(shots)
+  useEffect(() => {
+    let live = true
+    void bodymOn().then((b) => live && setOn(b))
+    // The Body M worker (and its memory) ends with the camera screen.
+    return () => {
+      live = false
+      stopBodym()
+    }
+  }, [])
   useEffect(() => {
     shotsRef.current = shots
   }, [shots])
@@ -153,9 +193,34 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     [],
   )
 
-  const work = (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => {
-    const list = VIEWS.map((v) => all[v]).filter((s): s is Taken => !!s)
-    const raw = estimateV0.run({ set, heightCm: a.heightCm, heightKind: a.heightKind, weightKg: a.weightKg, weightKind: a.weightKind, shots: list })
+  const back = (reasons: string[], views: ViewId[]) => {
+    setRefused(reasons)
+    setTodo(views.length ? views : [...VIEWS])
+    setStep('camera')
+  }
+  const bodymViews = (reasons: string[]) => [...new Set(reasons.map((r) => refusalText(r).view).filter((v): v is 'front' | 'side' => !!v))]
+
+  // M8: front and side photos to Body M in its Web Worker; tilt is kept with the set, never sent (O2).
+  const work = async (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => {
+    const front = all.front
+    const side = all.side
+    if (!front || !side) return
+    setStep('measuring')
+    try {
+      const b = startBodym()
+      setLabels(await b.ready)
+      const [f, sd] = await Promise.all([toJpeg(front.canvas), toJpeg(side.canvas)])
+      const r = await b.measure(f, sd, personFor(set, a))
+      if (!r.ok) return back(r.reasons, bodymViews(r.reasons))
+      accept(r.doc)
+    } catch (e) {
+      stopBodym()
+      setCannot(e instanceof BodymFailed ? e.kind : 'run')
+      setStep('cannot')
+    }
+  }
+
+  const accept = (raw: unknown) => {
     const read = readOutput(JSON.parse(JSON.stringify(raw)))
     if (!read.ok) {
       toast(t('cam.err.result'))
@@ -163,14 +228,8 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
       return
     }
     const state = stateOf(read.out)
-    if (state === 'refused') {
-      // Back to the failing photos with every reason (spec §1.6).
-      const views = [...new Set(read.out.retake.reasons.map((r) => r.split(':')[0]).filter((v): v is ViewId => VIEWS.includes(v as ViewId)))]
-      setRefused(read.out.retake.reasons)
-      setTodo(views.length ? views : [...VIEWS])
-      setStep('camera')
-      return
-    }
+    // Back to the failing photos with every reason (spec §1.6).
+    if (state === 'refused') return back(read.out.retake.reasons, bodymViews(read.out.retake.reasons))
     setRefused([])
     setOut(read.out)
     setStep('results')
@@ -195,14 +254,56 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
             all[s.view] = s
           }
           setShots(all)
-          work(all, intro)
+          void work(all, intro)
         }}
       />
+    )
+
+  if (step === 'download')
+    return (
+      <BodymDownload
+        onBack={() => setStep('intro')}
+        onManual={() => navigate(byHand)}
+        onReady={(l) => {
+          setLabels(l)
+          setStep('camera')
+        }}
+        onFail={(k) => {
+          setCannot(k)
+          setStep('cannot')
+        }}
+      />
+    )
+
+  if (step === 'measuring')
+    return (
+      <div className="page fade-in">
+        <div className="pad form center-msg">
+          <span className="spinner" />
+          <p>{t('bm.working')}</p>
+        </div>
+      </div>
+    )
+
+  if (step === 'cannot')
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => setStep('intro')} title={t('meas.live')} />
+        <div className="pad form">
+          <p>{t(cannot === 'integrity' ? 'cam.err.files' : cannot === 'download' ? 'cam.err.load' : cannot === 'off' ? 'bm.off' : 'bm.weak')}</p>
+        </div>
+        <div className="foot">
+          <button className="btn primary" onClick={() => navigate(byHand)}>
+            {t('cam.byHand')}
+          </button>
+        </div>
+      </div>
     )
 
   if (step === 'results' && intro && out)
     return (
       <Results
+        labels={labels}
         client={client}
         set={set}
         intro={intro}
@@ -220,12 +321,22 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     <Intro
       client={client}
       initial={intro}
+      ready={on !== null}
       onCancel={() => navigate(home)}
       onManual={() => navigate(byHand)}
       onStart={(a) => {
         setIntro(a)
         setTodo([...VIEWS])
         setRefused([])
+        // F41: Body M switched off; O4: a phone that cannot run it. Both go to entry by hand.
+        if (!on || !canRunHere()) {
+          setCannot(on ? 'run' : 'off')
+          return setStep('cannot')
+        }
+        // O3: first use asks before downloading.
+        if (localStorage.getItem(BODYM_READY) !== MANIFEST_SHA256) return setStep('download')
+        // Already downloaded: open it from the phone's cache while the photos are taken.
+        void startBodym().ready.then(setLabels, () => {})
         setStep('camera')
       }}
     />
@@ -247,12 +358,15 @@ interface IntroAnswers {
 function Intro({
   client,
   initial,
+  ready,
   onStart,
   onCancel,
   onManual,
 }: {
   client?: MeasureTarget
   initial: IntroAnswers | null
+  /** The app's settings have arrived (whether Body M is on). */
+  ready: boolean
   onStart: (a: IntroAnswers) => void
   onCancel: () => void
   onManual: () => void
@@ -266,7 +380,6 @@ function Intro({
   const [voice, setVoice] = useState(initial?.voice ?? true)
   const [keep, setKeep] = useState(initial?.keep ?? false)
   const [error, setError] = useState('')
-  const firstTime = typeof localStorage !== 'undefined' && localStorage.getItem(READY_KEY) !== FILES.base
   const u = t(`meas.unit.${unit}` as MessageKey)
   const name = client?.name
 
@@ -340,11 +453,10 @@ function Intro({
             {name && <small> {t('cam.keepTailor')}</small>}
           </span>
         </label>
-        {firstTime && <p className="hint">{fmt(t('cam.firstUse'), { mb: Math.max(1, Math.round(totalBytes / 1e6)) })}</p>}
         {error && <p className="error">{error}</p>}
       </div>
       <div className="foot">
-        <button className="btn primary" onClick={() => void start()} disabled={!height.trim()}>
+        <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || !ready}>
           <Icon name="camera" size={18} /> {t('cam.start')}
         </button>
         <button className="btn ghost" onClick={onManual}>
@@ -441,7 +553,8 @@ function LiveCamera({
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no media'), { name: 'NoMedia' })
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: front ? 'user' : 'environment', width: { ideal: 720 }, height: { ideal: 1280 } },
+          video: { facingMode: front ? 'user' : 'environment', // M8: Body M's cut-out tool wants the photo's short side at 1024 px or more.
+          width: { ideal: 1080 }, height: { ideal: 1920 } },
           audio: false,
         })
       } catch (e) {
@@ -469,7 +582,6 @@ function LiveCamera({
       await video.play().catch(() => {})
       try {
         tools = await loadTools(setProgress)
-        localStorage.setItem(READY_KEY, FILES.base)
       } catch (e) {
         if (stopped) return
         setProblem(t((e as Error).name === 'IntegrityError' ? 'cam.err.files' : 'cam.err.load'))
@@ -691,16 +803,86 @@ function LiveCamera({
   )
 }
 
+// ---------- Body M download (M8 §2.1, O3) ----------
+
+function BodymDownload({
+  onReady,
+  onBack,
+  onManual,
+  onFail,
+}: {
+  onReady: (labels: Labels) => void
+  onBack: () => void
+  onManual: () => void
+  onFail: (kind: FailKind) => void
+}) {
+  const { t } = useI18n()
+  const [got, setGot] = useState<number | null>(null)
+  const mb = Math.round(bodymBytes / 1e6)
+  const all = DOWNLOAD_MB
+  const go = () => {
+    const b = startBodym()
+    let n = 0
+    setGot(0)
+    b.onProgress = (x) => {
+      n += x
+      setGot(Math.floor(n / 1e6))
+    }
+    b.ready.then(
+      (l) => {
+        localStorage.setItem(BODYM_READY, MANIFEST_SHA256)
+        onReady(l)
+      },
+      (e) => onFail(e instanceof BodymFailed ? e.kind : 'run'),
+    )
+  }
+  const cancel = () => {
+    stopBodym()
+    onBack()
+  }
+  return (
+    <div className="page fade-in">
+      <TopBar onBack={cancel} title={t('bm.download.title')} />
+      <div className="pad form">
+        <p>{fmt(t('bm.download.text'), { mb: all })}</p>
+        {got !== null && (
+          <>
+            <progress max={mb} value={Math.min(got, mb)} />
+            <p className="muted">{fmt(t('bm.download.progress'), { got: Math.min(got, mb), mb })}</p>
+          </>
+        )}
+      </div>
+      <div className="foot">
+        {got === null ? (
+          <button className="btn primary" onClick={go}>
+            {t('bm.download.go')}
+          </button>
+        ) : (
+          <button className="btn ghost" onClick={cancel}>
+            {t('bm.download.cancel')}
+          </button>
+        )}
+        <button className="btn ghost" onClick={onManual}>
+          {t('cam.byHand')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function ReasonList({ reasons }: { reasons: string[] }) {
   const { t } = useI18n()
+  const say = useModelText()
   return (
     <ul className="cam-reasons">
       {reasons.map((r) => {
-        const [v, p] = r.split(':')
-        const known = ['outline', 'dark', 'arms', 'feet', 'impossible', 'none'].includes(p)
+        // Body M's refusals ("front photo: …") and retake reasons, in our own words (AD-48).
+        const ref = refusalText(r)
+        const photo = /^(front|side) photo: /.test(r)
         return (
           <li key={r}>
-            {t(`cam.view.${v}` as MessageKey)}: {known ? t(`cam.reject.${p}` as MessageKey) : p}
+            {photo && ref.view ? `${t(`cam.view.${ref.view}` as MessageKey)}: ` : ''}
+            {ref.text ? say(ref.text, r) : photo ? r.replace(/^\w+ photo: /, '') : say(retakeText(r), r)}
           </li>
         )
       })}
@@ -711,6 +893,7 @@ function ReasonList({ reasons }: { reasons: string[] }) {
 // ---------- results (spec §1.6, §1.7) ----------
 
 function Results({
+  labels,
   client,
   set,
   intro,
@@ -719,6 +902,7 @@ function Results({
   onRetake,
   onSaved,
 }: {
+  labels: Labels
   client?: MeasureTarget
   set: SetKind
   intro: IntroAnswers
@@ -731,16 +915,18 @@ function Results({
   const s = useSession()
   const { unit, lang, show } = useUnit()
   const u = t(`meas.unit.${unit}` as MessageKey)
+  const say = useModelText()
   const original = useMemo(() => {
+    // Only the set's own measurements are shown and saved (Body M also returns height, the input).
+    const known = new Set(codesFor(set).map((c) => c.code))
     const m: Record<string, string> = {}
-    for (const [code, v] of Object.entries(out.measurements)) if (v.value_cm !== null) m[code] = showValue(v.value_cm, unit, lang)
+    for (const [code, v] of Object.entries(out.measurements)) if (v.value_cm !== null && known.has(code)) m[code] = showValue(v.value_cm, unit, lang)
     return m
-  }, [out, unit, lang])
+  }, [out, unit, lang, set])
   const [texts, setTexts] = useState<Record<string, string>>(original)
   const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
   const [busy, setBusy] = useState<'' | 'saving' | 'photos'>('')
   const state = stateOf(out)
-  const rough = Object.values(out.measurements).every((m) => m.quality === 'rough')
 
   const cmOf = (code: string) => {
     const text = texts[code] ?? ''
@@ -775,8 +961,8 @@ function Results({
         height: intro.heightCm,
         weight: intro.weightKg,
         values,
-        engine: estimateV0.id,
-        engineVersion: estimateV0.version,
+        engine: 'bodym-r4',
+        engineVersion: out.model_version,
         result: out,
         capture: {
           height_kind: intro.heightKind,
@@ -815,7 +1001,6 @@ function Results({
             ) : null
           })}
         </div>
-        {rough && <p className="cam-note">{t('cam.estimateNote')}</p>}
         {state === 'retake' && (
           <div className="cam-note">
             <p>{t('cam.retakeAdvised')}</p>
@@ -827,7 +1012,7 @@ function Results({
         )}
         {out.warnings.map((w) => (
           <p key={w} className="cam-note">
-            {w}
+            {say(warningText(w, labels), w)}
           </p>
         ))}
         <p className="muted">{t(client ? 'cam.checkTailor' : 'cam.checkSelf')}</p>
@@ -837,7 +1022,7 @@ function Results({
           return (
             <div key={g} className="value-group">
               <p className="kicker">{t(groupKey(g, set))}</p>
-              <div className="values">
+              <div className={'values' + (state === 'retake' ? ' unsure' : '')}>
                 {codes.map((c) => {
                   const m = out.measurements[c.code]
                   if (m.value_cm === null)
@@ -854,6 +1039,19 @@ function Results({
                         {t(`m.${c.code}` as MessageKey)}
                         {text !== original[c.code] && <small className="edited"> · {t('cam.edited')}</small>}
                         {m.expected_error_cm !== null && <small className="muted"> ± {show(m.expected_error_cm)}</small>}
+                        {(m.definition_match === 'differs' || m.definition_match === 'presumed') && (
+                          <small className="muted def-mark" title={t('bm.defMark')} aria-label={t('bm.defMark')}>
+                            {' '}
+                            ≈
+                          </small>
+                        )}
+                        {m.quality === 'rough' && <small className="muted"> · {t('bm.rough')}</small>}
+                        {[...new Set(m.flags.map((f) => (FLAG_KEYS[f] ? t(FLAG_KEYS[f]) : f)))].map((f) => (
+                            <small key={f} className="muted">
+                              {' '}
+                              · {f}
+                            </small>
+                          ))}
                       </span>
                       <input value={text} inputMode="decimal" placeholder="–" onChange={(e) => setTexts((x) => ({ ...x, [c.code]: e.target.value.replace(/[^\d.,]/g, '') }))} />
                       <em>{u}</em>
