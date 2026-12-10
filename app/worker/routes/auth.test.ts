@@ -97,8 +97,14 @@ describe('setup guard', () => {
     } as Env
     const res = await handleApi(new Request(ORIGIN + '/api/config'), e, null)
     const body = await res.json()
-    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp', vapidPublicKey: 'BPUBLIC', bodymAllowed: false, cameraEngine: 'estimate-v0' })
+    expect(body).toEqual({ turnstileSiteKey: 'site', whatsappNumber: '15550001234', termsVersion: '0.1', phoneCheck: 'whatsapp', vapidPublicKey: 'BPUBLIC', bodymAllowed: false })
     for (const secret of ['sb_secret', 'private-push-key', 'hook-secret']) expect(JSON.stringify(body)).not.toContain(secret)
+  })
+
+  it('M8: Body M runs only while BODYM_ALLOWED is on (F41)', async () => {
+    const cfg = async (v: Partial<Env>) => (await (await handleApi(new Request(ORIGIN + '/api/config'), { ...env, ...v } as Env, null)).json()) as Record<string, unknown>
+    expect(await cfg({ BODYM_ALLOWED: 'on' })).toMatchObject({ bodymAllowed: true })
+    expect(await cfg({ BODYM_ALLOWED: 'off' })).toMatchObject({ bodymAllowed: false })
   })
 })
 

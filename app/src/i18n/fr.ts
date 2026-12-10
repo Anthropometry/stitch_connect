@@ -906,6 +906,7 @@ export const fr: Messages = {
   'bm.download.progress': 'Téléchargement… {got} sur {mb} Mo',
   'bm.download.cancel': 'Annuler',
   'bm.weak': 'La caméra ne peut pas fonctionner sur ce téléphone. Veuillez saisir vos mesures à la main.',
+  'bm.off': 'La mesure par caméra n’est pas disponible pour le moment. Veuillez saisir vos mesures à la main.',
   'bm.working': 'Mesure en cours… Cela peut prendre quelques secondes.',
   'bm.rough': 'approximatif, vérifiez au mètre ruban',
   'bm.defMark': 'Mesuré un peu différemment de la méthode du mètre ruban du tailleur',

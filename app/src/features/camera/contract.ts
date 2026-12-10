@@ -3,8 +3,6 @@
  * The machine-readable schema from the model project is not in this repo yet; these checks follow the
  * documented fields and are replaced by the vendored schema when it arrives (T-BM-01).
  */
-import type { SetKind } from '../../lib/measureCatalogue'
-import type { Shot, ViewId } from './estimate'
 
 export const SCHEMA = 'anthro-output/1'
 
@@ -32,22 +30,6 @@ export interface AnthroOutput {
   retake: { flag: boolean; reasons: string[] }
   warnings: string[]
   measurements: Record<string, AnthroValue>
-}
-
-export interface CaptureInput {
-  set: SetKind
-  heightCm: number
-  heightKind: 'measured' | 'stated'
-  weightKg: number | null
-  weightKind: 'scale' | 'stated' | null
-  shots: Shot[]
-}
-
-export interface MeasurementEngine {
-  id: 'estimate-v0' | 'bodym-r4'
-  version: string
-  needs: { views: ViewId[]; height: true; weight: 'optional' | 'required'; sex: true }
-  run(input: CaptureInput): AnthroOutput
 }
 
 /** Input limits checked before measuring (T-BM-05, SEC-103). */

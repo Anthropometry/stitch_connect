@@ -926,6 +926,7 @@ export const en = {
   'bm.download.progress': 'Downloading… {got} of {mb} MB',
   'bm.download.cancel': 'Cancel',
   'bm.weak': 'The camera can\'t run on this phone. Please enter your measurements by hand.',
+  'bm.off': 'Measuring with the camera is not available right now. Please enter your measurements by hand.',
   'bm.working': 'Measuring… This can take a few seconds.',
   'bm.rough': 'rough, check with a tape',
   'bm.defMark': 'Measured a little differently from the tailor’s tape method',

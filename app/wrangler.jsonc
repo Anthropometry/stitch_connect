@@ -40,10 +40,7 @@
     // M3b: public push key (VAPID), public by design; its private half is the secret VAPID_PRIVATE_KEY.
     "VAPID_PUBLIC_KEY": "BPFdgog1cYyIyh3U5YbYkO6dA_Vwf0NSrQIbAjYY7BaGk_1cdBJiqXNIoYFikK-_rLJJZF3M78odRPrcK02QNoI",
     // M8 (F41, AD-29): Body M is served only while this is "on" (non-commercial operation).
-    "BODYM_ALLOWED": "on",
-    // M8: the camera's engine for everyone. Stays "estimate-v0" until the speed test on a mid-range phone
-    // passes (spec §4 stage D); then "bodym-r4". Admins already get Body M before that, for the speed test.
-    "CAMERA_ENGINE": "estimate-v0"
+    "BODYM_ALLOWED": "on"
   }
   // Secrets (never here): VAPID_PRIVATE_KEY, PUSH_WEBHOOK_SECRET, SUPABASE_SECRET_KEY, PIN_PEPPER, META_APP_SECRET, META_VERIFY_TOKEN,
   // META_ACCESS_TOKEN, META_PHONE_NUMBER_ID, TURNSTILE_SECRET_KEY, set with `npx.cmd wrangler secret put`.

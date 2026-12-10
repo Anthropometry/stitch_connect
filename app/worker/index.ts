@@ -34,8 +34,6 @@ export interface Env extends SecretsEnv {
   MODELS_BUCKET?: R2Bucket
   /** M8 (F41, AD-29): "on" while the app is non-commercial; anything else stops serving Body M. */
   BODYM_ALLOWED?: string
-  /** M8: the camera's engine for everyone, "estimate-v0" until the switch-on (spec §4 stage D). */
-  CAMERA_ENGINE?: string
   /** Workers AI (M3): EN↔FR translation (AD-19); M4b: order summary (AD-18). */
   AI?: AiBinding
   /** M3b: public push key (VAPID), given to the app. */
@@ -93,9 +91,8 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
         termsVersion: '0.1',
         phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
         vapidPublicKey: env.VAPID_PUBLIC_KEY ?? '',
-        // M8: Body M may run (licence flag) and which engine the camera uses for everyone.
+        // M8: Body M may run (licence flag, F41); off sends the camera to entry by hand.
         bodymAllowed: env.BODYM_ALLOWED === 'on',
-        cameraEngine: env.BODYM_ALLOWED === 'on' && env.CAMERA_ENGINE === 'bodym-r4' ? 'bodym-r4' : 'estimate-v0',
       }),
   },
   '/api/verify/start': { POST: needs((d, c, b) => auth.verifyStart(d, c.request, b)) },

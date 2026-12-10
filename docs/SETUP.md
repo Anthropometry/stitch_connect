@@ -229,8 +229,8 @@ After the M6 database change is pushed ("approve db push") and the app is deploy
 ## 12. M8: Body M (camera engine)
 
 - Model files: R2 bucket `sc-models`, folder `anthro/r4/` (done 2026-12-09). Never in Git (`Model/` is ignored).
-- Worker vars in `app/wrangler.jsonc`: `BODYM_ALLOWED` (`on` while the app is non-commercial; anything else stops serving the files) and `CAMERA_ENGINE` (`estimate-v0` until the speed test passes, then `bodym-r4`). Changing either needs a deploy.
-- Before the switch, admins already get Body M in the camera, for the speed test.
+- Worker var in `app/wrangler.jsonc`: `BODYM_ALLOWED` (`on` while the app is non-commercial). Anything else stops serving the files and the camera offers entry by hand. Changing it needs a deploy.
+- Everyone gets Body M in the camera (owner, 2026-12-10: no switch).
 - Local test of the files route: `npx.cmd wrangler r2 object put sc-models/anthro/r4/<file> --file ../Model/<file> --local` for the four files, then `npm.cmd run preview:worker`.
 - A new model version: new folder (for example `anthro/r5/`), new `MANIFEST_SHA256` in `app/src/features/camera/bodymFiles.ts`, and the code copied again from the model project.
 

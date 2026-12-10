@@ -2,7 +2,6 @@
  * M8 Body M, the page side (spec §3): engine choice, inputs, and the Web Worker that runs the model.
  */
 import { publicConfig } from '../../lib/api'
-import { isAdmin } from '../../lib/moderation'
 import type { SetKind } from '../../lib/measureCatalogue'
 import type { AnthroPerson } from '../../lib/anthro/predict.js'
 import type { FailKind, FromWorker, ToWorker } from './bodymFiles'
@@ -10,12 +9,10 @@ import type { FailKind, FromWorker, ToWorker } from './bodymFiles'
 export { bodymBytes, canRunHere, MANIFEST_SHA256, READY_KEY } from './bodymFiles'
 export type { FailKind } from './bodymFiles'
 
-/** Which engine this camera session uses. Admins may try Body M before the switch-on (stage D speed test). */
-export async function engineFor(): Promise<'estimate-v0' | 'bodym-r4'> {
+/** Body M is the camera's engine for everyone (owner, 2026-12-10); off only by the licence flag (F41). */
+export async function bodymOn(): Promise<boolean> {
   const c = await publicConfig().catch(() => null)
-  if (!c?.bodymAllowed) return 'estimate-v0'
-  if (c.cameraEngine === 'bodym-r4') return 'bodym-r4'
-  return (await isAdmin()) ? 'bodym-r4' : 'estimate-v0'
+  return !!c?.bodymAllowed
 }
 
 export const personFor = (

@@ -15,16 +15,16 @@ import { fmt, toast, TopBar } from '../../ui/chrome'
 import { Icon } from '../../ui/Icon'
 import { groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
 import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './contract'
-import { estimateV0 } from './engine'
-import { BodymFailed, bodymBytes, canRunHere, engineFor, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
+import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
 import { checkShot, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
 import { hideFaces, type Box } from './faceHide'
-import FILES from './files.json'
 import { loadTools, totalBytes, type Tools } from './vision'
 
+/** Everything the camera downloads once: Body M with its runtime, and MediaPipe for the live guidance. */
+const DOWNLOAD_MB = Math.round((bodymBytes + totalBytes) / 1e6)
+
 const LABEL_MAX = 60
-const READY_KEY = 'sc.cameraFiles'
 const LEAN_MAX = 5
 
 type Tilt = { beta: number; gamma: number } | null
@@ -127,7 +127,8 @@ async function askMotion(): Promise<boolean> {
 // ---------- the flow ----------
 
 type Step = 'intro' | 'download' | 'camera' | 'measuring' | 'cannot' | 'results'
-type Engine = 'estimate-v0' | 'bodym-r4'
+/** Why the camera cannot run: a failed check or download, the phone (O4), or Body M switched off (F41). */
+type Cannot = FailKind | 'off'
 type Labels = Record<string, string>
 
 const toJpeg = (c: HTMLCanvasElement) =>
@@ -166,13 +167,13 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   const [todo, setTodo] = useState<ViewId[]>([...VIEWS])
   const [out, setOut] = useState<AnthroOutput | null>(null)
   const [refused, setRefused] = useState<string[]>([])
-  const [engine, setEngine] = useState<Engine | null>(null)
+  const [on, setOn] = useState<boolean | null>(null)
   const [labels, setLabels] = useState<Labels>({})
-  const [cannot, setCannot] = useState<FailKind>('run')
+  const [cannot, setCannot] = useState<Cannot>('run')
   const shotsRef = useRef(shots)
   useEffect(() => {
     let live = true
-    void engineFor().then((e) => live && setEngine(e))
+    void bodymOn().then((b) => live && setOn(b))
     // The Body M worker (and its memory) ends with the camera screen.
     return () => {
       live = false
@@ -199,10 +200,8 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   }
   const bodymViews = (reasons: string[]) => [...new Set(reasons.map((r) => refusalText(r).view).filter((v): v is 'front' | 'side' => !!v))]
 
-  const work = (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => (engine === 'bodym-r4' ? void workBodym(all, a) : workEstimate(all, a))
-
   // M8: front and side photos to Body M in its Web Worker; tilt is kept with the set, never sent (O2).
-  const workBodym = async (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => {
+  const work = async (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => {
     const front = all.front
     const side = all.side
     if (!front || !side) return
@@ -213,7 +212,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
       const [f, sd] = await Promise.all([toJpeg(front.canvas), toJpeg(side.canvas)])
       const r = await b.measure(f, sd, personFor(set, a))
       if (!r.ok) return back(r.reasons, bodymViews(r.reasons))
-      accept(r.doc, () => [])
+      accept(r.doc)
     } catch (e) {
       stopBodym()
       setCannot(e instanceof BodymFailed ? e.kind : 'run')
@@ -221,13 +220,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     }
   }
 
-  const workEstimate = (all: Partial<Record<ViewId, Taken>>, a: IntroAnswers) => {
-    const list = VIEWS.map((v) => all[v]).filter((s): s is Taken => !!s)
-    const raw = estimateV0.run({ set, heightCm: a.heightCm, heightKind: a.heightKind, weightKg: a.weightKg, weightKind: a.weightKind, shots: list })
-    accept(raw, (reasons) => [...new Set(reasons.map((r) => r.split(':')[0]).filter((v): v is ViewId => VIEWS.includes(v as ViewId)))])
-  }
-
-  const accept = (raw: unknown, viewsOf: (reasons: string[]) => ViewId[]) => {
+  const accept = (raw: unknown) => {
     const read = readOutput(JSON.parse(JSON.stringify(raw)))
     if (!read.ok) {
       toast(t('cam.err.result'))
@@ -236,7 +229,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     }
     const state = stateOf(read.out)
     // Back to the failing photos with every reason (spec §1.6).
-    if (state === 'refused') return back(read.out.retake.reasons, viewsOf(read.out.retake.reasons))
+    if (state === 'refused') return back(read.out.retake.reasons, bodymViews(read.out.retake.reasons))
     setRefused([])
     setOut(read.out)
     setStep('results')
@@ -249,7 +242,6 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
         set={set}
         views={todo}
         intro={intro}
-        hiRes={engine === 'bodym-r4'}
         tailor={!!client}
         reasons={refused}
         onCancel={() => setStep(Object.keys(shots).length === VIEWS.length && out ? 'results' : 'intro')}
@@ -262,7 +254,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
             all[s.view] = s
           }
           setShots(all)
-          work(all, intro)
+          void work(all, intro)
         }}
       />
     )
@@ -298,7 +290,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
       <div className="page fade-in">
         <TopBar onBack={() => setStep('intro')} title={t('meas.live')} />
         <div className="pad form">
-          <p>{t(cannot === 'integrity' ? 'cam.err.files' : cannot === 'download' ? 'cam.err.load' : 'bm.weak')}</p>
+          <p>{t(cannot === 'integrity' ? 'cam.err.files' : cannot === 'download' ? 'cam.err.load' : cannot === 'off' ? 'bm.off' : 'bm.weak')}</p>
         </div>
         <div className="foot">
           <button className="btn primary" onClick={() => navigate(byHand)}>
@@ -311,7 +303,6 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   if (step === 'results' && intro && out)
     return (
       <Results
-        engine={engine ?? 'estimate-v0'}
         labels={labels}
         client={client}
         set={set}
@@ -330,23 +321,22 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     <Intro
       client={client}
       initial={intro}
-      engine={engine}
+      ready={on !== null}
       onCancel={() => navigate(home)}
       onManual={() => navigate(byHand)}
       onStart={(a) => {
         setIntro(a)
         setTodo([...VIEWS])
         setRefused([])
-        if (engine === 'bodym-r4') {
-          // O4: a phone that cannot run Body M goes to entry by hand; O3: first use asks before downloading.
-          if (!canRunHere()) {
-            setCannot('run')
-            return setStep('cannot')
-          }
-          if (localStorage.getItem(BODYM_READY) !== MANIFEST_SHA256) return setStep('download')
-          // Already downloaded: open it from the phone's cache while the photos are taken.
-          void startBodym().ready.then(setLabels, () => {})
+        // F41: Body M switched off; O4: a phone that cannot run it. Both go to entry by hand.
+        if (!on || !canRunHere()) {
+          setCannot(on ? 'run' : 'off')
+          return setStep('cannot')
         }
+        // O3: first use asks before downloading.
+        if (localStorage.getItem(BODYM_READY) !== MANIFEST_SHA256) return setStep('download')
+        // Already downloaded: open it from the phone's cache while the photos are taken.
+        void startBodym().ready.then(setLabels, () => {})
         setStep('camera')
       }}
     />
@@ -368,14 +358,15 @@ interface IntroAnswers {
 function Intro({
   client,
   initial,
-  engine,
+  ready,
   onStart,
   onCancel,
   onManual,
 }: {
   client?: MeasureTarget
   initial: IntroAnswers | null
-  engine: Engine | null
+  /** The app's settings have arrived (whether Body M is on). */
+  ready: boolean
   onStart: (a: IntroAnswers) => void
   onCancel: () => void
   onManual: () => void
@@ -389,8 +380,6 @@ function Intro({
   const [voice, setVoice] = useState(initial?.voice ?? true)
   const [keep, setKeep] = useState(initial?.keep ?? false)
   const [error, setError] = useState('')
-  // Body M asks on its own download screen (M8 §2.1); estimate-v0 keeps its first-use note.
-  const firstTime = engine === 'estimate-v0' && typeof localStorage !== 'undefined' && localStorage.getItem(READY_KEY) !== FILES.base
   const u = t(`meas.unit.${unit}` as MessageKey)
   const name = client?.name
 
@@ -464,11 +453,10 @@ function Intro({
             {name && <small> {t('cam.keepTailor')}</small>}
           </span>
         </label>
-        {firstTime && <p className="hint">{fmt(t('cam.firstUse'), { mb: Math.max(1, Math.round(totalBytes / 1e6)) })}</p>}
         {error && <p className="error">{error}</p>}
       </div>
       <div className="foot">
-        <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || engine === null}>
+        <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || !ready}>
           <Icon name="camera" size={18} /> {t('cam.start')}
         </button>
         <button className="btn ghost" onClick={onManual}>
@@ -490,7 +478,6 @@ function LiveCamera({
   intro,
   tailor,
   reasons,
-  hiRes,
   onDone,
   onCancel,
   onManual,
@@ -500,8 +487,6 @@ function LiveCamera({
   intro: IntroAnswers
   tailor: boolean
   reasons: string[]
-  /** M8: Body M's cut-out tool wants the photo's short side at 1024 px or more. */
-  hiRes: boolean
   onDone: (shots: Taken[]) => void
   onCancel: () => void
   onManual: () => void
@@ -568,7 +553,8 @@ function LiveCamera({
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no media'), { name: 'NoMedia' })
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: front ? 'user' : 'environment', width: { ideal: hiRes ? 1080 : 720 }, height: { ideal: hiRes ? 1920 : 1280 } },
+          video: { facingMode: front ? 'user' : 'environment', // M8: Body M's cut-out tool wants the photo's short side at 1024 px or more.
+          width: { ideal: 1080 }, height: { ideal: 1920 } },
           audio: false,
         })
       } catch (e) {
@@ -596,7 +582,6 @@ function LiveCamera({
       await video.play().catch(() => {})
       try {
         tools = await loadTools(setProgress)
-        localStorage.setItem(READY_KEY, FILES.base)
       } catch (e) {
         if (stopped) return
         setProblem(t((e as Error).name === 'IntegrityError' ? 'cam.err.files' : 'cam.err.load'))
@@ -834,6 +819,7 @@ function BodymDownload({
   const { t } = useI18n()
   const [got, setGot] = useState<number | null>(null)
   const mb = Math.round(bodymBytes / 1e6)
+  const all = DOWNLOAD_MB
   const go = () => {
     const b = startBodym()
     let n = 0
@@ -858,7 +844,7 @@ function BodymDownload({
     <div className="page fade-in">
       <TopBar onBack={cancel} title={t('bm.download.title')} />
       <div className="pad form">
-        <p>{fmt(t('bm.download.text'), { mb })}</p>
+        <p>{fmt(t('bm.download.text'), { mb: all })}</p>
         {got !== null && (
           <>
             <progress max={mb} value={Math.min(got, mb)} />
@@ -890,22 +876,13 @@ function ReasonList({ reasons }: { reasons: string[] }) {
   return (
     <ul className="cam-reasons">
       {reasons.map((r) => {
-        // Body M (M8): refusals ("front photo: …") and retake reasons are its own sentences.
-        if (!/^\w+:\w+$/.test(r)) {
-          const ref = refusalText(r)
-          const photo = /^(front|side) photo: /.test(r)
-          return (
-            <li key={r}>
-              {photo && ref.view ? `${t(`cam.view.${ref.view}` as MessageKey)}: ` : ''}
-              {ref.text ? say(ref.text, r) : photo ? r.replace(/^\w+ photo: /, '') : say(retakeText(r), r)}
-            </li>
-          )
-        }
-        const [v, p] = r.split(':')
-        const known = ['outline', 'dark', 'arms', 'feet', 'impossible', 'none'].includes(p)
+        // Body M's refusals ("front photo: …") and retake reasons, in our own words (AD-48).
+        const ref = refusalText(r)
+        const photo = /^(front|side) photo: /.test(r)
         return (
           <li key={r}>
-            {t(`cam.view.${v}` as MessageKey)}: {known ? t(`cam.reject.${p}` as MessageKey) : p}
+            {photo && ref.view ? `${t(`cam.view.${ref.view}` as MessageKey)}: ` : ''}
+            {ref.text ? say(ref.text, r) : photo ? r.replace(/^\w+ photo: /, '') : say(retakeText(r), r)}
           </li>
         )
       })}
@@ -916,7 +893,6 @@ function ReasonList({ reasons }: { reasons: string[] }) {
 // ---------- results (spec §1.6, §1.7) ----------
 
 function Results({
-  engine,
   labels,
   client,
   set,
@@ -926,7 +902,6 @@ function Results({
   onRetake,
   onSaved,
 }: {
-  engine: Engine
   labels: Labels
   client?: MeasureTarget
   set: SetKind
@@ -948,12 +923,10 @@ function Results({
     for (const [code, v] of Object.entries(out.measurements)) if (v.value_cm !== null && known.has(code)) m[code] = showValue(v.value_cm, unit, lang)
     return m
   }, [out, unit, lang, set])
-  const bodym = engine === 'bodym-r4'
   const [texts, setTexts] = useState<Record<string, string>>(original)
   const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
   const [busy, setBusy] = useState<'' | 'saving' | 'photos'>('')
   const state = stateOf(out)
-  const rough = Object.values(out.measurements).every((m) => m.quality === 'rough')
 
   const cmOf = (code: string) => {
     const text = texts[code] ?? ''
@@ -988,8 +961,8 @@ function Results({
         height: intro.heightCm,
         weight: intro.weightKg,
         values,
-        engine,
-        engineVersion: bodym ? out.model_version : estimateV0.version,
+        engine: 'bodym-r4',
+        engineVersion: out.model_version,
         result: out,
         capture: {
           height_kind: intro.heightKind,
@@ -1028,7 +1001,6 @@ function Results({
             ) : null
           })}
         </div>
-        {rough && !bodym && <p className="cam-note">{t('cam.estimateNote')}</p>}
         {state === 'retake' && (
           <div className="cam-note">
             <p>{t('cam.retakeAdvised')}</p>
@@ -1040,7 +1012,7 @@ function Results({
         )}
         {out.warnings.map((w) => (
           <p key={w} className="cam-note">
-            {bodym ? say(warningText(w, labels), w) : w}
+            {say(warningText(w, labels), w)}
           </p>
         ))}
         <p className="muted">{t(client ? 'cam.checkTailor' : 'cam.checkSelf')}</p>
@@ -1050,7 +1022,7 @@ function Results({
           return (
             <div key={g} className="value-group">
               <p className="kicker">{t(groupKey(g, set))}</p>
-              <div className={'values' + (bodym && state === 'retake' ? ' unsure' : '')}>
+              <div className={'values' + (state === 'retake' ? ' unsure' : '')}>
                 {codes.map((c) => {
                   const m = out.measurements[c.code]
                   if (m.value_cm === null)
@@ -1067,15 +1039,14 @@ function Results({
                         {t(`m.${c.code}` as MessageKey)}
                         {text !== original[c.code] && <small className="edited"> · {t('cam.edited')}</small>}
                         {m.expected_error_cm !== null && <small className="muted"> ± {show(m.expected_error_cm)}</small>}
-                        {bodym && (m.definition_match === 'differs' || m.definition_match === 'presumed') && (
+                        {(m.definition_match === 'differs' || m.definition_match === 'presumed') && (
                           <small className="muted def-mark" title={t('bm.defMark')} aria-label={t('bm.defMark')}>
                             {' '}
                             ≈
                           </small>
                         )}
-                        {bodym && m.quality === 'rough' && <small className="muted"> · {t('bm.rough')}</small>}
-                        {bodym &&
-                          [...new Set(m.flags.map((f) => (FLAG_KEYS[f] ? t(FLAG_KEYS[f]) : f)))].map((f) => (
+                        {m.quality === 'rough' && <small className="muted"> · {t('bm.rough')}</small>}
+                        {[...new Set(m.flags.map((f) => (FLAG_KEYS[f] ? t(FLAG_KEYS[f]) : f)))].map((f) => (
                             <small key={f} className="muted">
                               {' '}
                               · {f}
