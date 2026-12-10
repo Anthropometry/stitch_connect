@@ -344,13 +344,14 @@ export function MeasurementsPage() {
   }
 
   return (
-    <div className="page fade-in">
+    <div className="page roomy fade-in">
       <div className="pad">
         <div className="title-row">
           <h1 className="serif h1 top">{t('tab.measurements')}</h1>
           <UnitToggle />
         </div>
         <p className="muted">{t('meas.intro')}</p>
+        <div className="meas-start">
         <button className="hero-tile" onClick={() => navigate('/measurements/camera')}>
           <span className="hero-icon">
             <Icon name="camera" size={26} />
@@ -371,6 +372,7 @@ export function MeasurementsPage() {
             <b>{t('meas.type')}</b>
             <small>{t('meas.typeNote')}</small>
           </button>
+        </div>
         </div>
         <input ref={fileRef} type="file" accept="application/pdf,image/*" hidden onChange={(e) => void upload(e.target.files?.[0])} />
         {sets === null && <Loading />}
