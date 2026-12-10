@@ -25,8 +25,14 @@ export async function checkBytes(name: string, bytes: Uint8Array, expected: { sh
 /** Total size of the camera files, for the first-use note. */
 export const totalBytes = Object.values(FILES.files).reduce((a, f) => a + f.bytes, 0)
 
-async function fetchChecked(name: FileName, onBytes: (n: number) => void): Promise<Uint8Array> {
-  const res = await fetch('/' + FILES.base + name)
+/** Downloads one file from our own address and checks it (also used by the M6 photo check). */
+export async function fetchCheckedFrom(
+  base: string,
+  name: string,
+  expected: { sha256: string; bytes: number },
+  onBytes: (n: number) => void = () => {},
+): Promise<Uint8Array> {
+  const res = await fetch('/' + base + name)
   if (!res.ok || !res.body) throw new Error('download')
   const reader = res.body.getReader()
   const parts: Uint8Array[] = []
@@ -44,7 +50,17 @@ async function fetchChecked(name: FileName, onBytes: (n: number) => void): Promi
     all.set(p, at)
     at += p.byteLength
   }
-  return checkBytes(name, all, FILES.files[name])
+  return checkBytes(name, all, expected)
+}
+
+const fetchChecked = (name: FileName, onBytes: (n: number) => void) => fetchCheckedFrom(FILES.base, name, FILES.files[name], onBytes)
+
+/** MediaPipe's checked WebAssembly, ready for any MediaPipe vision task (camera, photo check). */
+export async function loadFileset(onBytes: (n: number) => void = () => {}) {
+  const [, wasm] = await Promise.all([fetchChecked('vision_wasm_internal.js', onBytes), fetchChecked('vision_wasm_internal.wasm', onBytes)])
+  // The checked WebAssembly is handed over from memory, so what runs is what was checked.
+  const wasmUrl = URL.createObjectURL(new Blob([wasm as Uint8Array<ArrayBuffer>], { type: 'application/wasm' }))
+  return { wasmLoaderPath: '/' + FILES.base + 'vision_wasm_internal.js', wasmBinaryPath: wasmUrl }
 }
 
 type Vision = typeof import('@mediapipe/tasks-vision')
@@ -65,17 +81,13 @@ export function loadTools(onProgress: (share: number) => void = () => {}): Promi
         done += n
         onProgress(totalBytes ? Math.min(1, done / totalBytes) : 1)
       }
-      const [, wasm, poseModel, faceModel, vision] = await Promise.all([
-        // The loader script is checked here; MediaPipe then loads it from the same (now cached) address.
-        fetchChecked('vision_wasm_internal.js', tick),
-        fetchChecked('vision_wasm_internal.wasm', tick),
+      const [fileset, poseModel, faceModel, vision] = await Promise.all([
+        // The loader script is checked there; MediaPipe then loads it from the same (now cached) address.
+        loadFileset(tick),
         fetchChecked('pose_landmarker_lite.task', tick),
         fetchChecked('blaze_face_short_range.tflite', tick),
         import('@mediapipe/tasks-vision'),
       ])
-      // The checked WebAssembly is handed over from memory, so what runs is what was checked.
-      const wasmUrl = URL.createObjectURL(new Blob([wasm as Uint8Array<ArrayBuffer>], { type: 'application/wasm' }))
-      const fileset = { wasmLoaderPath: '/' + FILES.base + 'vision_wasm_internal.js', wasmBinaryPath: wasmUrl }
       const makePose = (delegate: 'GPU' | 'CPU') =>
         vision.PoseLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetBuffer: poseModel, delegate },

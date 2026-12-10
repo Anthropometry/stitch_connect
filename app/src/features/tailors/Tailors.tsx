@@ -24,6 +24,7 @@ import { Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
 import { mediaUrl } from '../../lib/catalogue'
 import { PieceCard, PieceSheet } from '../workshop/Workshop'
+import { SampleTag } from '../moderation/Moderation'
 
 /**
  * Find a tailor (prototype Tailors) with the M2 changes: ranking city → country → continent →
@@ -220,6 +221,7 @@ export function Tailors() {
                     <b className="serif card-name">
                       <span>{x.workshop_name || x.name}</span>
                       {isNew(x) && <em className="new-tag">{t('find.new')}</em>}
+                      {x.is_sample && <SampleTag />}
                     </b>
                     {x.workshop_name && <span className="card-person">{x.name}</span>}
                     {shortPlace(x) && (

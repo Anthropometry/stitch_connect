@@ -272,3 +272,30 @@
 .sf .cam-note p { margin: 0; }
 .sf .cam-adult { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--teal2); }
 .sf .value-row .edited { color: var(--teal2); font-weight: 700; }
+
+/* M6: Sample tag, report links, report reasons, blocked list and the Admin page. */
+.sf .sample-tag { display: inline-block; font-family: Manrope, sans-serif; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #7a4b1f; background: #f6e3c8; padding: 3px 8px; border-radius: 999px; margin: 4px 0; }
+.sf .card-name .sample-tag { flex: none; margin: 0 0 0 6px; }
+.sf .report-line { display: block; text-align: center; margin: 14px auto 0; opacity: .8; }
+.sf .choice-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.sf .choice { text-align: left; padding: 12px 14px; border: 1px solid #e4d8ca; border-radius: 12px; background: #fff; font-size: 14.5px; }
+.sf .choice.on { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal) inset; font-weight: 700; }
+.sf .row-line { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #efe6db; }
+.sf .row-line .grow, .sf .admin-card .grow { flex: 1; min-width: 0; }
+.sf .admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 20px 8px; scrollbar-width: none; }
+.sf .admin-tabs .chip { flex: none; }
+.sf .admin-tabs .chip.on { background: var(--teal); color: #fff; }
+.sf .admin-card { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; margin: 10px 0; border: 1px solid #e4d8ca; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.sf .admin-card.row-card { flex-direction: row; gap: 12px; }
+.sf .admin-card .grow { display: flex; flex-direction: column; gap: 3px; }
+.sf .admin-thumb { width: 64px; height: 80px; object-fit: cover; border-radius: 10px; flex: none; }
+.sf .admin-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.sf .link.danger { color: #b3261e; }
+.sf .admin-msg { padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: #f6f1ea; overflow-wrap: anywhere; }
+.sf .admin-msg.reported { background: #fbe9e7; }
+.sf .admin-msg p { margin: 2px 0 0; }
+.sf .admin-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.sf .admin-counts div { padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #e4d8ca; }
+.sf .admin-counts dt { font-size: 12px; color: #7d6b5e; overflow-wrap: anywhere; }
+.sf .admin-counts dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; }
+.sf .hint.warn { color: #8a4b0f; background: #fbefdc; border-radius: 10px; padding: 8px 10px; }

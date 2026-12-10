@@ -1,6 +1,6 @@
 # M6: Admin, moderation and privacy completion
 
-**Status:** first draft, 2026-12-09, for the owner's answers (questions in §9)
+**Status:** owner answers recorded 2026-12-10 (§9.1); built on `m6-spec`. Items in §9.2 are still open; the build uses the default named there.
 **Milestone:** M6 (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m6-spec` (spec), then the build branch
 **Implements:** F30–F36 · P15, P20 (§17.1), P24 · AD-12 (backups), AD-14 (`sc-backup`) · SEC-07, SEC-08, SEC-13, SEC-16, SEC-42, SEC-80…83, SEC-92, PRV-06 · T-F-13, T-F-25, T-SEC-07, 08, 42, 80, 81 · restore drill
@@ -108,8 +108,26 @@ People can report and block, an admin can act on reports without reading private
 9. **Weekly digest delivery:** an Admin screen in the app (free, no email set-up), or an email (needs an email service and a secret)? The repository is public, so it cannot be a GitHub issue.
 10. **Order of work:** M6 in one build (as M5), or in two parts: (a) report, block, admin, clothing check; (b) export, deletion checks, backups, digest?
 
+### 9.1 Owner answers (2026-12-10)
+
+- **Q1–Q3 (what can be reported, reasons, blocking):** the owner asked what can be reported and how, and under what conditions someone is blocked. Answer given in chat and built: report buttons on a piece, a workshop, and a person from the chat (their last message and the ten before it go with the report); reasons: not clothing or fabric, offensive, scam or fraud, harassment, other. Blocking has no conditions: it is each person's own choice, and it can be undone in Profile → Blocked people.
+- **Q4 Admins:** "make just one admin for a start." Admin is a flag on a normal account (no separate role or sign-in); the Admin entry appears in Profile for that account only. Owner: "Create an admin screen in the app, and also the option to send the stats by email."
+- **Q6 Clothing check:** "I approve the media pipe photo classifier." Model: MediaPipe EfficientNet-Lite0 (int8, 5.4 MB, Apache-2.0) in `public/models/photo-check/1.0.0/`, hash-checked like AD-46, using the camera's checked WebAssembly.
+- **Q7 Download my data:** the owner asked what data people would download. Built as data only (no photos), matching the Privacy Policy promise ("Download my data"): profile, workshop and pieces, measurement sets, walk-in clients, orders, own sent messages, consents, blocked people. PIN required, once a day, logged.
+- **Q9 Digest:** the Admin screen shows the numbers and the last 7 days of security events; "Send the numbers by email" opens the admin's own email app with the numbers filled in (no email service, no secret).
+- **Q10:** "I want a single build."
+- **Sample accounts:** "let us have tagged sample on the live app. Yes use that block of numbers. Put some ghana and Cameroon. You have my permission to download free-licence photos online. Alright do that for the pins and number file." See AD-49.
+
+### 9.2 Still open (the build uses the default shown)
+
+- Which account becomes the admin (its phone number). Until then, no admin exists.
+- **Q5 Suspend effects:** built as signed out at once, cannot sign in ("This account is suspended…"), workshop and pieces hidden; the reason is kept in the log, not shown to the person.
+- **Q8 Audit log kept 1 year:** nothing deletes the audit log yet.
+- Backups (§6): need the owner's setup (`sc-backup` bucket, an age key, GitHub secrets).
+
 ## Change history
 
 | Date | Change |
 | --- | --- |
 | 2026-12-09 | First draft with ten questions |
+| 2026-12-10 | Owner answers recorded (§9.1); open items with build defaults (§9.2); sample accounts (AD-49) |

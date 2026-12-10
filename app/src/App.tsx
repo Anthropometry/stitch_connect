@@ -15,6 +15,8 @@ import { MeasurementsPage, SetFormPage } from './features/measurements/Measureme
 import { ClientCameraPage, ClientFilePage, ClientSetPage, ClientsPage, MeasureChoicePage, WalkInPage } from './features/clients/Clients'
 import { CameraPage } from './features/camera/Camera'
 import { ToastHost } from './ui/chrome'
+import { AdminPage } from './features/moderation/Admin'
+import { BlockedPeopleRoute } from './features/moderation/Moderation'
 
 /**
  * App root. Like the prototype, everything sits inside the `.sf` container (max 480 px, ivory),
@@ -76,6 +78,16 @@ function Screens() {
         <SignedOutOnly>
           <Auth mode="signin" />
         </SignedOutOnly>
+      </Route>
+      <Route path="/profile/blocked">
+        <SignedInOnly>
+          <BlockedPeopleRoute />
+        </SignedInOnly>
+      </Route>
+      <Route path="/admin">
+        <SignedInOnly>
+          <AdminPage />
+        </SignedInOnly>
       </Route>
       <Route path="/profile">
         <SignedInOnly>

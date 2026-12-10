@@ -387,7 +387,7 @@ The full threat mapping goes in `docs/security/SECURITY_SPEC.md`. Each audit fin
 |---|---|
 | S-1 public media | Private R2 bucket + Worker permission check (§4.3) |
 | S-2 PIN brute force | Lockout + Turnstile + generic errors (§5.1) |
-| S-3 seeded `1234` accounts | No auto-seeding. Demo data exists only in local development seeds |
+| S-3 seeded `1234` accounts | No auto-seeding. Demo data exists only in local development seeds, except the tagged sample accounts of AD-49 (own random PINs, made only while a temporary secret is set) |
 | S-4 walk-in linking | Invite + accept (§5.3) |
 | S-5 sessions forever | 1 h tokens, 90-day inactivity revoke, revoke on PIN/phone change |
 | S-6 SVG/MIME trust | Magic-byte allow-list, re-encode on phone |
