@@ -1,6 +1,6 @@
 # M8: Body M r4 engine
 
-**Status:** owner answers recorded 2026-12-10 (§9); A6 open
+**Status:** owner answers recorded 2026-12-10 (§9); all questions answered
 **Milestone:** M8, separate track (`docs/IMPLEMENTATION_ROADMAP.md`)
 **Branch:** `m8-bodym`
 **Implements:** F37–F41 · AD-21 (engine slot), AD-23, AD-27 (ONNX Runtime Web), AD-28 (`anthro-output/1`), AD-29 (non-commercial), AD-31, AD-32, AD-46 · SEC-70 · T-BM-02, 06, 09, 11
@@ -100,7 +100,7 @@ A configuration value `BODYM_ALLOWED` (Worker var, default on while the app is n
 | --- | --- | --- |
 | B | ONNX Runtime Web, files route and checks, download step, phone check, higher resolution, cut-out tool on the phone, stage-1 photo code with its 10 test images | Spec approval |
 | C | 25 features, model run, formulas and output, results screen changes, refusal mapping | The model project's stages 2 and 3 and `model_cases.json` |
-| D | Speed test on a mid-range phone, accuracy check on pilot people, switch on | Owner's phone; pilot data (model project) |
+| D | Speed test on a mid-range phone, switch on | Owner's phone |
 
 Until stage D passes, the live camera keeps `estimate-v0`.
 
@@ -113,7 +113,7 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 - [ ] Missing weight → values flagged `weight_assumed` and the model's warning shown (O1).
 - [ ] Tilt stored with the set, not passed to the model (O2).
 - [ ] T-BM-09: time per measurement on a mid-range Android reported; target ≤ 10 s; download resumes; no tab crash.
-- [ ] T-BM-11: accuracy on pilot people reported to the owner and approved.
+- ~~T-BM-11: accuracy on pilot people~~ dropped by the owner (A6).
 - [ ] `BODYM_ALLOWED` off → no model files served.
 - [ ] Typecheck, lint, all tests, DB tests and build pass; 375 px and 320 px layouts checked.
 
@@ -146,8 +146,8 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 | A2 | No server backend ("yes", skip it) |
 | A3 | Copying the model project's `anthro-device` code into this repository is approved ("The model team has approved the copying") |
 | A4 | No licence text and no About screen (§2.5). No person named |
-| A5 | Warnings: the app writes its own English and French text for each known model warning, same meaning; an unknown warning is shown as returned ("Can we create the english warnings from this side?"). Amends AD-32 (proposed AD-48) |
-| A6 | Pilot people (T-BM-11): open |
+| A5 | Warnings: the app writes its own English and French text for each known model warning, same meaning; an unknown warning is shown as returned ("Can we create the english warnings from this side?"). Amends AD-32 (AD-48, approved: "Use our own english and french") |
+| A6 | Accuracy check on pilot people (T-BM-11) dropped: "You can drop the M8 accuracy thing." |
 | A7 | Model files stay in `sc-models`: AD-47 approved ("Yes keep the files in SC-models") |
 
 ## Change history
@@ -155,4 +155,5 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 | Date | Change |
 | --- | --- |
 | 2026-12-09 | First draft with owner decisions O1–O6 and seven questions |
+| 2026-12-10 | A6: pilot accuracy check dropped; AD-48 approved |
 | 2026-12-10 | Owner answers A1–A7: estimate-v0 removed after switch-on, no server backend, copying approved, no licence text, own EN/FR warning text, AD-47 approved |

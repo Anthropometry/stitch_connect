@@ -59,7 +59,7 @@
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
 | AD-49 | **Sample accounts on the live app**, tagged "Sample", in the number block +237 699 00 0xxx, made through a Worker route open only while a temporary secret is set. Amends architecture §S-3 ("No auto-seeding") for these accounts only | Approved (owner, 2026-12-10) |
-| AD-47 | **Body M files in R2 `sc-models`** (private), served by the Worker at `/models/anthro/<version>/`, with the SHA-256 of `MANIFEST.json` built into the app. Amends AD-46 for Body M only; MediaPipe stays as in AD-46 | Proposed (M8) |
+| AD-48 | **Body M warnings in our own words:** the app writes its own English and French text for each known model warning, with the same meaning; an unknown warning is shown as the model returns it. Amends AD-32 for model warnings | Approved (owner, 2026-12-10) |
 | AD-47 | **Body M files in R2 `sc-models`** (private), served by the Worker at `/models/anthro/<version>/`, with the SHA-256 of `MANIFEST.json` built into the app. Amends AD-46 for Body M only; MediaPipe stays as in AD-46 | Approved (owner, 2026-12-10) |
 | AD-46 | **Camera files are the app's own static files** (`/models/<engine>/<version>/`), with their SHA-256 hashes built into the app, instead of R2 `sc-public`. Amends the location in AD-23 and architecture §9.3; everything else in AD-23 stays | Approved (M5, 2026-12-08) |
 | AD-45 | **Push sending library:** `@block65/webcrypto-web-push` (MIT, one small dependency `uint8array-extras`, MIT) encrypts notifications in the Worker with the current standard (aes128gcm, VAPID). Owner first chose `@pushforge/builder`, then switched when it turned out to support only the older `aesgcm`, which Apple does not accept | Approved (owner, 2026-12-06) |
@@ -303,6 +303,10 @@
   - `POST /api/samples/account` and `/api/samples/remove` answer only while the `SAMPLE_TOKEN` secret (at least 32 characters) is set, and only for numbers starting +23769900. They never take over a real account. The secret is set for the run and deleted after.
   - `scripts/sample-accounts.mjs` makes the accounts, pieces (free-licence Wikimedia Commons photos, credited in each piece's description), chats and two orders. Numbers, PINs and details go to `app/samples.local/` (git-ignored), never to Git or chat.
   - Each account has its own random PIN (no shared or default PIN, unlike S-3's `1234`).
+
+### AD-48: Body M warnings in our own English and French (amends AD-32)
+- **Context:** Body M returns warnings (for example, weight missing or a photo problem) as short English codes and text. AD-32 says the app adds no population warnings of its own.
+- **Decision (owner, 2026-12-10):** "Can we create the english warnings from this side?" then "Use our own english and french". The app keeps a table of known warning codes with its own EN and FR text in `en.ts` / `fr.ts`, same meaning as the model's; an unknown code is shown as the model returned it. AD-32 still holds: no new population warning is added.
 - **Status:** approved by the owner, 2026-12-10.
 
 ### AD-47: Body M files kept in R2 `sc-models` (amends AD-46 for Body M)
@@ -426,4 +430,5 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | 2026-12-08 | AD-46 approved by the owner |
 | 2026-12-09 | AD-47 proposed (M8): Body M files in R2 `sc-models` |
 | 2026-12-10 | AD-47 approved by the owner |
+| 2026-12-10 | AD-48 (own EN/FR Body M warnings) approved by the owner; M8 pilot accuracy check (T-BM-11) dropped |
 | 2026-12-10 | AD-49 (sample accounts on the live app) approved by the owner. AD-47 and AD-48 are on the M8 branch |
