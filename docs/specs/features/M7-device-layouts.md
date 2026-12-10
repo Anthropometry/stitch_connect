@@ -35,3 +35,10 @@ Sheets (dialogs from 768 px), the welcome screen and the camera keep their AD-42
 - [x] 375 px (phone): unchanged, bottom tab bar; workshop names no longer cut by the NEW / SAMPLE tags.
 - [x] 820 px (tablet): one column; 1400 px (computer): two columns on Find a tailor.
 - [ ] Signed-in screens at 375, 820, 1024 and 1400 px with a sample account (side rail, side menu, Messages list beside chat): needs the owner to sign in.
+
+## 7. Owner feedback (2026-12-10, after release)
+
+| Owner said | Change |
+|---|---|
+| "The entire desktop screen was not fixed" and "on that laptop the colour is so dull" | The old prototype stylesheet also had an `.app-shell` rule (220 px left padding, greyer background) that shifted the whole computer layout; the frame is now `.sf-shell`. Menu text darker, menu background lighter, current tab solid with white text. Measurements and Profile use a wider page (1000 px on computers); Measurements shows its three ways in one row and saved sets in two columns |
+| "i do not want signout on the cover, more like under it like at the othr end of where ad phoyto is" | Tailor profile: Sign out moved off the cover to the far end of the "Add a photo" row; only the cover button stays on the cover |

@@ -40,7 +40,7 @@ export function WithTabs({ children }: { children: ReactNode }) {
   // Chats open from the Messages tab, so a thread keeps that tab lit (two-pane layout on computers).
   const lit = (active as string) === 'chat' ? (role === 'tailor' ? 'requests' : 'messages') : active
   return (
-    <div className="app-shell">
+    <div className="sf-shell">
       <TabBar items={items} active={lit} onPick={(id) => navigate('/' + id)} label={t('nav.label')} />
       <main className="with-tabs">{children}</main>
     </div>

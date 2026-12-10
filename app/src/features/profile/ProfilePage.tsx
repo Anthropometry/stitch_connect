@@ -247,15 +247,11 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
   const signOut = () => void s.signOut().then(() => navigate('/', { replace: true }))
 
   return (
-    <div className="page fade-in">
+    <div className="page roomy fade-in">
       {asTailor ? (
         <div className="cover" style={{ background: warm(me.tone) }}>
           {s.tailor?.cover_key && <CoverImg src={mediaUrl(s.tailor.cover_key)} alt="" />}
-          <div className="cover-bar">
-            {/* Sign out at the top (owner, 2026-12-10: "has to scroll a lot on their profile to sign out"). */}
-            <button className="chip cover-chip" onClick={signOut}>
-              {t('profile.signOut')}
-            </button>
+          <div className="cover-bar end">
             <span className="cover-actions">
               <PhotoButton
                 label={s.tailor?.cover_key ? t('cover.change') : t('cover.add')}
@@ -291,6 +287,12 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
           {asTailor && s.tailor?.cover_key && (
             <button type="button" className="link small" onClick={() => void removePhoto('cover')}>
               {t('cover.remove')}
+            </button>
+          )}
+          {/* Sign out near the top, under the cover at the other end from the photo (owner, 2026-12-10). */}
+          {asTailor && (
+            <button type="button" className="chip ghost sign-out" onClick={signOut}>
+              {t('profile.signOut')}
             </button>
           )}
         </div>

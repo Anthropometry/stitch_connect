@@ -329,15 +329,15 @@
 .sf .split-empty { height: 100%; display: grid; place-content: center; gap: 6px; text-align: center; padding: 32px; }
 
 @media (min-width: 768px) {
-  .sf .app-shell { display: grid; grid-template-columns: 96px minmax(0, 1fr); min-height: 100dvh; }
-  .sf .app-shell > main { min-width: 0; }
-  .sf .app-shell .tabbar {
+  .sf .sf-shell { display: grid; grid-template-columns: 96px minmax(0, 1fr); min-height: 100dvh; }
+  .sf .sf-shell > main { min-width: 0; }
+  .sf .sf-shell .tabbar {
     position: sticky; top: 0; left: auto; transform: none; width: auto; max-width: none; height: 100dvh;
     flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 6px;
     padding: 24px 8px; border-top: 0; border-right: 1px solid var(--line); background: var(--ivory);
   }
-  .sf .app-shell .tab { min-width: 0; padding: 10px 4px; border-radius: 14px; }
-  .sf .app-shell .tab.on { background: #efe6db; }
+  .sf .sf-shell .tab { min-width: 0; padding: 10px 4px; border-radius: 14px; }
+  .sf .sf-shell .tab.on { background: #efe6db; }
   .sf main.with-tabs .page { padding-bottom: 32px; }
   .sf .page.wide { max-width: 860px; }
   .sf .toast { bottom: 32px; }
@@ -350,15 +350,15 @@
 }
 
 @media (min-width: 1200px) {
-  .sf .app-shell { grid-template-columns: 248px minmax(0, 1fr); }
-  .sf .app-shell .tabbar { padding: 24px 16px; gap: 4px; }
+  .sf .sf-shell { grid-template-columns: 248px minmax(0, 1fr); }
+  .sf .sf-shell .tabbar { padding: 24px 16px; gap: 4px; }
   .sf .tabbar-brand {
     display: flex; align-items: center; gap: 10px; padding: 0 12px 24px;
     font-family: 'DM Serif Display', Georgia, serif; font-size: 21px; color: var(--ink);
   }
   .sf .tabbar-brand img { width: 34px; height: 34px; object-fit: contain; }
-  .sf .app-shell .tab { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 12px 14px; font-size: 15px; text-align: left; }
-  .sf .app-shell .tab .badge { right: -10px; }
+  .sf .sf-shell .tab { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 12px 14px; font-size: 15px; text-align: left; }
+  .sf .sf-shell .tab .badge { right: -10px; }
   .sf .page.wide { max-width: 1160px; }
   .sf .page.wide .cover { height: 260px; border-radius: 0 0 24px 24px; }
   .sf .grid { grid-template-columns: repeat(4, 1fr); }
@@ -391,3 +391,28 @@
    The name keeps its full width and the tags go under it when there is no room. */
 .sf .card-name { flex-wrap: wrap; row-gap: 4px; }
 .sf .card-name > span { white-space: normal; overflow: visible; overflow-wrap: anywhere; flex: 0 1 auto; }
+
+/*
+ * Computer layout fixes (owner, 2026-12-10: the whole computer screen was shifted and "the colour is so dull").
+ * Cause: the old prototype stylesheet also has an `.app-shell` rule (220 px left padding, greyer background);
+ * the frame is now `.sf-shell`. The menu gets stronger text and a solid current tab.
+ */
+@media (min-width: 768px) {
+  .sf .sf-shell .tabbar { background: var(--card); }
+  .sf .sf-shell .tab { color: #5f524a; }
+  .sf .sf-shell .tab.on { background: var(--teal); color: #fff; }
+  .sf .sf-shell .tab.on .tab-avatar { box-shadow: 0 0 0 2px #fff; }
+  .sf .page.roomy { max-width: 860px; }
+}
+@media (min-width: 1200px) {
+  .sf .page.roomy { max-width: 1000px; }
+  .sf .meas-start { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: stretch; margin-top: 8px; }
+  .sf .meas-start .hero-tile { margin: 0; height: 100%; }
+  .sf .meas-start .two { margin: 0; }
+  .sf .page.roomy .list:has(> .mcard) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Tailor profile: only the cover button on the cover; Sign out sits under it, at the far end of the photo row. */
+.sf .cover-bar.end { justify-content: flex-end; }
+.sf .profile-head .photo-actions { align-self: stretch; }
+.sf .photo-actions .sign-out { margin-left: auto; }
