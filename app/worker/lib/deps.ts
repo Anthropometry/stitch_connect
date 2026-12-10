@@ -22,6 +22,11 @@ export interface ProfileRow {
   phone: string
   is_client: boolean
   is_tailor: boolean
+  /** M6: set by the admin; a suspended person cannot sign in. */
+  suspended_at?: string | null
+  suspended_reason?: string | null
+  /** M6: sample account (owner, 2026-12-10). */
+  is_sample?: boolean
 }
 
 export interface Store {
@@ -42,6 +47,19 @@ export interface Store {
 
   profileByPhone(phone: string): Promise<ProfileRow | null>
   profileById(id: string): Promise<ProfileRow | null>
+  /** M6: marks a sample account, and lists them for removal. */
+  markSample(id: string): Promise<void>
+  sampleIds(): Promise<string[]>
+  /** M6 Download my data: the person's own data as one object (database function export_user_data). */
+  exportData(id: string): Promise<Record<string, unknown>>
+  /** M6 appeal by a suspended person (database function submit_appeal). */
+  submitAppeal(id: string, text: string): Promise<'sent' | 'open' | 'not_suspended'>
+  /** The latest appeal's status since the suspension: '', 'open', 'accepted' or 'rejected'. */
+  appealStatus(id: string): Promise<string>
+  /** Removes audit entries older than one year (owner, 2026-12-10); returns how many. */
+  purgeAudit(): Promise<number>
+  /** Whether this person has an audit entry of this kind since the given time. */
+  auditedSince(actor: string, action: string, sinceIso: string): Promise<boolean>
   createAccountRows(a: {
     id: string
     phone: string
@@ -78,6 +96,8 @@ export interface AuthService {
   userIdFromToken(accessToken: string): Promise<string | null>
   /** Ends every other session of this user, keeping the one behind `accessToken`. */
   signOutOthers(accessToken: string): Promise<void>
+  /** Ends every session of this user, including the one behind `accessToken`. */
+  signOutAll(accessToken: string): Promise<void>
 }
 
 export interface Deps {
@@ -96,5 +116,7 @@ export interface Deps {
     turnstileSiteKey: string
     /** "whatsapp": numbers proven by the WhatsApp check. "off": open sign-up, numbers not verified (AD-41). */
     phoneCheck: "whatsapp" | "off"
+    /** M6 secret SAMPLE_TOKEN: opens /api/samples/* while sample accounts are made; empty = closed. */
+    sampleToken: string
   }
 }

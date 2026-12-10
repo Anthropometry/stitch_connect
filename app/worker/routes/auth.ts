@@ -214,6 +214,13 @@ export async function login(deps: Deps, request: Request, b: Body) {
   if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
   if (r.kind === 'bad') return fail(401, 'signin')
   const profile = await deps.store.profileById(r.userId)
+  if (profile?.suspended_at) {
+    // M6: suspended by the admin. The session just made is ended at once.
+    await deps.auth.signOutAll(r.session.access_token)
+    await deps.store.audit(r.userId, 'signin_suspended')
+    // The reason and any appeal are shown, so the person can ask the admin to look again (owner, 2026-12-10).
+    return fail(403, 'suspended', { reason: profile.suspended_reason ?? '', appeal: await deps.store.appealStatus(r.userId) })
+  }
   const held = b.role === 'client' ? profile?.is_client : profile?.is_tailor
   await deps.store.updateProfile(r.userId, { last_seen_at: iso(deps.now()), ...(held ? { last_role: b.role } : {}) })
   await deps.store.audit(r.userId, 'signin')
@@ -303,9 +310,89 @@ export async function accountDelete(deps: Deps, request: Request, b: Body) {
   return json(200, { ok: true })
 }
 
+/** POST /api/appeal: a suspended person asks the admin to look again. Number and PIN, as they cannot sign in. */
+export async function appeal(deps: Deps, request: Request, b: Body) {
+  const phone = normalisePhone(b.phone)
+  if (!phone || !isPin(b.pin)) return fail(401, 'signin')
+  const text = typeof b.text === 'string' ? b.text.trim().slice(0, 1000) : ''
+  if (text.length < 3) return fail(400, 'appeal_text')
+  const r = await checkPin(deps, phone, b.pin, clientIp(request))
+  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
+  if (r.kind === 'bad') return fail(401, 'signin')
+  await deps.auth.signOutAll(r.session.access_token)
+  const result = await deps.store.submitAppeal(r.userId, text)
+  if (result === 'not_suspended') return fail(409, 'not_suspended')
+  if (result === 'open') return fail(409, 'appeal_open')
+  return json(200, { ok: true })
+}
+
+/** M6 Download my data (spec §4): PIN required, once a day, logged. */
+export async function accountExport(deps: Deps, request: Request, b: Body) {
+  const me = await signedInUser(deps, request)
+  if (!me) return fail(401, 'signed_out')
+  if (!isPin(b.pin)) return fail(400, 'pin')
+  const profile = await deps.store.profileById(me.userId)
+  if (!profile) return fail(401, 'signed_out')
+  const r = await checkPin(deps, profile.phone, b.pin, clientIp(request))
+  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
+  if (r.kind === 'bad') return fail(403, 'current_pin')
+  if (await deps.store.auditedSince(me.userId, 'data_exported', ago(deps, 24 * 3_600_000))) return fail(429, 'once_a_day')
+  const data = await deps.store.exportData(me.userId)
+  await deps.store.audit(me.userId, 'data_exported')
+  return json(200, { data })
+}
+
 /** Daily cron: expired checks and 90-day inactivity sign-out (P3). */
 export async function daily(deps: Deps) {
   await deps.store.deleteOldChallenges(ago(deps, 24 * 3_600_000))
   const n = await deps.store.revokeInactive(90)
-  await deps.store.audit(null, 'cron_daily', { signed_out: n })
+  const purged = await deps.store.purgeAudit()
+  await deps.store.audit(null, 'cron_daily', { signed_out: n, audit_purged: purged })
+}
+
+/**
+ * M6 sample accounts (owner, 2026-12-10: tagged "Sample" on the live app). Open only while the
+ * SAMPLE_TOKEN secret is set (at least 32 characters, sent as a bearer token), and only for the
+ * sample number block. Accounts are made with the live PIN pepper so they sign in normally.
+ */
+export const SAMPLE_BLOCK = '+23769900'
+const sampleAllowed = (deps: Deps, request: Request) => {
+  const token = deps.config.sampleToken
+  return token.length >= 32 && safeEqual(request.headers.get('authorization') ?? '', `Bearer ${token}`)
+}
+
+/** POST /api/samples/account: makes (or signs in to) one sample account; returns its session. */
+export async function sampleAccount(deps: Deps, request: Request, b: Body) {
+  if (!sampleAllowed(deps, request)) return fail(404, 'not_found')
+  const input = signupInput(b, 'off')
+  if ('error' in input) return fail(400, input.error)
+  if (!input.phone.startsWith(SAMPLE_BLOCK)) return fail(400, 'phone')
+  const password = await derivePassword(deps.config.pepper, input.phone, input.pin)
+  const userId = await deps.auth.createUser(loginIdFor(input.phone), password)
+  if (userId === 'exists') {
+    const res = await deps.auth.signIn(loginIdFor(input.phone), password)
+    const profile = res ? await deps.store.profileById(res.userId) : null
+    if (!res || !profile?.is_sample) return fail(409, 'exists')
+    return sessionOut(res.session, { created: false })
+  }
+  try {
+    await deps.store.createAccountRows({ ...input, id: userId, phoneVerified: false })
+    await deps.store.markSample(userId)
+  } catch (e) {
+    await deps.auth.deleteUser(userId)
+    throw e
+  }
+  await deps.store.audit(userId, 'sample_created')
+  const res = await deps.auth.signIn(loginIdFor(input.phone), password)
+  if (!res) return fail(500, 'server_error')
+  return sessionOut(res.session, { created: true })
+}
+
+/** POST /api/samples/remove: deletes every sample account (before public launch). */
+export async function sampleRemove(deps: Deps, request: Request) {
+  if (!sampleAllowed(deps, request)) return fail(404, 'not_found')
+  const ids = await deps.store.sampleIds()
+  for (const id of ids) await deps.auth.deleteUser(id)
+  await deps.store.audit(null, 'samples_removed', { count: ids.length })
+  return json(200, { removed: ids.length })
 }

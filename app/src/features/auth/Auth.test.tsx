@@ -137,6 +137,22 @@ describe('sign-in (prototype steps, D6)', () => {
     click('Sign in')
     await waitFor(() => expect(loc.history.at(-1)).toBe('/home'))
   })
+
+  it('a suspended account sees the reason and can appeal (M6)', async () => {
+    replies.login = { status: 403, body: { error: 'suspended', reason: 'Photos of shoes, not clothing', appeal: '' } }
+    replies.appeal = { status: 200, body: { ok: true } }
+    renderAuth('signin')
+    click('Continue')
+    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
+    fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
+    click('Sign in')
+    expect(await screen.findByText('Your account is suspended')).toBeTruthy()
+    expect(screen.getByText('Photos of shoes, not clothing')).toBeTruthy()
+    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'They were sandals I made from wax print' } })
+    click('Send appeal')
+    expect(await screen.findByText(/Your appeal has been sent/)).toBeTruthy()
+    expect(calls.find((c) => c.path === 'appeal')?.body).toMatchObject({ phone: '237690000001', pin: '1234', text: 'They were sandals I made from wax print' })
+  })
 })
 
 describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {

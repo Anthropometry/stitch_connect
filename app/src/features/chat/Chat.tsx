@@ -34,6 +34,8 @@ import { Avatar, EmptyState, fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { ImageViewer, Loading, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
 import { NotFound } from '../not-found/NotFound'
+import { iBlocked, setBlock } from '../../lib/moderation'
+import { ReportSheet } from '../moderation/Moderation'
 import { ChatSetCard, useMySets } from '../measurements/Measurements'
 import { onMeasurementChanges, sendSet } from '../../lib/measurements'
 import {
@@ -323,6 +325,8 @@ export function ThreadPage({ id }: { id: string }) {
   const [recording, setRecording] = useState(false)
   const [attach, setAttach] = useState(false)
   const [options, setOptions] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [confirmShare, setConfirmShare] = useState(false)
   const [acting, setActing] = useState<Message | null>(null)
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null)
@@ -409,6 +413,18 @@ export function ThreadPage({ id }: { id: string }) {
 
   // Orders between the two (M4b): the client's tracker; the tailor's nudge and "Use for this order".
   const otherId = conv && conv !== 'missing' ? conv.other_id : null
+
+  // M6: whether I blocked the other person (shown in the options sheet).
+  useEffect(() => {
+    if (!options || !otherId) return
+    let live = true
+    iBlocked(otherId)
+      .then((b) => live && setBlocked(b))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [options, otherId])
   useEffect(() => {
     if (!role || !otherId) return
     let live = true
@@ -838,8 +854,43 @@ export function ThreadPage({ id }: { id: string }) {
             >
               <Icon name="inbox" size={18} /> {t(conv.archived ? 'chat.unarchive' : 'chat.archive')}
             </button>
+            {!conv.other_deleted && otherId && (
+              <>
+                <button
+                  className="btn ghost danger"
+                  onClick={() =>
+                    void run(async () => {
+                      await setBlock(otherId, !blocked)
+                      setBlocked(!blocked)
+                      setOptions(false)
+                      toast(t(blocked ? 'block.unblocked' : 'block.done'))
+                    })
+                  }
+                >
+                  {t(blocked ? 'block.unblock' : 'block.block')}
+                </button>
+                <button
+                  className="btn ghost danger"
+                  onClick={() => {
+                    setOptions(false)
+                    setReporting(true)
+                  }}
+                >
+                  {t('report.person')}
+                </button>
+              </>
+            )}
           </div>
         </Sheet>
+      )}
+
+      {reporting && otherId && (
+        <ReportSheet
+          kind="person"
+          target={otherId}
+          message={[...(messages ?? [])].reverse().find((m) => m.sender_id === otherId && !m.deleted_at && m.kind !== 'system')?.id ?? null}
+          onClose={() => setReporting(false)}
+        />
       )}
 
       {confirmShare && (

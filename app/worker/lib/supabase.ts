@@ -19,6 +19,8 @@ export interface SecretsEnv {
   TURNSTILE_SECRET_KEY?: string
   /** "whatsapp" or "off" (AD-41). Anything else counts as "whatsapp". */
   PHONE_CHECK?: string
+  /** M6: opens /api/samples/* while sample accounts are made; delete the secret afterwards. */
+  SAMPLE_TOKEN?: string
 }
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
@@ -102,10 +104,10 @@ export function supabaseStore(db: SupabaseClient): Store {
       ok(await db.from('login_guard').delete().eq('key', key), 'guardClear')
     },
     async profileByPhone(phone) {
-      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor').eq('phone', phone).maybeSingle(), 'profileByPhone') as ProfileRow) ?? null
+      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, suspended_reason, is_sample').eq('phone', phone).maybeSingle(), 'profileByPhone') as ProfileRow) ?? null
     },
     async profileById(id) {
-      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor').eq('id', id).maybeSingle(), 'profileById') as ProfileRow) ?? null
+      return (ok(await db.from('profiles').select('id, phone, is_client, is_tailor, suspended_at, suspended_reason, is_sample').eq('id', id).maybeSingle(), 'profileById') as ProfileRow) ?? null
     },
     async createAccountRows(a) {
       ok(
@@ -134,6 +136,31 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
     async audit(actor, action, detail = {}) {
       ok(await db.from('audit_log').insert({ actor, action, detail }), 'audit')
+    },
+    async markSample(id) {
+      ok(await db.rpc('mark_sample', { p_id: id }), 'markSample')
+    },
+    async submitAppeal(id, text) {
+      return ok(await db.rpc('submit_appeal', { p_person: id, p_text: text }), 'submitAppeal') as 'sent' | 'open' | 'not_suspended'
+    },
+    async appealStatus(id) {
+      return (ok(await db.rpc('appeal_status', { p_person: id }), 'appealStatus') as string | null) ?? ''
+    },
+    async purgeAudit() {
+      return (ok(await db.rpc('purge_audit_log'), 'purgeAudit') as number | null) ?? 0
+    },
+    async exportData(id) {
+      return ok(await db.rpc('export_user_data', { uid: id }), 'exportData') as Record<string, unknown>
+    },
+    async auditedSince(actor, action, sinceIso) {
+      const r = ok(
+        await db.from('audit_log').select('id').eq('actor', actor).eq('action', action).gte('at', sinceIso).limit(1),
+        'auditedSince',
+      ) as unknown[] | null
+      return (r ?? []).length > 0
+    },
+    async sampleIds() {
+      return ((ok(await db.rpc('sample_ids'), 'sampleIds') as string[] | null) ?? []).map(String)
     },
     async revokeInactive(days) {
       return ok(await db.rpc('revoke_inactive_sessions', { days }), 'revokeInactive') as number
@@ -176,6 +203,10 @@ export function supabaseAuth(admin: SupabaseClient, url: string, publishableKey:
     },
     async signOutOthers(accessToken) {
       const { error } = await admin.auth.admin.signOut(accessToken, 'others')
+      if (error) throw new Error('supabase: signOut failed')
+    },
+    async signOutAll(accessToken) {
+      const { error } = await admin.auth.admin.signOut(accessToken, 'global')
       if (error) throw new Error('supabase: signOut failed')
     },
   }
@@ -233,6 +264,7 @@ export function makeDeps(env: SecretsEnv): Deps | null {
       whatsappNumber: (env.WHATSAPP_BUSINESS_NUMBER ?? '').replace(/\D/g, ''),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '',
       phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
+      sampleToken: env.SAMPLE_TOKEN ?? '',
     },
   }
 }

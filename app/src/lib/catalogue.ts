@@ -27,6 +27,8 @@ export interface PublicTailor {
   avatar_key: string | null
   cover_key: string | null
   joined_at: string
+  /** M6: sample account, tagged on its workshop (owner, 2026-12-10). */
+  is_sample?: boolean
 }
 
 export interface Piece {

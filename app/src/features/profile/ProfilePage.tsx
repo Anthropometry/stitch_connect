@@ -3,6 +3,7 @@ import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { isLanguage } from '../../i18n/language'
 import { api, ApiError, errorText, type ServerSession } from '../../lib/api'
+import { downloadJson, exportMyData, isAdmin } from '../../lib/moderation'
 import { disablePush, enablePush, pushState, type PushState } from '../../lib/push'
 import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
@@ -68,7 +69,32 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
   const [newNumber, setNewNumber] = useState('')
   const [phonePin, setPhonePin] = useState('')
   const [check, setCheck] = useState<{ phone: string; start: CheckStart; token: string } | null>(null)
-  const [sheet, setSheet] = useState<'' | 'addTailor' | 'addClient' | 'delete'>('')
+  const [sheet, setSheet] = useState<'' | 'addTailor' | 'addClient' | 'delete' | 'download'>('')
+  const [downloadPin, setDownloadPin] = useState('')
+  const [admin, setAdmin] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    void isAdmin().then((a) => live && setAdmin(a))
+    return () => {
+      live = false
+    }
+  }, [me.id])
+
+  // M6 Download my data (Privacy Policy): the person's own data as one JSON file.
+  const download = async () => {
+    setBusy('download')
+    try {
+      downloadJson(await exportMyData(downloadPin, await s.accessToken()), `stitch-connect-my-data-${new Date().toISOString().slice(0, 10)}.json`)
+      toast(t('profile.downloadDone'))
+      setSheet('')
+      setDownloadPin('')
+    } catch (e) {
+      toast(errorText(e, t))
+    } finally {
+      setBusy('')
+    }
+  }
 
   const changed = JSON.stringify(draft) !== JSON.stringify(draftOf(me, s.tailor, asTailor))
   const missingLocation = !me.country || !me.city
@@ -464,6 +490,35 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
             </button>
           </div>
         )}
+        <div className="setting">
+          <span className="row-text">
+            <b>{t('profile.blocked')}</b>
+            <small>{t('profile.blockedHint')}</small>
+          </span>
+          <button className="link small" onClick={() => navigate('/profile/blocked')}>
+            {t('common.open')}
+          </button>
+        </div>
+        <div className="setting">
+          <span className="row-text">
+            <b>{t('profile.download')}</b>
+            <small>{t('profile.downloadHint')}</small>
+          </span>
+          <button className="link small" onClick={() => setSheet('download')}>
+            {t('profile.downloadGo')}
+          </button>
+        </div>
+        {admin && (
+          <div className="setting">
+            <span className="row-text">
+              <b>{t('admin.title')}</b>
+              <small>{t('admin.hint')}</small>
+            </span>
+            <button className="link small" onClick={() => navigate('/admin')}>
+              {t('common.open')}
+            </button>
+          </div>
+        )}
         {error && <p className="error">{error}</p>}
         <button
           className="btn ghost top-gap"
@@ -482,6 +537,18 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
       {sheet === 'addTailor' && <AddTailorSheet onClose={() => setSheet('')} />}
       {sheet === 'addClient' && <AddClientSheet onClose={() => setSheet('')} />}
       {sheet === 'delete' && <DeleteSheet onClose={() => setSheet('')} />}
+      {sheet === 'download' && (
+        <Sheet onClose={() => setSheet('')}>
+          <div className="sheet-body form">
+            <h2 className="serif h2">{t('profile.download')}</h2>
+            <p className="muted small">{t('profile.downloadAbout')}</p>
+            <PinInput label={t('profile.currentPin')} value={downloadPin} onChange={setDownloadPin} />
+            <button className="btn primary top-gap" onClick={() => void download()} disabled={busy === 'download' || downloadPin.length !== 4}>
+              {busy === 'download' ? t('common.saving') : t('profile.downloadGo')}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }

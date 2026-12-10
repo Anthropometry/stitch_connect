@@ -10,3 +10,5 @@ supabase/.temp/
 supabase/.branches/
 # M5: copied from node_modules by scripts/camera-files.mjs (the model files are kept)
 public/models/**/vision_wasm_internal.*
+# M6 sample accounts: photos, numbers and PINs stay on this computer (owner, 2026-12-10)
+samples.local/

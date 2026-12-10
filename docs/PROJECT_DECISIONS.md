@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-49 | **Sample accounts on the live app**, tagged "Sample", in the number block +237 699 00 0xxx, made through a Worker route open only while a temporary secret is set. Amends architecture §S-3 ("No auto-seeding") for these accounts only | Approved (owner, 2026-12-10) |
 | AD-46 | **Camera files are the app's own static files** (`/models/<engine>/<version>/`), with their SHA-256 hashes built into the app, instead of R2 `sc-public`. Amends the location in AD-23 and architecture §9.3; everything else in AD-23 stays | Approved (M5, 2026-12-08) |
 | AD-45 | **Push sending library:** `@block65/webcrypto-web-push` (MIT, one small dependency `uint8array-extras`, MIT) encrypts notifications in the Worker with the current standard (aes128gcm, VAPID). Owner first chose `@pushforge/builder`, then switched when it turned out to support only the older `aesgcm`, which Apple does not accept | Approved (owner, 2026-12-06) |
 | AD-44 | **Phone numbers shared by choice:** hidden by default; "Share my number" inside a conversation; tailors may show theirs on their workshop (off by default); safety tip and a daily limit on new conversations. Replaces M2 Q2 | Approved (owner, 2026-12-06) |
@@ -292,6 +293,16 @@
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
 
+### AD-49: Sample accounts on the live app (amends architecture S-3 for these accounts)
+- **Context:** the owner wants testers to "appreciate the app in action with sample people on it": tailors in Cameroon and Ghana with pieces, and some clients. Architecture S-3 says "No auto-seeding. Demo data exists only in local development seeds." Accounts made locally cannot sign in on the live app (different PIN pepper).
+- **Decision (owner, 2026-12-10):** "let us have tagged sample on the live app. Yes use that block of numbers. Put some ghana and Cameroon. You have my permission to download free-licence photos online. Alright do that for the pins and number file."
+- **How:**
+  - `profiles.is_sample`; the app shows a "Sample" tag on their workshops; admin numbers leave them out.
+  - `POST /api/samples/account` and `/api/samples/remove` answer only while the `SAMPLE_TOKEN` secret (at least 32 characters) is set, and only for numbers starting +23769900. They never take over a real account. The secret is set for the run and deleted after.
+  - `scripts/sample-accounts.mjs` makes the accounts, pieces (free-licence Wikimedia Commons photos, credited in each piece's description), chats and two orders. Numbers, PINs and details go to `app/samples.local/` (git-ignored), never to Git or chat.
+  - Each account has its own random PIN (no shared or default PIN, unlike S-3's `1234`).
+- **Status:** approved by the owner, 2026-12-10.
+
 ### AD-46: Camera files served as the app's static files (amends the location in AD-23)
 - **Context:** M5 needs the MediaPipe WebAssembly (about 15 MB, from the pinned npm package) and two model files (about 6 MB, Apache-2.0) on our own address, hash-checked (AD-23, SEC-70, audit S-13). Architecture §9.3 put them in R2 `sc-public` with a manifest there.
 - **Options:** (a) R2 `sc-public`, uploaded by a script per version, manifest in R2; (b) the app's own static files, deployed with the app, hashes in the app's code.
@@ -404,3 +415,4 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | 2026-12-02 | Architecture approved; proposed entries approved; AD-27 to AD-30 added (ONNX Runtime Web, `anthro-output/1`, licence, database location) |
 | 2026-12-08 | AD-46 proposed (M5): camera files as the app's static files, amending the location in AD-23 |
 | 2026-12-08 | AD-46 approved by the owner |
+| 2026-12-10 | AD-49 (sample accounts on the live app) approved by the owner. AD-47 and AD-48 are on the M8 branch |

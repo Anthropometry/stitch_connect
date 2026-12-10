@@ -5,7 +5,7 @@ export class MemoryStore implements Store {
   challenges: (Challenge & { ip_hash: string })[] = []
   guard = new Map<string, { failures: number; locked_until: string | null }>()
   profiles: (ProfileRow & { last_role?: string; last_seen_at?: string; extra?: unknown })[] = []
-  audits: { actor: string | null; action: string }[] = []
+  audits: { actor: string | null; action: string; at: string }[] = []
   failNextAccount = false
   revoked = 0
   constructor(private clock: () => Date) {}
@@ -69,6 +69,13 @@ export class MemoryStore implements Store {
   async profileById(id: string) {
     return this.profiles.find((p) => p.id === id) ?? null
   }
+  async markSample(id: string) {
+    const p = this.profiles.find((x) => x.id === id)
+    if (p) p.is_sample = true
+  }
+  async sampleIds() {
+    return this.profiles.filter((p) => p.is_sample).map((p) => p.id)
+  }
   async createAccountRows(a: Parameters<Store['createAccountRows']>[0]) {
     if (this.failNextAccount) {
       this.failNextAccount = false
@@ -81,7 +88,28 @@ export class MemoryStore implements Store {
     if (p) Object.assign(p, patch)
   }
   async audit(actor: string | null, action: string) {
-    this.audits.push({ actor, action })
+    this.audits.push({ actor, action, at: this.clock().toISOString() })
+  }
+  async auditedSince(actor: string, action: string, sinceIso: string) {
+    return this.audits.some((a) => a.actor === actor && a.action === action && a.at >= sinceIso)
+  }
+  appeals: { person: string; text: string; status: string }[] = []
+  async submitAppeal(id: string, text: string) {
+    const p = this.profiles.find((x) => x.id === id)
+    if (!p?.suspended_at) return 'not_suspended' as const
+    if (this.appeals.some((a) => a.person === id && a.status === 'open')) return 'open' as const
+    this.appeals.push({ person: id, text, status: 'open' })
+    return 'sent' as const
+  }
+  async appealStatus(id: string) {
+    return this.appeals.filter((a) => a.person === id).at(-1)?.status ?? ''
+  }
+  async purgeAudit() {
+    return 0
+  }
+  async exportData(id: string) {
+    const p = this.profiles.find((x) => x.id === id)
+    return { profile: p ? { phone: p.phone } : null }
   }
   async revokeInactive() {
     return this.revoked
@@ -124,6 +152,10 @@ export class FakeAuth implements AuthService {
     for (const [t, id] of this.tokens) if (id === keep && t !== token) this.tokens.delete(t)
     this.signedOutOthers.push(token)
   }
+  async signOutAll(token: string) {
+    const id = this.tokens.get(token)
+    for (const [t, u] of this.tokens) if (u === id) this.tokens.delete(t)
+  }
 }
 
 export function fakeDeps(overrides: Partial<Deps> = {}) {
@@ -147,6 +179,7 @@ export function fakeDeps(overrides: Partial<Deps> = {}) {
       whatsappNumber: '15550001234',
       turnstileSiteKey: 'site-key',
       phoneCheck: 'whatsapp',
+      sampleToken: '',
     },
     ...overrides,
   }

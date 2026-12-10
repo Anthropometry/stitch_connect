@@ -52,6 +52,7 @@ const fail = (error: { message?: string; code?: string } | null) => {
   if (/too many new conversations/.test(m)) throw new ApiError('chat_limit')
   if (/too many messages/.test(m)) throw new ApiError('rate')
   if (/counterpart deleted/.test(m)) throw new ApiError('counterpart_deleted')
+  if (/blocked/.test(m)) throw new ApiError('blocked')
   if (/too late to delete/.test(m)) throw new ApiError('too_late')
   throw new ApiError('server_error')
 }

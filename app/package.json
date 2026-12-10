@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run src worker",
     "test:coverage": "vitest run --coverage src worker",
-    "test:db": "vitest run supabase/tests",
+    "test:db": "vitest run --hookTimeout=60000 --testTimeout=60000 supabase/tests",
     "preview:worker": "npm run build && wrangler dev",
     "check:worker": "wrangler deploy --dry-run",
     "db:push": "supabase db push --remote"

@@ -213,6 +213,19 @@ The Worker ignores updates that do not change the status, and reads the order ag
 3. Say **"approve db push"** for `m5_camera`. Claude then runs the push.
 4. Later (AD-36): give the model team read access to `sc-research` with a separate R2 token. Not needed for M5 to work.
 
+## 11. M6: admin, moderation and sample accounts
+
+After the M6 database change is pushed ("approve db push") and the app is deployed:
+
+1. **Make your account the admin.** Supabase dashboard → SQL Editor → run, with your own number in full:
+   `insert into public.admins (profile_id) select id from public.profiles where phone = '+237XXXXXXXXX';`
+   Then open Profile in the app: an **Admin** entry appears. To remove an admin: `delete from public.admins where profile_id = (select id from public.profiles where phone = '+237XXXXXXXXX');`
+2. **Sample accounts (AD-49).** Claude does these steps with your go-ahead; they are listed so you know what happens:
+   - a random token is written to `app/samples.local/token.txt` (git-ignored) and set as the Worker secret `SAMPLE_TOKEN`;
+   - `node scripts/sample-accounts.mjs` makes the accounts; the numbers, PINs and details are in `app/samples.local/sample-accounts.local.md`;
+   - the secret is deleted again (`npx.cmd wrangler secret delete SAMPLE_TOKEN`), which closes the sample routes.
+   To remove all samples later: set the secret again, run `node scripts/sample-accounts.mjs --remove`, delete the secret.
+
 ## 11. Later milestones
 
 | When | What |

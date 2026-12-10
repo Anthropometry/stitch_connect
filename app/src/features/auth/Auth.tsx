@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
-import { api, errorText, type ServerSession } from '../../lib/api'
+import { api, ApiError, errorText, type ServerSession } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
@@ -137,6 +137,9 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const [challengeId, setChallengeId] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // M6: suspended by the admin; the reason is shown with a way to appeal (owner, 2026-12-10).
+  const [suspended, setSuspended] = useState<{ reason: string; appeal: string } | null>(null)
+  const [appealText, setAppealText] = useState('')
 
   const phone = checkPhone(dialCountry, number).phone
   const phoneOk = checkPhone(dialCountry, number).ok
@@ -392,6 +395,50 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
     )
   }
 
+  if (suspended) {
+    const waiting = suspended.appeal === 'open'
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => setSuspended(null)} />
+        <div className="pad form">
+          <h1 className="serif h1">{t('suspended.title')}</h1>
+          <p className="muted">{t('suspended.body')}</p>
+          {suspended.reason && (
+            <div className="panel">
+              <p className="kicker">{t('suspended.reason')}</p>
+              <p>{suspended.reason}</p>
+            </div>
+          )}
+          {waiting ? (
+            <p className="hint">{t('suspended.appealWaiting')}</p>
+          ) : (
+            <>
+              {suspended.appeal === 'rejected' && <p className="hint">{t('suspended.appealRejected')}</p>}
+              <label className="field">
+                <span>{t('suspended.appealLabel')}</span>
+                <textarea value={appealText} maxLength={1000} rows={4} onChange={(e) => setAppealText(e.target.value)} />
+              </label>
+              {error && <p className="error">{error}</p>}
+              <button
+                className="btn primary"
+                disabled={busy || appealText.trim().length < 3}
+                onClick={() =>
+                  void run(async () => {
+                    await api('appeal', { phone, pin, text: appealText.trim() })
+                    setAppealText('')
+                    setSuspended({ ...suspended, appeal: 'open' })
+                  })
+                }
+              >
+                {t('suspended.appealSend')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   // Sign in: phone number and PIN.
   return (
     <div className="page fade-in">
@@ -403,12 +450,16 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           void run(async () => {
             if (!phoneOk) throw new Error(phoneProblem(dialCountry, number, t, lang))
             if (!/^\d{4,6}$/.test(pin)) throw new Error(t('err.pinEnter'))
-            const r = await api<{ session: ServerSession; roleMissing: boolean }>('login', {
-              role,
-              phone,
-              pin,
-              turnstileToken: human.token,
-            })
+            let r: { session: ServerSession; roleMissing: boolean }
+            try {
+              r = await api<{ session: ServerSession; roleMissing: boolean }>('login', { role, phone, pin, turnstileToken: human.token })
+            } catch (e) {
+              if (e instanceof ApiError && e.code === 'suspended') {
+                setSuspended({ reason: String(e.extra.reason ?? ''), appeal: String(e.extra.appeal ?? '') })
+                return
+              }
+              throw e
+            }
             await signedIn(r.session, r.roleMissing)
           })
         }}

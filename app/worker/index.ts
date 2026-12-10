@@ -100,6 +100,11 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   '/api/pin/change': { POST: needs((d, c, b) => auth.pinChange(d, c.request, b)) },
   '/api/phone/change': { POST: needs((d, c, b) => auth.phoneChange(d, c.request, b)) },
   '/api/account/delete': { POST: needs((d, c, b) => auth.accountDelete(d, c.request, b)) },
+  '/api/appeal': { POST: needs((d, c, b) => auth.appeal(d, c.request, b)) },
+  '/api/account/export': { POST: needs((d, c, b) => auth.accountExport(d, c.request, b)) },
+  // M6: sample accounts, open only while the SAMPLE_TOKEN secret is set.
+  '/api/samples/account': { POST: needs((d, c, b) => auth.sampleAccount(d, c.request, b)) },
+  '/api/samples/remove': { POST: needs((d, c) => auth.sampleRemove(d, c.request), false) },
   '/api/upload': {
     // M2: public images; the body is the raw file (not JSON), limits in routes/media.ts.
     POST: needs((d, c) => (c.media ? files.upload(d, c.media, c.request, c.url) : json(503, { error: 'not_configured' })), false),

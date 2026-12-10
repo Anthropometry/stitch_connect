@@ -79,6 +79,13 @@ const CODES: Record<string, MessageKey> = {
   too_many_fittings: 'err.tooManyFittings',
   order_started: 'err.orderStarted',
   adults_only: 'err.adultsOnly',
+  blocked: 'err.blocked',
+  once_a_day: 'err.onceADay',
+  appeal_open: 'suspended.appealWaiting',
+  appeal_text: 'suspended.appealShort',
+  not_suspended: 'suspended.notSuspended',
+  suspended: 'err.suspended',
+  admins_only: 'err.generic',
 }
 
 /** The translated message for any error thrown by api() (or anything else). */

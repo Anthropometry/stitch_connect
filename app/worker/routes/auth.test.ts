@@ -362,6 +362,17 @@ describe('signed-in changes (T-F-04, T-F-22)', () => {
     expect(f.auth.users.size).toBe(0)
     expect((await login(PHONE, '1234')).body).toEqual({ error: 'signin' })
   })
+
+  it('download my data needs the PIN, works once a day, and is logged', async () => {
+    expect((await call('/api/account/export', { pin: '1234' })).status).toBe(401)
+    expect((await read(await call('/api/account/export', { pin: '0000' }, bearer()))).body).toEqual({ error: 'current_pin' })
+    const ok = await read(await call('/api/account/export', { pin: '1234' }, bearer()))
+    expect(ok).toEqual({ status: 200, body: { data: { profile: { phone: PHONE } } } })
+    expect(f.store.audits.filter((x) => x.action === 'data_exported')).toHaveLength(1)
+    expect((await read(await call('/api/account/export', { pin: '1234' }, bearer()))).body).toEqual({ error: 'once_a_day' })
+    f.advance(24 * 3_600_000 + 1)
+    expect((await call('/api/account/export', { pin: '1234' }, bearer())).status).toBe(200)
+  })
 })
 
 describe('WhatsApp check on hold (AD-41)', () => {
@@ -418,5 +429,66 @@ describe('request shape', () => {
     )
     expect(res.status).toBe(415)
     expect((await call('/api/login', [1, 2])).status).toBe(400)
+  })
+})
+
+describe('M6: suspended accounts and sample accounts', () => {
+  const TOKEN = 'x'.repeat(40)
+  const sample = (phone = '+237699000101', pin = '2468') => ({ ...clientSignup(''), phone, pin })
+  const open = () => {
+    f.deps.config.sampleToken = TOKEN
+  }
+
+  it('a suspended person cannot sign in, sees the reason, and the new session is ended', async () => {
+    await signUp(PHONE, '1234')
+    Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
+    expect(await login(PHONE, '1234')).toEqual({ status: 403, body: { error: 'suspended', reason: 'Fake pieces', appeal: '' } })
+    expect(f.auth.tokens.size).toBe(0)
+  })
+
+  it('appeal: number and PIN, one at a time, only when suspended', async () => {
+    await signUp(PHONE, '1234')
+    const appeal = (pin: string, text = 'Please look again') => call('/api/appeal', { phone: PHONE, pin, text }).then(read)
+    expect((await appeal('1234')).body).toEqual({ error: 'not_suspended' })
+    Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
+    expect((await appeal('0000')).status).toBe(401)
+    expect((await appeal('1234', 'x')).body).toEqual({ error: 'appeal_text' })
+    expect(await appeal('1234')).toEqual({ status: 200, body: { ok: true } })
+    expect((await appeal('1234')).body).toEqual({ error: 'appeal_open' })
+    expect(f.auth.tokens.size).toBe(0)
+    expect((await login(PHONE, '1234')).body).toMatchObject({ error: 'suspended', appeal: 'open' })
+  })
+
+  it('sample routes are closed without the secret, with a wrong or short token', async () => {
+    expect((await call('/api/samples/account', sample())).status).toBe(404)
+    f.deps.config.sampleToken = 'short'
+    expect((await call('/api/samples/account', sample(), { authorization: 'Bearer short' })).status).toBe(404)
+    open()
+    expect((await call('/api/samples/account', sample(), { authorization: 'Bearer nope' })).status).toBe(404)
+    expect((await call('/api/samples/remove', {}, { authorization: 'Bearer nope' })).status).toBe(404)
+  })
+
+  it('makes sample accounts only in the sample block, marked, and signs in again on a rerun', async () => {
+    open()
+    const auth = { authorization: `Bearer ${TOKEN}` }
+    expect((await read(await call('/api/samples/account', sample(PHONE), auth))).body).toEqual({ error: 'phone' })
+    const first = await read(await call('/api/samples/account', sample(), auth))
+    expect(first.status).toBe(200)
+    expect(first.body.created).toBe(true)
+    expect(f.store.profiles.find((p) => p.phone === '+237699000101')?.is_sample).toBe(true)
+    const again = await read(await call('/api/samples/account', sample(), auth))
+    expect(again).toMatchObject({ status: 200, body: { created: false } })
+    expect((await login('+237699000101', '2468')).status).toBe(200)
+  })
+
+  it('never takes over a real account in the block, and removes only samples', async () => {
+    await signUp('+237699000102', '1234')
+    open()
+    const auth = { authorization: `Bearer ${TOKEN}` }
+    expect((await call('/api/samples/account', sample('+237699000102', '1234'), auth)).status).toBe(409)
+    await call('/api/samples/account', sample('+237699000103'), auth)
+    expect((await read(await call('/api/samples/remove', {}, auth))).body).toEqual({ removed: 1 })
+    expect((await login('+237699000103', '2468')).status).toBe(401)
+    expect((await login('+237699000102', '1234')).status).toBe(200)
   })
 })

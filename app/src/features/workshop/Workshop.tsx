@@ -29,6 +29,9 @@ import { countryName } from '../../ui/fields'
 import { Avatar, fmt, Sheet, toast, warm } from '../../ui/chrome'
 import { CoverImg, Gallery, ImageViewer, Swatch } from '../../ui/catalogue'
 import { Icon } from '../../ui/Icon'
+import { ReportSheet, SampleTag } from '../moderation/Moderation'
+import { checkPhoto } from '../moderation/photoCheck'
+import { flagPiece } from '../../lib/moderation'
 
 /**
  * Workshop, piece sheet, add/edit form and recommend sheet, ported from the prototype (Workshop,
@@ -118,6 +121,8 @@ export function WorkshopView({
   const openChat = useOpenChat()
   const [shelf, setShelf] = useState<Shelf>('make')
   const [recommend, setRecommend] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const signedIn = useSession().status === 'in'
   const where = [tailor.area, tailor.city, regionName(tailor.country, tailor.region, lang), tailor.country && countryName(tailor.country, lang)]
     .filter(Boolean)
     .join(', ')
@@ -153,6 +158,7 @@ export function WorkshopView({
       <div className="pad shop-head">
         <Avatar name={tailor.name} tone={tailor.tone} photo={mediaUrl(tailor.avatar_key)} size={76} />
         <h1 className="serif h1">{title}</h1>
+        {tailor.is_sample && <SampleTag />}
         <p className="muted">{tailor.name}</p>
         {where && (
           <p className="place">
@@ -185,6 +191,7 @@ export function WorkshopView({
         )}
       </div>
       {recommend && <RecommendSheet tailor={tailor} onClose={() => setRecommend(false)} />}
+      {reporting && <ReportSheet kind="workshop" target={tailor.id} onClose={() => setReporting(false)} />}
       <div className="segment three" role="tablist">
         {SHELVES.map((s) => (
           <button key={s} className={shelf === s ? 'on' : ''} onClick={() => setShelf(s)} role="tab" aria-selected={shelf === s}>
@@ -213,6 +220,13 @@ export function WorkshopView({
         )}
         {!owner && shown.length === 0 && <p className="muted empty">{t('ws.empty')}</p>}
       </div>
+      {!owner && signedIn && (
+        <div className="pad report-line">
+          <button className="link small" onClick={() => setReporting(true)}>
+            {t('report.workshop')}
+          </button>
+        </div>
+      )}
       <div style={{ height: 32 }} />
     </div>
   )
@@ -295,6 +309,8 @@ export function PieceSheet({
   const [viewing, setViewing] = useState<number | null>(null)
   const [size, setSize] = useState<Size | null>(null)
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const signedIn = useSession().status === 'in'
   const photos = photosOf(piece, t)
   const price = priceText(piece)
   const fit = useBestFit(piece)
@@ -370,11 +386,19 @@ export function PieceSheet({
             </button>
           </>
         ) : (
-          <button className="btn primary top-gap" onClick={() => void openChat(tailor.id, piece)}>
-            {fmt(t(piece.shelf === 'ready' ? 'piece.askReserve' : 'piece.askAbout'), { name: first(tailor.name) })}
-          </button>
+          <>
+            <button className="btn primary top-gap" onClick={() => void openChat(tailor.id, piece)}>
+              {fmt(t(piece.shelf === 'ready' ? 'piece.askReserve' : 'piece.askAbout'), { name: first(tailor.name) })}
+            </button>
+            {signedIn && (
+              <button className="link small report-line" onClick={() => setReporting(true)}>
+                {t('report.piece')}
+              </button>
+            )}
+          </>
         )}
       </div>
+      {reporting && <ReportSheet kind="piece" target={piece.id} onClose={() => setReporting(false)} />}
     </Sheet>
   )
 }
@@ -466,6 +490,8 @@ export function PieceForm({
   const [suggestion, setSuggestion] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // M6 clothing check (spec §3): the label the classifier saw on a newly picked photo, if not clothing.
+  const [flags, setFlags] = useState<{ front: string | null; back: string | null }>({ front: null, back: null })
   // Free the local previews of picked photos when they are replaced or the form closes.
   useEffect(() => revokeLater(front.preview), [front.preview])
   useEffect(() => revokeLater(back.preview), [back.preview])
@@ -473,9 +499,12 @@ export function PieceForm({
   const currency = currencyOf(shopCountry)
   const symbol = symbolOf(shopCountry)
   const clothing = shelf !== 'material'
-  const pick = (set: (s: PhotoSlot) => void, slot: PhotoSlot) => (f: File) => {
+  const pick = (set: (s: PhotoSlot) => void, slot: PhotoSlot, side: 'front' | 'back') => (f: File) => {
     set({ ...slot, file: f, preview: URL.createObjectURL(f) })
+    setFlags((x) => ({ ...x, [side]: null }))
+    void checkPhoto(f).then((label) => setFlags((x) => ({ ...x, [side]: label })))
   }
+  const flagged = flags.front ?? (clothing ? flags.back : null)
   const toggle = (list: Size[], x: Size) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
 
   const save = async () => {
@@ -493,7 +522,7 @@ export function PieceForm({
       const frontId = front.preview ? await upload(front) : null
       const backId = clothing && back.preview ? await upload(back) : null
       const priced = shelf !== 'make' && amount !== null
-      await savePiece({
+      const savedId = await savePiece({
         id: piece?.id ?? null,
         shelf,
         garment_type: clothing ? type : null,
@@ -508,6 +537,8 @@ export function PieceForm({
         sizes: shelf === 'ready' ? sizes : [],
         sold: shelf === 'ready' ? sold.filter((x) => sizes.includes(x)) : [],
       })
+      // A photo that did not look like clothing is posted, then sent to the admin to look at.
+      if (flagged) await flagPiece(savedId, flagged).catch(() => {})
       toast(t(editing ? 'toast.saved' : 'toast.added'))
       onSaved()
     } catch (e) {
@@ -543,11 +574,16 @@ export function PieceForm({
         )}
         {clothing ? (
           <div className="photo-pair">
-            <PhotoPick slot={front} label={t('form.photo')} onPick={pick(setFront, front)} />
-            <PhotoPick slot={back} label={t('form.backPhoto')} onPick={pick(setBack, back)} />
+            <PhotoPick slot={front} label={t('form.photo')} onPick={pick(setFront, front, 'front')} />
+            <PhotoPick slot={back} label={t('form.backPhoto')} onPick={pick(setBack, back, 'back')} />
           </div>
         ) : (
-          <PhotoPick slot={front} label={t('form.photo')} onPick={pick(setFront, front)} />
+          <PhotoPick slot={front} label={t('form.photo')} onPick={pick(setFront, front, 'front')} />
+        )}
+        {flagged && (
+          <p className="hint warn" role="status">
+            {t('form.notClothing')}
+          </p>
         )}
         {clothing && (
           <>
