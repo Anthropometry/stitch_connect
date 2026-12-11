@@ -71,15 +71,24 @@ export interface Tools {
 }
 
 let loading: Promise<Tools> | null = null
+let share = 0
+const listeners = new Set<(share: number) => void>()
 
-/** Downloads (first time), checks and starts the pose and face tools. `onProgress` gets 0..1. */
+/**
+ * Downloads (first time), checks and starts the pose and face tools. `onProgress` gets 0..1; a later
+ * call joins a download already under way and hears its progress too (the photo download bar, §11).
+ */
 export function loadTools(onProgress: (share: number) => void = () => {}): Promise<Tools> {
+  listeners.add(onProgress)
+  onProgress(share)
   if (!loading) {
+    share = 0
     loading = (async () => {
       let done = 0
       const tick = (n: number) => {
         done += n
-        onProgress(totalBytes ? Math.min(1, done / totalBytes) : 1)
+        share = totalBytes ? Math.min(1, done / totalBytes) : 1
+        for (const l of listeners) l(share)
       }
       const [fileset, poseModel, faceModel, vision] = await Promise.all([
         // The loader script is checked there; MediaPipe then loads it from the same (now cached) address.
@@ -103,11 +112,13 @@ export function loadTools(onProgress: (share: number) => void = () => {}): Promi
         runningMode: 'IMAGE',
         minDetectionConfidence: 0.3,
       })
+      share = 1
       return { vision, pose, face }
     })().catch((e) => {
       loading = null
+      share = 0
       throw e
     })
   }
-  return loading
+  return loading.finally(() => listeners.delete(onProgress))
 }

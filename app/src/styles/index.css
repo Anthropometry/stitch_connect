@@ -315,6 +315,34 @@
 .sf .pick-view b { display: block; font-size: 16px; }
 .sf .pick-view small { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .sf .pick-guide { flex: none; width: 64px; height: 128px; fill: none; stroke: var(--teal2); stroke-width: 1.4; stroke-dasharray: 3 3; }
+/* M8 §11: upload steps with a drawn example of each pose, and the measuring bar. */
+.sf .up-slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sf .up-slots li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.sf .up-slots li.on { border: 2px solid var(--teal); color: var(--ink); }
+.sf .up-slots li.done { color: var(--teal); }
+.sf .up-slot-pic { width: 100%; max-width: 72px; }
+.sf .up-slot-pic .cam-shot canvas { border-radius: 8px; }
+.sf .up-slot-name { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.sf .up-example { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.sf .up-example h2 { margin: 2px 0 6px; font-size: 22px; }
+.sf .up-example p { margin: 0; font-size: 14px; line-height: 1.5; }
+.sf .up-step-count { color: var(--muted); font-size: 12px !important; text-transform: uppercase; letter-spacing: .06em; }
+.sf .pose-ex { flex: none; width: 112px; height: auto; color: var(--teal); }
+.sf .pose-ex.small { width: 100%; opacity: .55; }
+.sf .pose-ex .frame { fill: #f3ece3; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sf .pose-ex g { fill: currentColor; }
+.sf .pose-ex .limb { stroke: currentColor; stroke-linecap: round; }
+.sf .pose-ex .arm { stroke-width: 9; }
+.sf .pose-ex .leg { stroke-width: 12; }
+.sf .pose-ex .foot { stroke-width: 6; }
+.sf .pose-ex .mark { fill: #fff; }
+.sf .pose-ex .spine { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.sf .pose-ex .edge { stroke: #f3ece3; stroke-width: 13; }
+.sf .up-checking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.sf .spinner.small { width: 14px; height: 14px; }
+.sf .up-measuring { gap: 14px; }
+.sf .up-measuring progress { max-width: 340px; height: 12px; }
+@media (max-width: 380px) { .sf .up-example { flex-direction: column; text-align: center; } }
 
 /*
  * Device layouts (M7, owner 2026-12-10: "let the experience be tailored to the device"). Chosen by

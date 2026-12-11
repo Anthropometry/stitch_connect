@@ -20,6 +20,7 @@ import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFo
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
 import { DARK_LUMA, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
 import { hideFaces, type Box } from './faceHide'
+import { LIVE_CAMERA } from './mode'
 import { loadTools, totalBytes, type Tools } from './vision'
 
 /** Everything the camera downloads once: Body M with its runtime, and MediaPipe for the live guidance. */
@@ -185,6 +186,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   const [on, setOn] = useState<boolean | null>(null)
   const [labels, setLabels] = useState<Labels>({})
   const [cannot, setCannot] = useState<Cannot>('run')
+  const [phase, setPhase] = useState<MeasurePhase>('prepare')
   const owner = draftOwner(me.id, client)
   const shotsRef = useRef(shots)
   useEffect(() => {
@@ -221,11 +223,13 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     const front = all.front
     const side = all.side
     if (!front || !side) return
+    setPhase('prepare')
     setStep('measuring')
     try {
       const b = startBodym()
       setLabels(await b.ready)
       const [f, sd] = await Promise.all([toJpeg(front.canvas), toJpeg(side.canvas)])
+      setPhase('measure')
       const r = await b.measure(f, sd, personFor(set, a))
       if (!r.ok) return back(r.reasons, bodymViews(r.reasons))
       accept(r.doc)
@@ -305,20 +309,12 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
       />
     )
 
-  if (step === 'measuring')
-    return (
-      <div className="page fade-in">
-        <div className="pad form center-msg">
-          <span className="spinner" />
-          <p>{t('bm.working')}</p>
-        </div>
-      </div>
-    )
+  if (step === 'measuring') return <Measuring phase={phase} />
 
   if (step === 'cannot')
     return (
       <div className="page fade-in">
-        <TopBar onBack={() => setStep('intro')} title={t('meas.live')} />
+        <TopBar onBack={() => setStep('intro')} title={t(LIVE_CAMERA ? 'meas.live' : 'up.tile')} />
         <div className="pad form">
           <p>{t(cannot === 'integrity' ? 'cam.err.files' : cannot === 'download' ? 'cam.err.load' : cannot === 'off' ? 'bm.off' : 'bm.weak')}</p>
         </div>
@@ -374,6 +370,46 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
         setStep('camera')
       }}
     />
+  )
+}
+
+// ---------- measuring progress (M8 §11.2) ----------
+
+type MeasurePhase = 'prepare' | 'measure'
+/** Where the bar stands when Body M starts, and how quickly it then fills (Body M reports no progress). */
+const PREPARE_END = 15
+const MEASURE_TAU_MS = 6000
+const BAR_MAX = 95
+
+/** The bar's share (0–100) at `ms` into a phase: the stage is real, the movement inside it is by time. */
+export function measureShare(phase: MeasurePhase, ms: number) {
+  if (phase === 'prepare') return Math.min(PREPARE_END - 1, 3 + ms / 250)
+  return Math.min(BAR_MAX, PREPARE_END + (BAR_MAX - PREPARE_END) * (1 - Math.exp(-ms / MEASURE_TAU_MS)))
+}
+/** The stage shown for a share: preparing, front photo, side photo, sizes. */
+export function measureStage(share: number): 'prepare' | 'front' | 'side' | 'sizes' {
+  return share < PREPARE_END ? 'prepare' : share < 40 ? 'front' : share < 65 ? 'side' : 'sizes'
+}
+
+/** Processing screen: a bar and the current stage, so the person can see the work going on. */
+function Measuring({ phase }: { phase: MeasurePhase }) {
+  const { t } = useI18n()
+  const [share, setShare] = useState(() => measureShare(phase, 0))
+  useEffect(() => {
+    const since = Date.now()
+    const id = window.setInterval(() => setShare((was) => Math.max(was, measureShare(phase, Date.now() - since))), 200)
+    return () => window.clearInterval(id)
+  }, [phase])
+  const stage = measureStage(share)
+  return (
+    <div className="page fade-in">
+      <div className="pad form center-msg up-measuring">
+        <h2 className="serif">{t('up.measuring')}</h2>
+        <progress max={100} value={Math.round(share)} aria-label={t('up.measuring')} />
+        <p role="status">{t(`up.stage.${stage}` as MessageKey)}</p>
+        <p className="muted">{t('up.wait')}</p>
+      </div>
+    </div>
   )
 }
 
@@ -464,16 +500,30 @@ function Intro({
 
   return (
     <div className="page fade-in">
-      <TopBar onBack={onCancel} title={name ? fmt(t('clients.measureTitle'), { name }) : t('meas.live')} />
+      <TopBar onBack={onCancel} title={name ? fmt(t('clients.measureTitle'), { name }) : t(LIVE_CAMERA ? 'meas.live' : 'up.tile')} />
       <div className="pad form">
-        <h1 className="serif h1">{t('cam.title')}</h1>
-        <p className="muted">{name ? fmt(t('cam.introTailor'), { name }) : t('cam.intro')}</p>
-        <p className="cam-adult">{t('cam.adults')}</p>
-        <ul className="checklist">
-          <li>{t('cam.check.clothes')}</li>
-          <li>{t('cam.check.space')}</li>
-          <li>{t(name ? 'cam.check.phoneTailor' : 'cam.check.phone')}</li>
-        </ul>
+        <h1 className="serif h1">{t(LIVE_CAMERA ? 'cam.title' : 'up.title')}</h1>
+        {LIVE_CAMERA ? (
+          <>
+            <p className="muted">{name ? fmt(t('cam.introTailor'), { name }) : t('cam.intro')}</p>
+            <p className="cam-adult">{t('cam.adults')}</p>
+            <ul className="checklist">
+              <li>{t('cam.check.clothes')}</li>
+              <li>{t('cam.check.space')}</li>
+              <li>{t(name ? 'cam.check.phoneTailor' : 'cam.check.phone')}</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className="muted">{name ? fmt(t('up.introTailor'), { name }) : t('up.intro')}</p>
+            <p className="cam-adult">{t('up.adults')}</p>
+            <ul className="checklist">
+              <li>{t('cam.check.clothes')}</li>
+              <li>{t('up.check.wall')}</li>
+              <li>{t('up.check.phone')}</li>
+            </ul>
+          </>
+        )}
         <label className="field">
           <span>{name ? fmt(t('cam.heightOf'), { name }) : t('cam.height')}</span>
           <span className="inline-unit big">
@@ -491,14 +541,16 @@ function Intro({
           </span>
         </label>
         {weight.trim() !== '' && seg(weightKind, [['scale', 'cam.weightScale'], ['stated', 'cam.weightStated']], setWeightKind)}
-        <button type="button" className={'toggle-row' + (voice ? ' on' : '')} onClick={() => setVoice(!voice)}>
-          <Icon name={voice ? 'sound' : 'mute'} />
-          <span>
-            <b>{t('cam.voice')}</b>
-            <small>{voice ? t(lang === 'fr' ? 'cam.voiceOnFr' : 'cam.voiceOnEn') : t('cam.voiceOff')}</small>
-          </span>
-          <span className="switch-pill" />
-        </button>
+        {LIVE_CAMERA && (
+          <button type="button" className={'toggle-row' + (voice ? ' on' : '')} onClick={() => setVoice(!voice)}>
+            <Icon name={voice ? 'sound' : 'mute'} />
+            <span>
+              <b>{t('cam.voice')}</b>
+              <small>{voice ? t(lang === 'fr' ? 'cam.voiceOnFr' : 'cam.voiceOnEn') : t('cam.voiceOff')}</small>
+            </span>
+            <span className="switch-pill" />
+          </button>
+        )}
         <label className="check">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
           <span>
@@ -509,12 +561,20 @@ function Intro({
         {error && <p className="error">{error}</p>}
       </div>
       <div className="foot">
-        <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || !ready}>
-          <Icon name="camera" size={18} /> {t('cam.start')}
-        </button>
-        <button className="btn ghost" onClick={() => void start('gallery')} disabled={!height.trim() || !ready}>
-          <Icon name="image" size={18} /> {t('pick.start')}
-        </button>
+        {LIVE_CAMERA ? (
+          <>
+            <button className="btn primary" onClick={() => void start()} disabled={!height.trim() || !ready}>
+              <Icon name="camera" size={18} /> {t('cam.start')}
+            </button>
+            <button className="btn ghost" onClick={() => void start('gallery')} disabled={!height.trim() || !ready}>
+              <Icon name="image" size={18} /> {t('pick.start')}
+            </button>
+          </>
+        ) : (
+          <button className="btn primary" onClick={() => void start('gallery')} disabled={!height.trim() || !ready}>
+            <Icon name="image" size={18} /> {t('up.start')}
+          </button>
+        )}
         <button className="btn ghost" onClick={onManual}>
           {t('cam.byHand')}
         </button>
@@ -899,10 +959,67 @@ async function canvasOf(file: File): Promise<HTMLCanvasElement> {
   return c
 }
 
+/** Upload order (owner, 2026-12-11: front first, then side and back, M8 §11). */
+const UPLOAD_ORDER: readonly ViewId[] = ['front', 'side', 'back']
+const THUMB_W = 120
+
+/** A small copy of a photo for the step row (memory only, cleared with the screen, SEC-101). */
+const thumbOf = (c: HTMLCanvasElement) => {
+  const s = document.createElement('canvas')
+  s.width = THUMB_W
+  s.height = Math.round((THUMB_W * c.height) / Math.max(1, c.width))
+  s.getContext('2d')?.drawImage(c, 0, 0, s.width, s.height)
+  return s
+}
+
 /**
- * The same views as the live camera, each picked from the phone's gallery and checked the same way
- * (one person, pose, feet in view, light; Body M then checks the outline). A photo that fails is refused with the reason and
- * the person picks another. A reminder asks for recent photos; one older than 90 days gets a note.
+ * Drawn example of the pose wanted for each photo (M8 §11.3): front with arms a little away and feet
+ * apart, side with the arms hanging, back like the front. The dashed frame is the photo: head to feet.
+ */
+export function PoseExample({ view, small = false }: { view: ViewId; small?: boolean }) {
+  const { t } = useI18n()
+  return (
+    <svg className={'pose-ex' + (small ? ' small' : '')} viewBox="0 0 120 240" data-view={view} {...(small ? { 'aria-hidden': true } : { role: 'img', 'aria-label': t(`up.example.${view}` as MessageKey) })}>
+      <rect className="frame" x="4" y="2" width="112" height="236" rx="8" />
+      {view === 'side' ? (
+        <g>
+          <circle cx="60" cy="26" r="13" />
+          <path d="M72 24l5 4-5 3z" />
+          <rect x="55" y="38" width="9" height="8" />
+          <path d="M51 46q10-4 18 0l3 30-2 42H52l-3-42z" />
+          <line className="limb edge" x1="61" y1="52" x2="61" y2="120" />
+          <line className="limb arm" x1="61" y1="52" x2="61" y2="120" />
+          <line className="limb leg" x1="60" y1="116" x2="59" y2="226" />
+          <line className="limb foot" x1="57" y1="229" x2="71" y2="229" />
+        </g>
+      ) : (
+        <g>
+          <circle cx="60" cy="26" r="13" />
+          <rect x="55" y="38" width="10" height="8" />
+          <path d="M40 48q20-8 40 0l-4 68H44z" />
+          <line className="limb arm" x1="44" y1="52" x2="22" y2="122" />
+          <line className="limb arm" x1="76" y1="52" x2="98" y2="122" />
+          <line className="limb leg" x1="53" y1="114" x2="42" y2="226" />
+          <line className="limb leg" x1="67" y1="114" x2="78" y2="226" />
+          {view === 'front' ? (
+            <g className="mark">
+              <circle cx="55" cy="25" r="1.8" />
+              <circle cx="65" cy="25" r="1.8" />
+            </g>
+          ) : (
+            <line className="spine" x1="60" y1="52" x2="60" y2="110" />
+          )}
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/**
+ * Upload only (M8 §11, the live camera on hold): one step per photo, front, side then back, each with a
+ * drawn example of the pose. Each photo is checked as soon as it is chosen (one person, pose, feet in
+ * view, light; Body M then checks the outline). A photo that fails is refused with the reason and the
+ * person picks another. A reminder asks for recent photos; one older than 90 days gets a note.
  */
 function GalleryPick({
   views,
@@ -918,19 +1035,26 @@ function GalleryPick({
   onManual: () => void
 }) {
   const { t } = useI18n()
+  const order = useMemo(() => UPLOAD_ORDER.filter((v) => views.includes(v)), [views])
   const [idx, setIdx] = useState(0)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [old, setOld] = useState(false)
+  const [thumbs, setThumbs] = useState<Partial<Record<ViewId, HTMLCanvasElement>>>({})
   const taken = useRef<Taken[]>([])
+  const thumbsRef = useRef(thumbs)
   const delivered = useRef(false)
   const input = useRef<HTMLInputElement>(null)
-  const view = views[idx]
+  const view = order[idx]
+  useEffect(() => {
+    thumbsRef.current = thumbs
+  }, [thumbs])
 
-  // Photos not handed over (closed mid-way) are cleared (SEC-101).
+  // Photos not handed over (closed mid-way) are cleared, and the small copies always (SEC-101).
   useEffect(
     () => () => {
       if (!delivered.current) for (const s of taken.current) clear(s.canvas)
+      for (const c of Object.values(thumbsRef.current)) if (c) clear(c)
     },
     [],
   )
@@ -961,8 +1085,14 @@ function GalleryPick({
       if (bad) throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
       setOld(Date.now() - file.lastModified > OLD_DAYS * DAY_MS)
       taken.current = [...taken.current.filter((s) => s.view !== view), shot]
+      const thumb = thumbOf(canvas)
+      setThumbs((all) => {
+        const before = all[view]
+        if (before) clear(before)
+        return { ...all, [view]: thumb }
+      })
       canvas = null
-      if (idx < views.length - 1) setIdx(idx + 1)
+      if (idx < order.length - 1) setIdx(idx + 1)
       else {
         delivered.current = true
         onDone(taken.current)
@@ -976,43 +1106,50 @@ function GalleryPick({
     }
   }
 
+  const name = t(`cam.view.${view}` as MessageKey)
   return (
     <div className="page fade-in">
-      <TopBar onBack={onCancel} title={t('pick.title')} />
+      <TopBar onBack={onCancel} title={t(LIVE_CAMERA ? 'pick.title' : 'up.tile')} />
       <div className="pad form">
-        <div className="cam-steps light" aria-label={t('pick.title')}>
-          {views.map((v, i) => (
-            <span key={v} className={i < idx ? 'done' : i === idx ? 'on' : ''}>
-              {i < idx ? <Icon name="check" size={13} /> : null}
-              {t(`cam.view.${v}` as MessageKey)}
-            </span>
-          ))}
-        </div>
-        <p className="hint">{t('pick.recent')}</p>
-        {old && <p className="hint">{t('pick.old')}</p>}
+        <ol className="up-slots" aria-label={t('up.steps')}>
+          {order.map((v, i) => {
+            const thumb = thumbs[v]
+            return (
+              <li key={v} className={(i === idx ? 'on' : '') + (thumb ? ' done' : '')} aria-current={i === idx ? 'step' : undefined}>
+                <span className="up-slot-pic">{thumb ? <CanvasView canvas={thumb} mirror={false} /> : <PoseExample view={v} small />}</span>
+                <span className="up-slot-name">
+                  {thumb && <Icon name="check" size={13} />}
+                  {t(`cam.view.${v}` as MessageKey)}
+                </span>
+              </li>
+            )
+          })}
+        </ol>
         {reasons.length > 0 && <ReasonList reasons={reasons} />}
-        <div className="pick-view">
-          <svg className="pick-guide" viewBox="0 0 120 240" aria-hidden="true">
-            {view === 'side' ? (
-              <path d="M60 14a13 13 0 110 26 13 13 0 010-26zM55 44h11l4 32 2 52-4 46 2 52H58l-4-52-2-46-2-52z" />
-            ) : (
-              <path d="M60 14a13 13 0 110 26 13 13 0 010-26zM40 46h40l14 54-8 3-8-32v52l4 62H70l-10-58-10 58H38l4-62V71l-8 32-8-3z" />
-            )}
-          </svg>
-          <span>
-            <b>{t(`cam.view.${view}` as MessageKey)}</b>
-            <small>{t(`pick.how.${view}` as MessageKey)}</small>
-          </span>
+        <div className="up-example">
+          <PoseExample view={view} />
+          <div>
+            <p className="up-step-count">{fmt(t('up.stepOf'), { n: idx + 1, total: order.length })}</p>
+            <h2 className="serif">{name}</h2>
+            <p>{t(`up.how.${view}` as MessageKey)}</p>
+          </div>
         </div>
         {problem && (
           <p className="error" role="alert">
             {t('pick.bad')} {problem}
           </p>
         )}
+        {busy && (
+          <p className="up-checking" role="status">
+            <span className="spinner small" /> {t('pick.checking')}
+          </p>
+        )}
+        <p className="hint">{t('pick.recent')}</p>
+        {old && <p className="hint">{t('pick.old')}</p>}
       </div>
       <div className="foot">
         <button className="btn primary" onClick={() => input.current?.click()} disabled={busy}>
-          <Icon name="image" size={18} /> {busy ? t('pick.checking') : t(problem ? 'pick.another' : 'pick.choose')}
+          <Icon name="image" size={18} /> {t(problem ? 'pick.another' : (`up.choose.${view}` as MessageKey))}
         </button>
         <button className="btn ghost" onClick={onManual}>
           {t('cam.byHand')}
@@ -1038,25 +1175,38 @@ function BodymDownload({
 }) {
   const { t } = useI18n()
   const [got, setGot] = useState<number | null>(null)
-  const mb = Math.round(bodymBytes / 1e6)
+  const stopped = useRef(false)
+  // One bar for everything the phone needs once: Body M and the pose tool that checks each photo (§11).
+  const mb = DOWNLOAD_MB
   const all = DOWNLOAD_MB
   const go = () => {
+    stopped.current = false
     const b = startBodym()
     let n = 0
+    let share = 0
+    const show = () => setGot(Math.floor((n + share * totalBytes) / 1e6))
     setGot(0)
     b.onProgress = (x) => {
       n += x
-      setGot(Math.floor(n / 1e6))
+      show()
     }
-    b.ready.then(
-      (l) => {
+    const tools = loadTools((s) => {
+      share = s
+      show()
+    }).catch((e: Error) => {
+      throw new BodymFailed(e.name === 'IntegrityError' ? 'integrity' : 'download')
+    })
+    Promise.all([b.ready, tools]).then(
+      ([l]) => {
+        if (stopped.current) return
         localStorage.setItem(BODYM_READY, MANIFEST_SHA256)
         onReady(l)
       },
-      (e) => onFail(e instanceof BodymFailed ? e.kind : 'run'),
+      (e) => !stopped.current && onFail(e instanceof BodymFailed ? e.kind : 'run'),
     )
   }
   const cancel = () => {
+    stopped.current = true
     stopBodym()
     onBack()
   }
@@ -1064,7 +1214,7 @@ function BodymDownload({
     <div className="page fade-in">
       <TopBar onBack={cancel} title={t('bm.download.title')} />
       <div className="pad form">
-        <p>{fmt(t('bm.download.text'), { mb: all })}</p>
+        <p>{fmt(t(LIVE_CAMERA ? 'bm.download.text' : 'up.download.text'), { mb: all })}</p>
         {got !== null && (
           <>
             <progress max={mb} value={Math.min(got, mb)} />

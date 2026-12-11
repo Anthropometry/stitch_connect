@@ -34,6 +34,7 @@ import { GenderPicker, PhoneField, phoneProblem } from '../../ui/fields'
 import { Icon } from '../../ui/Icon'
 import { LegalSheet } from '../auth/LegalSheet'
 import { CameraPage } from '../camera/Camera'
+import { LIVE_CAMERA } from '../camera/mode'
 import { SetCard, SetFormPage, type MeasureTarget } from '../measurements/Measurements'
 import { DeadlineChip, draftFrom, NudgeCard, nudgeFor, OrderCard, OrderSheet, type OrderDraft } from '../orders/Orders'
 
@@ -775,11 +776,11 @@ export function MeasureChoicePage({ kind, id }: { kind: Kind; id: string }) {
         ) : (
           <button className="hero-tile" onClick={() => navigate(filePath(c) + '/camera')}>
             <span className="hero-icon">
-              <Icon name="camera" size={26} />
+              <Icon name={LIVE_CAMERA ? 'camera' : 'image'} size={26} />
             </span>
             <span>
-              <b>{t('clients.camera')}</b>
-              <small>{t('clients.cameraNote')}</small>
+              <b>{t(LIVE_CAMERA ? 'clients.camera' : 'up.tile')}</b>
+              <small>{t(LIVE_CAMERA ? 'clients.cameraNote' : 'up.tileNoteTailor')}</small>
             </span>
           </button>
         )}
