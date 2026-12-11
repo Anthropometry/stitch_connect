@@ -160,6 +160,7 @@ Owner: "I want us to try and fix the upload image one and the the live camera. Y
 2. **Pose rules:** the head is refused only when its top really reaches the edge (it was: nose in the top 8%); feet count as in view from an ankle score of 0.3 (was 0.5).
 3. **Gallery photos only:** the facing direction and the arms gap are not checked (mirror and front-camera photos swap left and right), and the person may be smaller (35% of the height) and further from the centre (15–85%).
 4. **Live voice:** a problem is said only once it has lasted 0.7 s, and a correction still being spoken stops once it is fixed. The head instruction now says to leave space above the head.
+5. **Answers kept** (owner: "the number of heights and weights and those preferences should be held"): the camera's first-screen answers (height and how it was taken, weight and how it was taken, voice, keep photos) are kept in this browser tab, one draft per signed-in person and per person measured. They come back when the person returns to the camera or reloads, and a new by-hand set starts with that height (it can be changed). Kept in `sessionStorage` only: gone when the tab closes, removed once a set is saved, and all removed at sign-out. Never sent.
 
 ## Change history
 
@@ -170,4 +171,5 @@ Owner: "I want us to try and fix the upload image one and the the live camera. Y
 | 2026-12-10 | Owner answers A1–A7: estimate-v0 removed after switch-on, no server backend, copying approved, no licence text, own EN/FR warning text, AD-47 approved |
 | 2026-12-10 | Stages B–C built: model code copied (705cc25) with its tests in vitest, real r4 check within 0.1 cm (local), files route, trust anchor, resumable download, phone check, Web Worker, results and EN/FR text |
 | 2026-12-10 | Owner: no switch, Body M for everyone; estimate-v0 removed from the camera (§3.3) |
+| 2026-12-11 | §10.5: camera answers kept in the tab and the height passed to the by-hand form |
 | 2026-12-11 | §10: photo checks fixed after the owner's test photos were refused (outline check removed, pose rules relaxed, voice steadied) |

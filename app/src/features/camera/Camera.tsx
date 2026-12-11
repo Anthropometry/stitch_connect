@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/I18nProvider'
 import { en, type MessageKey } from '../../i18n/en'
 import { errorText, publicConfig } from '../../lib/api'
 import { saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
+import { clearDraft, draftOwner, readDraft, saveDraft } from '../../lib/cameraDraft'
 import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Values } from '../../lib/measureCatalogue'
 import { useSession } from '../../lib/session'
 import { fmt, toast, TopBar } from '../../ui/chrome'
@@ -184,6 +185,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   const [on, setOn] = useState<boolean | null>(null)
   const [labels, setLabels] = useState<Labels>({})
   const [cannot, setCannot] = useState<Cannot>('run')
+  const owner = draftOwner(me.id, client)
   const shotsRef = useRef(shots)
   useEffect(() => {
     let live = true
@@ -341,13 +343,17 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
           setTodo(v ? [v] : [...VIEWS])
           setStep('camera')
         }}
-        onSaved={() => navigate(home)}
+        onSaved={() => {
+          clearDraft(owner)
+          navigate(home)
+        }}
       />
     )
 
   return (
     <Intro
       client={client}
+      owner={owner}
       initial={intro}
       ready={on !== null}
       onCancel={() => navigate(home)}
@@ -387,6 +393,7 @@ interface IntroAnswers {
 
 function Intro({
   client,
+  owner,
   initial,
   ready,
   onStart,
@@ -394,6 +401,8 @@ function Intro({
   onManual,
 }: {
   client?: MeasureTarget
+  /** Where the answers are kept while the person tries the camera or measures by hand (`cameraDraft`). */
+  owner: string
   initial: IntroAnswers | null
   /** The app's settings have arrived (whether Body M is on). */
   ready: boolean
@@ -403,13 +412,26 @@ function Intro({
 }) {
   const { t, lang } = useI18n()
   const { unit, show } = useUnit()
-  const [height, setHeight] = useState(initial ? show(initial.heightCm) : '')
-  const [heightKind, setHeightKind] = useState<'measured' | 'stated'>(initial?.heightKind ?? 'measured')
-  const [weight, setWeight] = useState(initial?.weightKg ? String(initial.weightKg) : '')
-  const [weightKind, setWeightKind] = useState<'scale' | 'stated'>(initial?.weightKind ?? 'scale')
-  const [voice, setVoice] = useState(initial?.voice ?? true)
-  const [keep, setKeep] = useState(initial?.keep ?? false)
+  // This visit's answers first, then what was typed earlier in this tab (owner, 2026-12-11).
+  const [draft] = useState(() => (initial ? null : readDraft(owner)))
+  const from = initial ?? draft
+  const [height, setHeight] = useState(from?.heightCm ? show(from.heightCm) : '')
+  const [heightKind, setHeightKind] = useState<'measured' | 'stated'>(from?.heightKind ?? 'measured')
+  const [weight, setWeight] = useState(from?.weightKg ? String(from.weightKg) : '')
+  const [weightKind, setWeightKind] = useState<'scale' | 'stated'>(from?.weightKind ?? 'scale')
+  const [voice, setVoice] = useState(from?.voice ?? true)
+  const [keep, setKeep] = useState(from?.keep ?? false)
   const [error, setError] = useState('')
+  useEffect(() => {
+    saveDraft(owner, {
+      heightCm: height.trim() ? parseValue(height, unit) : null,
+      heightKind,
+      weightKg: weight.trim() ? parseValue(weight, 'cm') : null,
+      weightKind,
+      voice,
+      keep,
+    })
+  }, [owner, height, unit, heightKind, weight, weightKind, voice, keep])
   const u = t(`meas.unit.${unit}` as MessageKey)
   const name = client?.name
 

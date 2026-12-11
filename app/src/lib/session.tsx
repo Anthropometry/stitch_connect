@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ServerSession } from './api'
 import { disablePush, refreshPush } from './push'
+import { clearAllDrafts } from './cameraDraft'
 import { supabase } from './supabase'
 
 /** The signed-in person: their profile row and, for tailors, their workshop row (RLS: own rows only). */
@@ -134,6 +135,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const token = (await supabase.auth.getSession()).data.session?.access_token ?? ''
         await disablePush(token).catch(() => {})
         await supabase.auth.signOut({ scope: 'local' })
+        clearAllDrafts()
         setStatus('out')
       },
     }),
