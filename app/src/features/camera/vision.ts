@@ -94,7 +94,8 @@ export function loadTools(onProgress: (share: number) => void = () => {}): Promi
           runningMode: 'VIDEO',
           // Two, so a second person in the picture can be noticed ("only one person", spec §1.4).
           numPoses: 2,
-          outputSegmentationMasks: true,
+          // No outline: Body M makes its own. (The pose tool's outline also came back empty on the GPU path.)
+          outputSegmentationMasks: false,
         })
       const pose = await makePose('GPU').catch(() => makePose('CPU'))
       const face = await vision.FaceDetector.createFromOptions(fileset, {

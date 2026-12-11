@@ -3,6 +3,7 @@ import { Redirect, useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
 import { ApiError, errorText } from '../../lib/api'
+import { clearDraft, draftOwner, readDraft } from '../../lib/cameraDraft'
 import { compressImage, fetchTailor, mediaUrl } from '../../lib/catalogue'
 import { listConversations, titleOf, uploadChatFile, type Conversation } from '../../lib/chat'
 import {
@@ -527,13 +528,21 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
   const { unit, lang, show } = useUnit()
   const [cur, setCur] = useState<MeasurementSet | null | 'missing'>(id ? null : 'missing')
   const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
-  const [height, setHeight] = useState('')
-  const [texts, setTexts] = useState<Record<string, string>>({})
-  const [notes, setNotes] = useState('')
-  const [busy, setBusy] = useState(false)
   // The exact cm behind a value shown after a unit switch or loaded from a saved set: while its text
   // is unchanged, saving keeps that cm instead of reading back the rounded text (170 cm stays 170).
   const exact = useRef<Record<string, { text: string; cm: number }>>({})
+  // A new set starts with the height given on the camera screen, if any (owner, 2026-12-11); it can be changed.
+  const owner = draftOwner(me.id, client)
+  const [height, setHeight] = useState(() => {
+    const cm = id ? null : (readDraft(owner)?.heightCm ?? null)
+    if (cm === null) return ''
+    const text = show(cm)
+    exact.current.height = { text, cm }
+    return text
+  })
+  const [texts, setTexts] = useState<Record<string, string>>({})
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
   const cmOf = (key: string, text: string, from: Unit) => (exact.current[key]?.text === text ? exact.current[key].cm : parseValue(text, from))
   const set: SetKind = cur && cur !== 'missing' ? cur.set_kind : client ? client.set : me.gender_set === 'male' ? 'men' : 'women'
   const u = t(`meas.unit.${unit}` as MessageKey)
@@ -602,6 +611,7 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
         await saveSet({ id: id ?? null, label: name, height: h, values, notes: notes.trim() })
         toast(t('meas.savedToast'))
       }
+      if (!id) clearDraft(owner)
       back()
     } catch (e) {
       toast(errorText(e, t))

@@ -88,6 +88,55 @@ describe('live check (prototype judge, plus one person)', () => {
   })
 })
 
+describe('pose check fixes (owner test photos, 2026-12-11)', () => {
+  type P = { x: number; y: number; v: number }
+  const move = (pts: P[], f: (p: P) => P) => pts.map(f)
+  const front = () => shot('front').pts as P[]
+  // Puts the top of the head (as judge works it out) at `top` of the picture.
+  const headAt = (pts: P[], top: number) => {
+    const foot = Math.max(pts[27].y, pts[28].y, pts[29].y, pts[30].y)
+    const head = pts[0].y - (foot - pts[0].y) * 0.075
+    return move(pts, (p) => ({ ...p, y: p.y - head + top }))
+  }
+
+  it('a head fully in the picture near the top is accepted; only one at the edge is refused', () => {
+    expect(judge('front', headAt(front(), 0.02))).toBeNull()
+    expect(judge('front', headAt(front(), -0.01))).toBe('head')
+  })
+
+  it('feet half-hidden by a long dress (low ankle score) still count as in view', () => {
+    const pts = move(front(), (p) => p)
+    pts[27] = { ...pts[27], v: 0.4 }
+    pts[28] = { ...pts[28], v: 0.35 }
+    expect(judge('front', pts)).toBeNull()
+    pts[27] = { ...pts[27], v: 0.1 }
+    pts[28] = { ...pts[28], v: 0.1 }
+    expect(judge('front', pts)).toBe('feet')
+  })
+
+  it('gallery: a mirrored front photo is accepted (the live camera still checks the direction)', () => {
+    const mirrored = move(front(), (p) => ({ ...p, x: 1 - p.x }))
+    expect(judge('front', mirrored, 1, true)).toBeNull()
+    expect(judge('front', mirrored)).toBe('face')
+  })
+
+  it('gallery: arms close to the body and an off-centre person are accepted; side-on is still refused', () => {
+    const pts = front()
+    const armsIn = move(pts, (p) => p)
+    for (const [w, h] of [
+      [15, 23],
+      [16, 24],
+    ])
+      armsIn[w] = { ...armsIn[w], x: armsIn[h].x }
+    expect(judge('front', armsIn)).toBe('arms')
+    expect(judge('front', armsIn, 1, true)).toBeNull()
+    const left = move(pts, (p) => ({ ...p, x: p.x - 0.25 }))
+    expect(judge('front', left)).toBe('center')
+    expect(judge('front', left, 1, true)).toBeNull()
+    expect(judge('front', shot('side').pts, 1, true)).toBe('face')
+  })
+})
+
 describe('anthro-output/1 (T-BM-01, T-BM-03, T-BM-05)', () => {
   // A valid result (once made by estimate-v0, now fixed here).
   const run = (): AnthroOutput => ({

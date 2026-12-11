@@ -97,26 +97,39 @@ const DEPTH_RATIO: Record<string, number> = { neck: 0.95, upperArm: 0.95, wrist:
 
 // ---------- live check (prototype `judge`, plus one person) ----------
 
-export function judge(view: ViewId, P: Pt[] | null, people = 1): LiveIssue | null {
+/**
+ * Is the pose right for this view? `still` is for a photo picked from the gallery (owner, 2026-12-11):
+ * nobody can move any more, so only what would make the photo unusable is checked. Body M does the
+ * outline checks itself (head or feet touching the edge, body too small), with its own reasons.
+ */
+export function judge(view: ViewId, P: Pt[] | null, people = 1, still = false): LiveIssue | null {
   if (people > 1) return 'one'
   if (!P || P.length < 33) return 'enter'
-  const feetVisible = Math.max(P[27].v, P[28].v) > 0.5
+  // 0.3, not 0.5: long dresses, dark floors and dim light lower the ankle score while the feet are in view.
+  const feetVisible = Math.max(P[27].v, P[28].v) > 0.3
   const footY = Math.max(P[27].y, P[28].y, P[29].y, P[30].y)
   if (!feetVisible || footY > 0.985) return 'feet'
-  if (P[0].y < 0.08) return 'head'
+  // The top of the head, from the nose (the head is about 7.5% of nose-to-feet above it, as in `geo`).
+  // Only a head really at the edge counts; the old 8% margin refused heads fully in the picture.
+  const headY = P[0].y - (footY - P[0].y) * 0.075
+  if (headY < 0.01) return 'head'
   const bodyH = footY - P[0].y
-  if (bodyH < 0.5) return 'closer'
+  if (bodyH < (still ? 0.35 : 0.5)) return 'closer'
   const cx = (P[11].x + P[12].x + P[23].x + P[24].x) / 4
-  if (cx < 0.3 || cx > 0.7) return 'center'
+  if (still ? cx < 0.15 || cx > 0.85 : cx < 0.3 || cx > 0.7) return 'center'
   const span = Math.abs(P[11].x - P[12].x) / bodyH
-  // In the raw (un-mirrored) camera image, a person facing the camera has their left shoulder on the right.
-  const facing = P[11].x > P[12].x
   if (view === 'side') return span < 0.1 ? null : 'side'
   if (span < 0.14) return view === 'front' ? 'face' : 'back'
-  if (view === 'front' && !facing) return 'face'
-  if (view === 'back' && facing) return 'back'
-  const gap = Math.min(Math.abs(P[15].x - P[23].x), Math.abs(P[16].x - P[24].x)) / bodyH
-  if (gap < 0.05) return 'arms'
+  // Which way the person faces cannot be told from the shoulders in a gallery photo: mirror photos and
+  // many front-camera photos swap left and right. In the live camera the image is never mirrored.
+  if (!still) {
+    // In the raw (un-mirrored) camera image, a person facing the camera has their left shoulder on the right.
+    const facing = P[11].x > P[12].x
+    if (view === 'front' && !facing) return 'face'
+    if (view === 'back' && facing) return 'back'
+    const gap = Math.min(Math.abs(P[15].x - P[23].x), Math.abs(P[16].x - P[24].x)) / bodyH
+    if (gap < 0.05) return 'arms'
+  }
   return null
 }
 
