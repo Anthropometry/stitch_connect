@@ -17,7 +17,7 @@ import { groupKey, useUnit, type MeasureTarget } from '../measurements/Measureme
 import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './contract'
 import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
-import { checkShot, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
+import { DARK_LUMA, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
 import { hideFaces, type Box } from './faceHide'
 import { loadTools, totalBytes, type Tools } from './vision'
 
@@ -36,6 +36,13 @@ interface Taken extends Shot {
 type Reason = PhotoProblem | 'none'
 
 const reasonOf = (shot: Shot, p: PhotoProblem): Reason => (p === 'outline' && (!shot.mask || shot.pts.length < 33) ? 'none' : p)
+/**
+ * The only check on a taken photo before Body M: enough light. Body M cuts out the body with its own
+ * tool and refuses a bad outline with its own reasons. The old outline check (estimate-v0) is no longer
+ * used here: its sizes were never kept, and on many devices the pose tool's outline came back empty, so
+ * it refused clear photos ("could not see your outline"; owner's test photos, 2026-12-11).
+ */
+const lightProblem = (luma: number): PhotoProblem | null => (luma < DARK_LUMA ? 'dark' : null)
 const clear = (c: HTMLCanvasElement) => {
   c.width = 0
   c.height = 0
@@ -71,7 +78,7 @@ function CanvasView({ canvas, mirror }: { canvas: HTMLCanvasElement; mirror: boo
 
 function useSpeaker(lang: 'en' | 'fr', on: boolean) {
   const muted = useRef(!on)
-  const last = useRef({ text: '', at: 0 })
+  const last = useRef({ text: '', at: 0, forced: false })
   const say = useCallback(
     (text: string, force = false) => {
       if (muted.current || !('speechSynthesis' in window)) return
@@ -80,7 +87,7 @@ function useSpeaker(lang: 'en' | 'fr', on: boolean) {
         if (last.current.text === text && now - last.current.at < 6000) return
         if (window.speechSynthesis.speaking && now - last.current.at < 2800) return
       }
-      last.current = { text, at: now }
+      last.current = { text, at: now, forced: force }
       window.speechSynthesis.cancel()
       const u = new SpeechSynthesisUtterance(text)
       u.lang = lang === 'fr' ? 'fr-FR' : 'en-GB'
@@ -93,7 +100,14 @@ function useSpeaker(lang: 'en' | 'fr', on: boolean) {
     muted.current = on
     if (on && 'speechSynthesis' in window) window.speechSynthesis.cancel()
   }, [])
-  return { say, mute }
+  /** Stops a correction the person has already followed ("Step back…" once they have stepped back). */
+  const hush = useCallback(() => {
+    if (!last.current.forced && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel()
+      last.current = { text: '', at: 0, forced: false }
+    }
+  }, [])
+  return { say, mute, hush }
 }
 
 // ---------- level (owner, Q3): shown, recorded, never blocks ----------
@@ -251,9 +265,7 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     return (
       <GalleryPick
         key={todo.join()}
-        set={set}
         views={todo}
-        intro={intro}
         reasons={refused}
         onCancel={leave}
         onManual={() => navigate(byHand)}
@@ -265,7 +277,6 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
     return (
       <LiveCamera
         key={todo.join()}
-        set={set}
         views={todo}
         intro={intro}
         tailor={!!client}
@@ -493,10 +504,11 @@ function Intro({
 // ---------- live camera (spec §1.3, §1.4) ----------
 
 type Phase = 'loading' | 'live' | 'rejected' | 'error'
+/** How long a problem must last before the guide says it (frames come every ~70 ms). */
+const ISSUE_HOLD_MS = 700
 type Say = 'start' | 'startTailor' | 'still' | 'got' | 'done' | `issue.${string}` | `intro.${ViewId}`
 
 function LiveCamera({
-  set,
   views,
   intro,
   tailor,
@@ -505,7 +517,6 @@ function LiveCamera({
   onCancel,
   onManual,
 }: {
-  set: SetKind
   views: ViewId[]
   intro: IntroAnswers
   tailor: boolean
@@ -524,7 +535,7 @@ function LiveCamera({
   const [count, setCount] = useState<number | null>(null)
   const [mutedUi, setMutedUi] = useState(!intro.voice)
   const [rejected, setRejected] = useState<{ canvas: HTMLCanvasElement; reason: Reason } | null>(null)
-  const { say, mute } = useSpeaker(lang, intro.voice)
+  const { say, mute, hush } = useSpeaker(lang, intro.voice)
   const { now: tilt, lean } = useTilt(intro.motion)
   const resume = useRef<() => void>(() => {})
   const text = useCallback((k: Say) => t(`cam.say.${k}` as MessageKey), [t])
@@ -541,6 +552,9 @@ function LiveCamera({
     let shownCount: number | null = null
     let shownCaption = ''
     let pauseUntil = 0
+    // An issue is said only once it has lasted ISSUE_HOLD_MS, so one shaky frame does not change the instruction.
+    let pending: string | null = null
+    let pendingSince = 0
     let view = 0
     let delivered = false
     let gone = false
@@ -665,8 +679,16 @@ function LiveCamera({
             goodSince = 0
             countStart = 0
             setCountUi(null)
-            show(`issue.${issue}`)
+            if (issue !== pending) {
+              pending = issue
+              pendingSince = at
+            }
+            if (at - pendingSince >= ISSUE_HOLD_MS) show(`issue.${issue}`)
             return
+          }
+          if (pending) {
+            pending = null
+            hush()
           }
           const pts = P as Pt[]
           const cx = (pts[23].x + pts[24].x) / 2
@@ -688,14 +710,6 @@ function LiveCamera({
           const left = 3 - Math.floor((at - countStart) / 1000)
           if (left > 0) return setCountUi(left)
           setCountUi(null)
-          // The shutter: the outline must be copied inside this callback, while MediaPipe still holds it.
-          let mask: Shot['mask'] = null
-          try {
-            const m = res.segmentationMasks?.[0]
-            if (m) mask = { w: m.width, h: m.height, data: m.getAsFloat32Array().slice() }
-          } catch {
-            mask = null
-          }
           const canvas = document.createElement('canvas')
           canvas.width = video.videoWidth
           canvas.height = video.videoHeight
@@ -703,8 +717,8 @@ function LiveCamera({
           const sctx = small.getContext('2d', { willReadFrequently: true })!
           sctx.drawImage(canvas, 0, 0, small.width, small.height)
           const luma = meanLuma(sctx.getImageData(0, 0, small.width, small.height).data)
-          const shot: Taken = { view: id, pts, mask, w: canvas.width, h: canvas.height, canvas, tilt: intro.motion ? tilt.current : null }
-          const bad = checkShot(shot, intro.heightCm, set, luma)
+          const shot: Taken = { view: id, pts, mask: null, w: canvas.width, h: canvas.height, canvas, tilt: intro.motion ? tilt.current : null }
+          const bad = lightProblem(luma)
           if (bad) {
             paused = true
             const reason = reasonOf(shot, bad)
@@ -840,20 +854,12 @@ async function poseOf(tools: Tools, canvas: HTMLCanvasElement) {
   try {
     let pts: Pt[] | null = null
     let people = 0
-    let mask: Shot['mask'] = null
     tools.pose.detect(canvas, (res) => {
       people = res.landmarks.length
       const raw = res.landmarks[0]
       pts = raw ? raw.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) : null
-      // The outline must be copied inside this callback, while MediaPipe still holds it.
-      try {
-        const m = res.segmentationMasks?.[0]
-        if (m) mask = { w: m.width, h: m.height, data: m.getAsFloat32Array().slice() }
-      } catch {
-        mask = null
-      }
     })
-    return { pts: pts as Pt[] | null, people, mask: mask as Shot['mask'] }
+    return { pts: pts as Pt[] | null, people }
   } finally {
     await tools.pose.setOptions({ runningMode: 'VIDEO' }).catch(() => {})
   }
@@ -873,21 +879,17 @@ async function canvasOf(file: File): Promise<HTMLCanvasElement> {
 
 /**
  * The same views as the live camera, each picked from the phone's gallery and checked the same way
- * (pose, one person, arms, feet, light, outline). A photo that fails is refused with the reason and
+ * (one person, pose, feet in view, light; Body M then checks the outline). A photo that fails is refused with the reason and
  * the person picks another. A reminder asks for recent photos; one older than 90 days gets a note.
  */
 function GalleryPick({
-  set,
   views,
-  intro,
   reasons,
   onDone,
   onCancel,
   onManual,
 }: {
-  set: SetKind
   views: ViewId[]
-  intro: IntroAnswers
   reasons: string[]
   onDone: (shots: Taken[]) => void
   onCancel: () => void
@@ -923,8 +925,8 @@ function GalleryPick({
       const tools = await loadTools().catch((e: Error) => {
         throw new Error(t(e.name === 'IntegrityError' ? 'cam.err.files' : 'cam.err.load'))
       })
-      const { pts, people, mask } = await poseOf(tools, canvas)
-      const issue = judge(view, pts, people)
+      const { pts, people } = await poseOf(tools, canvas)
+      const issue = judge(view, pts, people, true)
       if (issue) throw new Error(t(`pick.issue.${issue}` as MessageKey))
       const small = document.createElement('canvas')
       small.width = 36
@@ -932,8 +934,8 @@ function GalleryPick({
       const sctx = small.getContext('2d', { willReadFrequently: true })!
       sctx.drawImage(canvas, 0, 0, small.width, small.height)
       const luma = meanLuma(sctx.getImageData(0, 0, small.width, small.height).data)
-      const shot: Taken = { view, pts: pts as Pt[], mask, w: canvas.width, h: canvas.height, canvas, tilt: null }
-      const bad = checkShot(shot, intro.heightCm, set, luma)
+      const shot: Taken = { view, pts: pts as Pt[], mask: null, w: canvas.width, h: canvas.height, canvas, tilt: null }
+      const bad = lightProblem(luma)
       if (bad) throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
       setOld(Date.now() - file.lastModified > OLD_DAYS * DAY_MS)
       taken.current = [...taken.current.filter((s) => s.view !== view), shot]

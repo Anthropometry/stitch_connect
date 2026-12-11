@@ -770,7 +770,7 @@ export const en = {
   'cam.say.intro.side': 'Now turn to your left so your side faces the phone. Let your arms hang down and keep your feet together.',
   'cam.say.issue.enter': 'Step into the picture so I can see you.',
   'cam.say.issue.feet': 'Step back so your feet are in the picture.',
-  'cam.say.issue.head': 'Step back a little. Your head is cut off.',
+  'cam.say.issue.head': 'Leave a little space above your head. Step back, or tilt the phone back slightly.',
   'cam.say.issue.closer': 'Come a little closer to the phone.',
   'cam.say.issue.center': 'Move toward the middle of the picture.',
   'cam.say.issue.face': 'Turn to face the phone.',

@@ -152,6 +152,15 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 | A6 | Accuracy check on pilot people (T-BM-11) dropped: "You can drop the M8 accuracy thing." |
 | A7 | Model files stay in `sc-models`: AD-47 approved ("Yes keep the files in SC-models") |
 
+## 10. Photo checks fixed (owner test photos, 2026-12-11)
+
+Owner: "I want us to try and fix the upload image one and the the live camera. Yes I apporve the fixes".
+
+1. **Before Body M, a photo is checked only for light** (and the pose rules below). The old outline check left from estimate-v0 is no longer used: its sizes were never kept (A1), and the pose tool's outline came back empty on the GPU path, so clear photos were refused with "We could not see your outline clearly". Body M checks the outline itself (head or feet touching the edge, body too small, arms in the side photo) with its own reasons. The pose tool no longer makes an outline.
+2. **Pose rules:** the head is refused only when its top really reaches the edge (it was: nose in the top 8%); feet count as in view from an ankle score of 0.3 (was 0.5).
+3. **Gallery photos only:** the facing direction and the arms gap are not checked (mirror and front-camera photos swap left and right), and the person may be smaller (35% of the height) and further from the centre (15–85%).
+4. **Live voice:** a problem is said only once it has lasted 0.7 s, and a correction still being spoken stops once it is fixed. The head instruction now says to leave space above the head.
+
 ## Change history
 
 | Date | Change |
@@ -161,3 +170,4 @@ Until stage D passes, the live camera keeps `estimate-v0`.
 | 2026-12-10 | Owner answers A1–A7: estimate-v0 removed after switch-on, no server backend, copying approved, no licence text, own EN/FR warning text, AD-47 approved |
 | 2026-12-10 | Stages B–C built: model code copied (705cc25) with its tests in vitest, real r4 check within 0.1 cm (local), files route, trust anchor, resumable download, phone check, Web Worker, results and EN/FR text |
 | 2026-12-10 | Owner: no switch, Body M for everyone; estimate-v0 removed from the camera (§3.3) |
+| 2026-12-11 | §10: photo checks fixed after the owner's test photos were refused (outline check removed, pose rules relaxed, voice steadied) |

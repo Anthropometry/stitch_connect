@@ -750,7 +750,7 @@ export const fr: Messages = {
   'cam.say.intro.side': 'Tournez-vous maintenant vers la gauche, de profil. Laissez pendre les bras et gardez les pieds joints.',
   'cam.say.issue.enter': 'Entrez dans l’image pour que je vous voie.',
   'cam.say.issue.feet': 'Reculez pour que vos pieds soient dans l’image.',
-  'cam.say.issue.head': 'Reculez un peu. Votre tête est coupée.',
+  'cam.say.issue.head': 'Laissez un peu d’espace au-dessus de votre tête. Reculez, ou inclinez légèrement le téléphone vers l’arrière.',
   'cam.say.issue.closer': 'Approchez-vous un peu du téléphone.',
   'cam.say.issue.center': 'Placez-vous au milieu de l’image.',
   'cam.say.issue.face': 'Tournez-vous face au téléphone.',
