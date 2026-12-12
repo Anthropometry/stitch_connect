@@ -438,6 +438,7 @@ export const fr: Messages = {
   'push.order.ready': 'Votre commande est prête à récupérer',
   'push.order.delivered': 'Votre commande a été livrée',
   'push.order.cancelled': 'Votre commande a été annulée',
+  'push.order.update': 'Mise à jour de commande',
   'profile.notifications': 'Notifications',
   'profile.notificationsHint': "Sur ce téléphone : une notification quand quelqu'un vous écrit.",
   'profile.notifyPreview': 'Masquer le texte des messages',

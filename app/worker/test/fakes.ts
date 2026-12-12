@@ -57,8 +57,12 @@ export class MemoryStore implements Store {
   async guardGet(key: string) {
     return this.guard.get(key) ?? null
   }
-  async guardSet(key: string, failures: number, lockedUntil: string | null) {
-    this.guard.set(key, { failures, locked_until: lockedUntil })
+  /** Same rule as public.login_guard_fail. */
+  async guardFail(key: string, lockAfter: number, baseMinutes: number, nowIso: string) {
+    const failures = (this.guard.get(key)?.failures ?? 0) + 1
+    const was = this.guard.get(key)?.locked_until ?? null
+    const minutes = failures >= lockAfter ? Math.min(1440, baseMinutes * 2 ** Math.min(failures - lockAfter, 20)) : 0
+    this.guard.set(key, { failures, locked_until: minutes ? new Date(new Date(nowIso).getTime() + minutes * 60_000).toISOString() : was })
   }
   async guardClear(key: string) {
     this.guard.delete(key)

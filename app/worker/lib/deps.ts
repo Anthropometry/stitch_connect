@@ -42,7 +42,8 @@ export interface Store {
   deleteOldChallenges(beforeIso: string): Promise<void>
 
   guardGet(key: string): Promise<{ failures: number; locked_until: string | null } | null>
-  guardSet(key: string, failures: number, lockedUntil: string | null): Promise<void>
+  /** Adds one failure; from `lockAfter` on, locks for `baseMinutes`, doubling each time, at most a day. */
+  guardFail(key: string, lockAfter: number, baseMinutes: number, nowIso: string): Promise<void>
   guardClear(key: string): Promise<void>
 
   profileByPhone(phone: string): Promise<ProfileRow | null>
@@ -104,7 +105,8 @@ export interface Deps {
   store: Store
   auth: AuthService
   /** Cloudflare Turnstile check; false when missing, invalid or not configured. */
-  human(token: unknown, ip: string): Promise<boolean>
+  /** Turnstile: the token must be for this form (`action`) on our own address (`hostname`). */
+  human(token: unknown, ip: string, expect: { action: 'login' | 'signup' | 'verify'; hostname: string }): Promise<boolean>
   /** Sends a free-form WhatsApp reply (only inside the 24 h window). Never throws. */
   whatsapp(to: string, text: string): Promise<void>
   now(): Date

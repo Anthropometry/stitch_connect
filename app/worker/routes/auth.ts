@@ -45,11 +45,9 @@ async function lockedMinutes(deps: Deps, keys: string[]): Promise<number> {
   return ms > 0 ? Math.ceil(ms / 60_000) : 0
 }
 
+/** Counts a failure and locks from `lockAfter` on, in one database step (security review, finding 5). */
 async function recordFailure(deps: Deps, key: string, lockAfter: number, baseMinutes: number) {
-  const g = await deps.store.guardGet(key)
-  const failures = (g?.failures ?? 0) + 1
-  const lockMinutes = failures >= lockAfter ? Math.min(24 * 60, baseMinutes * 2 ** (failures - lockAfter)) : 0
-  await deps.store.guardSet(key, failures, lockMinutes ? iso(new Date(deps.now().getTime() + lockMinutes * 60_000)) : null)
+  await deps.store.guardFail(key, lockAfter, baseMinutes, iso(deps.now()))
 }
 
 /** Checks phone + PIN with lockout. 'locked' (minutes), 'bad', or the signed-in result. */
@@ -89,7 +87,7 @@ export async function verifyStart(deps: Deps, request: Request, b: Body) {
   if (!phone) return fail(400, 'phone')
   if (purpose === 'change') {
     if (!(await signedInUser(deps, request))) return fail(401, 'signed_out')
-  } else if (!(await deps.human(b.turnstileToken, clientIp(request)))) {
+  } else if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'verify', hostname: new URL(request.url).hostname }))) {
     return fail(403, 'human')
   }
   const ipHash = await guardKey(deps.config.pepper, 'ip', clientIp(request) || 'unknown')
@@ -184,7 +182,7 @@ export async function signup(deps: Deps, request: Request, b: Body) {
   const open = deps.config.phoneCheck === 'off'
   const input = signupInput(b, deps.config.phoneCheck)
   if ('error' in input) return fail(400, input.error)
-  if (open && !(await deps.human(b.turnstileToken, clientIp(request)))) return fail(403, 'human')
+  if (open && !(await deps.human(b.turnstileToken, clientIp(request), { action: 'signup', hostname: new URL(request.url).hostname }))) return fail(403, 'human')
   const phone = open
     ? input.phone
     : await deps.store.useChallenge(input.challengeId, 'signup', ago(deps, CONFIRMED_VALID_MS), iso(deps.now()))
@@ -209,7 +207,7 @@ export async function signup(deps: Deps, request: Request, b: Body) {
 export async function login(deps: Deps, request: Request, b: Body) {
   const phone = normalisePhone(b.phone)
   if (!phone || !isPin(b.pin) || !isRole(b.role)) return fail(401, 'signin')
-  if (!(await deps.human(b.turnstileToken, clientIp(request)))) return fail(403, 'human')
+  if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'login', hostname: new URL(request.url).hostname }))) return fail(403, 'human')
   const r = await checkPin(deps, phone, b.pin, clientIp(request))
   if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
   if (r.kind === 'bad') return fail(401, 'signin')

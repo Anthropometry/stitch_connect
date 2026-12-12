@@ -7,7 +7,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Deps } from './lib/deps'
 import { withSecurityHeaders } from './lib/headers'
-import { isForeignOrigin, isTooLarge, json } from './lib/http'
+import { isForeignOrigin, isTooLarge, json, readJsonBody } from './lib/http'
 import { makeDeps, type SecretsEnv } from './lib/supabase'
 import { supabaseFiles } from './lib/media'
 import { type AiBinding, supabaseChat, workersAiTranslator } from './lib/chat'
@@ -66,15 +66,9 @@ const needs =
     if (!c.deps) return json(503, { error: 'not_configured' })
     let body: Record<string, unknown> = {}
     if (parse) {
-      const type = (c.request.headers.get('content-type') ?? '').split(';')[0].trim()
-      if (type !== 'application/json') return json(415, { error: 'unsupported_type' })
-      try {
-        const parsed = await c.request.json()
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json(400, { error: 'bad_request' })
-        body = parsed as Record<string, unknown>
-      } catch {
-        return json(400, { error: 'bad_request' })
-      }
+      const read = await readJsonBody(c.request)
+      if (read instanceof Response) return read
+      body = read
     }
     return fn(c.deps, c, body)
   }

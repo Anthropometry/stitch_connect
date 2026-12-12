@@ -37,6 +37,8 @@ export interface OrderTarget {
   status: OrderStatus
   what: string
   lang: 'en' | 'fr'
+  /** The person's lock-screen choice (notify_preview): off hides the status and the garment. */
+  preview: boolean
 }
 export type OrderStatus = 'new' | 'sewing' | 'ready' | 'delivered' | 'cancelled'
 
@@ -128,14 +130,17 @@ const STATUS_WORD = {
   cancelled: 'push.order.cancelled',
 } as const
 
-/** "Atelier Éclat" / "Your order is ready for pickup · Kaba", in the client's language. */
+/**
+ * "Atelier Éclat" / "Your order is ready for pickup · Kaba", in the client's language. With lock-screen
+ * text off, only "Order update" (security review 2026-12-11, finding 8), like messages show no words.
+ */
 export function noticeForOrder(t: OrderTarget): Notice {
   const words = TEXT[t.lang] ?? en
   const status = words[STATUS_WORD[t.status]]
   const what = t.what.length > 60 ? t.what.slice(0, 59).trimEnd() + '…' : t.what
   return {
     title: t.workshop || words['chat.deletedUser'],
-    body: what ? `${status} · ${what}` : status,
+    body: !t.preview ? words['push.order.update'] : what ? `${status} · ${what}` : status,
     url: t.conversationId ? `/chat/${t.conversationId}` : '/messages',
     tag: `order-${t.orderId}`,
   }
@@ -179,10 +184,12 @@ export function supabasePush(db: SupabaseClient): PushStore {
         status: OrderStatus
         what: string
         ui_language: string
+        preview: boolean
       }[]
       const r = rows[0]
       if (!r) return null
       return {
+        preview: r.preview === true,
         recipient: r.recipient,
         conversationId: r.conversation_id,
         orderId,

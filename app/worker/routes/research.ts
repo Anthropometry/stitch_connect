@@ -10,6 +10,8 @@ import { json } from '../lib/http'
 import { type Bucket, readCapped, sniffImage } from '../lib/media'
 import { signedInUser } from './auth'
 
+const randomHex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('')
+
 export const MAX_RESEARCH_BYTES = 4 * 1024 * 1024
 const VIEWS = ['front', 'side', 'back'] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -46,7 +48,9 @@ export async function researchPhoto(deps: Deps, research: Research, request: Req
   // JPEG only, by the file's own first bytes (the face-hiding step makes a fresh JPEG).
   if (body.byteLength === 0 || sniffImage(body) !== 'image/jpeg') return json(415, { error: 'not_a_jpeg' })
 
-  const key = `research/${setId}/${view}.jpg`
+  // A fresh name for every attempt: if two uploads of the same view overlap, the one the database
+  // refuses removes only its own file, never the accepted one (security review 2026-12-11, finding 5).
+  const key = `research/${setId}/${view}-${randomHex(8)}.jpg`
   await research.bucket.put(key, body, { httpMetadata: { contentType: 'image/jpeg' } })
   try {
     await research.store.add({ userId: me.userId, setId, view, key, bytes: body.byteLength, faces })
