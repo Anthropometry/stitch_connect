@@ -12,6 +12,7 @@ import { SessionProvider } from '../../lib/session'
 import { resetPublicConfig } from '../../lib/api'
 import { Auth } from './Auth'
 
+const otpCalls: unknown[] = []
 const sessionState = { session: null as null | { access_token: string; user: { id: string } } }
 vi.mock('../../lib/supabase', () => ({
   supabase: {
@@ -22,6 +23,15 @@ vi.mock('../../lib/supabase', () => ({
         return { data: {}, error: null }
       },
       signOut: async () => ({ error: null }),
+      signInWithOtp: async (a: unknown) => {
+        otpCalls.push(a)
+        return { error: null }
+      },
+      verifyOtp: async (a: { token: string }) => {
+        otpCalls.push(a)
+        return { error: a.token === '123456' ? null : { message: 'Token has expired or is invalid', status: 403 } }
+      },
+      signInWithOAuth: async () => ({ error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
     from: (table: string) => ({
@@ -46,6 +56,7 @@ beforeEach(() => {
   window.localStorage.clear()
   resetPublicConfig()
   sessionState.session = null
+  otpCalls.length = 0
   calls = []
   replies = {
     config: { status: 200, body: { turnstileSiteKey: '', whatsappNumber: '15550001234', termsVersion: '0.1' } },
@@ -99,6 +110,7 @@ describe('sign-in (prototype steps, D6)', () => {
     expect(screen.getByRole('button', { name: /I need a tailor/ }).getAttribute('aria-pressed')).toBe('true')
     click(/I am a tailor/)
     click('Continue')
+    click(/phone number and PIN/)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back')
     expect(screen.getByText('Tailor')).toBeTruthy()
     expect(document.querySelector('.dial b')?.textContent).toBe('+237')
@@ -111,6 +123,7 @@ describe('sign-in (prototype steps, D6)', () => {
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     await new Promise((r) => setTimeout(r, 30))
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     click('Sign in')
@@ -122,6 +135,7 @@ describe('sign-in (prototype steps, D6)', () => {
     replies.login = { status: 429, body: { error: 'locked', minutes: 15 } }
     renderAuth('signin')
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     click('Sign in')
@@ -132,6 +146,7 @@ describe('sign-in (prototype steps, D6)', () => {
     replies.login = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 }, roleMissing: false } }
     const loc = renderAuth('signin')
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     click('Sign in')
@@ -143,6 +158,7 @@ describe('sign-in (prototype steps, D6)', () => {
     replies.appeal = { status: 200, body: { ok: true } }
     renderAuth('signin')
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     click('Sign in')
@@ -161,6 +177,7 @@ describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How will you use Stitch Connect?')
     click(role)
     click('Continue')
+    click(/phone number and PIN/)
   }
 
   it('Continue stays disabled until the terms box is ticked; it starts unticked', () => {
@@ -175,6 +192,7 @@ describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {
   it('Exit leaves sign-up without saving anything', async () => {
     const loc = renderAuth('signup')
     click('Continue')
+    click(/phone number and PIN/)
     click('Exit')
     await waitFor(() => expect(loc.history.at(-1)).toBe('/'))
     expect(calls.filter((c) => c.path !== 'config')).toEqual([])
@@ -240,6 +258,7 @@ describe('bot check (Turnstile) appears on the step that needs it', () => {
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     await new Promise((r) => setTimeout(r, 30))
     click('Continue')
+    click(/phone number and PIN/)
     await waitFor(() => expect(rendered).toHaveLength(1))
     expect(rendered[0].isConnected).toBe(true)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
@@ -249,28 +268,20 @@ describe('bot check (Turnstile) appears on the step that needs it', () => {
     expect(calls.find((c) => c.path === 'login')?.body).toMatchObject({ turnstileToken: 'token-from-turnstile' })
   })
 
-  it('sign-up: the check is created on the number step and its token reaches sign-up', async () => {
-    replies.signup = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } } }
+  it('M9: the email step has the check, and its token goes to the Worker with the code request', async () => {
+    replies['email/start'] = { status: 200, body: { ok: true } }
     renderAuth('signup')
-    // Like a real person: settings finish loading while the role step is on screen.
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     await new Promise((r) => setTimeout(r, 30))
     click('Continue')
-    type('Your name', 'Awa Client')
-    fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Littoral' } })
-    type('City or town', 'Douala')
-    fireEvent.click(screen.getByRole('radio', { name: 'Woman' }))
-    fireEvent.click(screen.getByRole('checkbox'))
-    click('Continue')
+    click(/Continue with email/)
     await waitFor(() => expect(rendered).toHaveLength(1))
-    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
-    click('Continue')
-    await screen.findByRole('heading', { name: 'Set your PIN' })
-    fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
-    fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
-    click('Create account')
-    await waitFor(() => expect(calls.some((c) => c.path === 'signup')).toBe(true))
-    expect(calls.find((c) => c.path === 'signup')?.body).toMatchObject({ turnstileToken: 'token-from-turnstile' })
+    type('Email address', 'Ama@Example.com ')
+    click('Send me a code')
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy()
+    expect(calls.find((c) => c.path === 'email/start')?.body).toEqual({ email: 'ama@example.com', turnstileToken: 'token-from-turnstile' })
+    // The browser no longer asks Supabase directly (its CAPTCHA setting stays off).
+    expect(otpCalls).toEqual([])
   })
 })
 
@@ -298,6 +309,7 @@ describe('bot check (Turnstile) still running when the person taps', () => {
     renderAuth('signin')
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     await new Promise((r) => setTimeout(r, 30))
@@ -328,6 +340,7 @@ describe('bot check (Turnstile) cannot load', () => {
     renderAuth('signin')
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     click('Continue')
+    click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     await new Promise((r) => setTimeout(r, 30))
@@ -342,33 +355,22 @@ describe('WhatsApp check on hold (AD-41)', () => {
     replies.config = { status: 200, body: { turnstileSiteKey: '', whatsappNumber: '', termsVersion: '0.1', phoneCheck: 'off' } }
   })
 
-  it('goes from the number straight to the PIN and signs up with the typed number', async () => {
-    replies.signup = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } } }
-    const loc = renderAuth('signup')
+  it('M9 (D2): new people are not offered phone + PIN; people signing in still are', async () => {
+    renderAuth('signup')
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 0))
     click('Continue')
-    type('Your name', 'Awa Client')
-    fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Littoral' } })
-    type('City or town', 'Douala')
-    fireEvent.click(screen.getByRole('radio', { name: 'Woman' }))
-    fireEvent.click(screen.getByRole('checkbox'))
-    click('Continue')
-    expect(await screen.findByText('Enter your WhatsApp number.')).toBeTruthy()
-    fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
-    click('Continue')
-    expect(await screen.findByRole('heading', { name: 'Set your PIN' })).toBeTruthy()
-    expect(calls.some((c) => c.path === 'verify/start')).toBe(false)
-    fireEvent.change(screen.getAllByPlaceholderText('••••••')[0], { target: { value: '1234' } })
-    fireEvent.change(screen.getAllByPlaceholderText('••••••')[1], { target: { value: '1234' } })
-    click('Create account')
-    await waitFor(() => expect(loc.history.at(-1)).toBe('/home'))
-    const body = calls.find((c) => c.path === 'signup')?.body as Record<string, unknown>
-    expect(body).toMatchObject({ phone: '237690000001', role: 'client' })
-    expect(body.challengeId).toBeUndefined()
+    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Continue with email/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /phone number and PIN/ })).toBeNull()
+    click('Sign in')
+    expect(screen.getByRole('button', { name: /phone number and PIN/ })).toBeTruthy()
   })
 
   it('Forgot PIN says it is coming soon instead of opening the reset', async () => {
     renderAuth('signin')
     click('Continue')
+    click(/phone number and PIN/)
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     await new Promise((r) => setTimeout(r, 0))
     click('Forgot PIN?')
@@ -385,6 +387,7 @@ describe('sign-up: WhatsApp check, then PIN (D2)', () => {
     replies.signup = { status: 200, body: { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 } } }
     const loc = renderAuth('signup')
     click('Continue')
+    click(/phone number and PIN/)
     type('Your name', 'Awa Client')
     fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'Littoral' } })
     type('City or town', 'Douala')
@@ -414,5 +417,33 @@ describe('sign-up: WhatsApp check, then PIN (D2)', () => {
       genderSet: 'female',
       termsVersion: '0.1',
     })
+  })
+})
+
+describe('M9: sign in with an email code', () => {
+  it('a wrong code says so; the right one signs in', async () => {
+    replies['email/start'] = { status: 200, body: { ok: true } }
+    renderAuth('signin')
+    click('Continue')
+    click(/Continue with email/)
+    type('Email address', 'ama@example.com')
+    click('Send me a code')
+    await screen.findByRole('heading', { name: 'Check your email' })
+    type('Code', '999999')
+    click('Sign in')
+    expect(await screen.findByText(/That code is wrong or has expired/)).toBeTruthy()
+    type('Code', '123456')
+    click('Sign in')
+    await waitFor(() => expect(otpCalls.at(-1)).toEqual({ email: 'ama@example.com', token: '123456', type: 'email' }))
+  })
+
+  it('refuses an address that is not an email before sending anything', async () => {
+    renderAuth('signin')
+    click('Continue')
+    click(/Continue with email/)
+    type('Email address', 'not-an-email')
+    click('Send me a code')
+    expect(await screen.findByText('Enter a valid email address.')).toBeTruthy()
+    expect(otpCalls).toHaveLength(0)
   })
 })

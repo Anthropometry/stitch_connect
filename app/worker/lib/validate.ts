@@ -16,7 +16,8 @@ export function normalisePhone(value: unknown): string | null {
 }
 
 /** Hidden, never-mailed login id for Supabase Auth (AD-15). */
-export const loginIdFor = (phone: string) => `${phone.slice(1)}@phone.stitchconnect.invalid`
+export const PHONE_LOGIN_DOMAIN = '@phone.stitchconnect.invalid'
+export const loginIdFor = (phone: string) => `${phone.slice(1)}${PHONE_LOGIN_DOMAIN}`
 
 export const isPin = (v: unknown): v is string => typeof v === 'string' && /^\d{4,6}$/.test(v)
 export const isRole = (v: unknown): v is Role => v === 'client' || v === 'tailor'
@@ -81,7 +82,7 @@ export function signupInput(b: Record<string, unknown>, phoneCheck: 'whatsapp' |
   const genderSet = b.genderSet === 'female' || b.genderSet === 'male' ? b.genderSet : null
   if (!tailor && !genderSet) return { error: 'gender' }
   if (!isLang(b.chatLanguage) || !isLang(b.uiLanguage)) return { error: 'bad_request' }
-  if (!isPin(b.pin)) return { error: 'pin' }
+  if (b.pin !== NO_PIN && !isPin(b.pin)) return { error: 'pin' }
   if (b.termsVersion !== TERMS_VERSION) return { error: 'terms' }
   return {
     challengeId: phoneCheck === 'off' ? '' : (b.challengeId as string),
@@ -94,7 +95,22 @@ export function signupInput(b: Record<string, unknown>, phoneCheck: 'whatsapp' |
     genderSet,
     chatLanguage: b.chatLanguage,
     uiLanguage: b.uiLanguage,
-    pin: b.pin,
+    pin: b.pin as string,
     termsVersion: TERMS_VERSION,
   }
+}
+
+const NO_PIN = Symbol('no pin')
+
+/**
+ * M9 "Finish your account" for a Google or email account: the sign-up details without a PIN or a
+ * WhatsApp check; `phone` is the contact number, saved as not verified (R3).
+ */
+export function finishInput(b: Record<string, unknown>): Omit<SignupInput, 'challengeId' | 'pin'> | { error: string } {
+  const r = signupInput({ ...b, pin: NO_PIN }, 'off')
+  if ('error' in r) return r
+  const { challengeId: _c, pin: _p, ...rest } = r
+  void _c
+  void _p
+  return rest
 }

@@ -401,26 +401,16 @@ describe('WhatsApp check on hold (AD-41)', () => {
     f.deps.config.phoneCheck = 'off'
   })
 
-  it('signs up with the typed number, marked not verified', async () => {
-    const r = await openSignup()
-    expect(r.status).toBe(200)
-    expect(f.store.profiles[0]).toMatchObject({ phone: PHONE, extra: { phoneVerified: false } })
-    expect((await login(PHONE, '1234')).status).toBe(200)
-  })
-
-  it('still needs the bot check, a real number and the terms version', async () => {
-    expect((await openSignup(PHONE, { turnstileToken: '' })).body).toEqual({ error: 'human' })
-    expect((await openSignup('+237 12')).body).toEqual({ error: 'phone' })
-    expect((await openSignup(PHONE, { termsVersion: 'x' })).body).toEqual({ error: 'terms' })
-  })
-
-  it('a number already used gets "exists"', async () => {
-    await openSignup()
-    expect((await openSignup()).body).toEqual({ error: 'exists' })
+  it('M9 (D2): DENY new phone sign-ups (a typed number proves nothing); nothing is created', async () => {
+    expect(await openSignup()).toEqual({ status: 403, body: { error: 'phone_signup_closed' } })
+    expect(f.store.profiles).toHaveLength(0)
+    expect(f.auth.users.size).toBe(0)
   })
 
   it('PIN reset, number change and new checks are paused (no takeover without the check)', async () => {
-    await openSignup()
+    f.deps.config.phoneCheck = 'whatsapp'
+    await signUp()
+    f.deps.config.phoneCheck = 'off'
     expect((await read(await call('/api/pin/reset', { challengeId: crypto.randomUUID(), pin: '5678' }))).body).toEqual({ error: 'paused' })
     expect((await startCheck()).body).toEqual({ error: 'paused' })
     const token = ((await login(PHONE, '1234')).body.session as { access_token: string }).access_token
@@ -519,5 +509,92 @@ describe('M6: suspended accounts and sample accounts', () => {
     expect((await read(await call('/api/samples/remove', {}, auth))).body).toEqual({ removed: 1 })
     expect((await login('+237699000103', '2468')).status).toBe(401)
     expect((await login('+237699000102', '1234')).status).toBe(200)
+  })
+})
+
+describe('M9: Google and email accounts', () => {
+  const finishBody = (extra: Record<string, unknown> = {}) => {
+    const { challengeId: _c, pin: _p, ...rest } = clientSignup('')
+    void _c
+    void _p
+    return { ...rest, phone: OTHER, ...extra }
+  }
+  const finish = (token: string, extra: Record<string, unknown> = {}) =>
+    call('/api/account/finish', finishBody(extra), { authorization: 'Bearer ' + token }).then(read)
+  const nowS = () => f.deps.now().getTime() / 1000
+
+  it('DENY: needs a session', async () => {
+    expect((await call('/api/account/finish', finishBody())).status).toBe(401)
+    expect((await call('/api/account/finish', finishBody(), { authorization: 'Bearer nope' })).status).toBe(401)
+  })
+
+  it('DENY: the email must be proven, and phone accounts cannot use it', async () => {
+    const unproven = f.auth.addIdentity('ama@example.com', { emailConfirmed: false })
+    expect(await finish(unproven.token)).toEqual({ status: 403, body: { error: 'identity' } })
+    const phoneUser = f.auth.addIdentity('237690000001@phone.stitchconnect.invalid')
+    expect(await finish(phoneUser.token)).toEqual({ status: 403, body: { error: 'identity' } })
+    expect(f.store.profiles).toHaveLength(0)
+  })
+
+  it('DENY: only once per account', async () => {
+    const u = f.auth.addIdentity('ama@example.com')
+    expect((await finish(u.token)).status).toBe(200)
+    expect(await finish(u.token)).toEqual({ status: 409, body: { error: 'exists' } })
+  })
+
+  it('DENY: the same checks as sign-up (number, name, terms)', async () => {
+    const u = f.auth.addIdentity('ama@example.com')
+    expect((await finish(u.token, { phone: '12' })).body).toEqual({ error: 'phone' })
+    expect((await finish(u.token, { name: '' })).body).toEqual({ error: 'name' })
+    expect((await finish(u.token, { termsVersion: 'old' })).body).toEqual({ error: 'terms' })
+  })
+
+  it('creates the account with the proven email and the typed number as an unverified contact number', async () => {
+    const u = f.auth.addIdentity('ama@example.com')
+    expect((await finish(u.token)).status).toBe(200)
+    expect(f.store.profiles[0]).toMatchObject({ id: u.id, phone: null, extra: { email: 'ama@example.com', contactPhone: OTHER } })
+  })
+
+  it('DENY: no PIN to change, and no number to change, for these accounts', async () => {
+    const u = f.auth.addIdentity('ama@example.com')
+    await finish(u.token)
+    const auth = { authorization: 'Bearer ' + u.token }
+    expect((await read(await call('/api/pin/change', { currentPin: '1234', pin: '5678' }, auth))).body).toEqual({ error: 'no_pin' })
+  })
+
+  it('DENY: deleting the account or downloading data needs a sign-in in the last 15 minutes', async () => {
+    const u = f.auth.addIdentity('ama@example.com', { signedInAt: nowS() - 16 * 60 })
+    await finish(u.token)
+    const auth = { authorization: 'Bearer ' + u.token }
+    expect((await read(await call('/api/account/export', {}, auth))).body).toEqual({ error: 'reauth' })
+    expect((await read(await call('/api/account/delete', {}, auth))).body).toEqual({ error: 'reauth' })
+    expect(f.auth.users.has(u.id)).toBe(true)
+  })
+
+  it('a fresh sign-in may download the data and delete the account, without a PIN', async () => {
+    const u = f.auth.addIdentity('ama@example.com', { signedInAt: nowS() - 60 })
+    await finish(u.token)
+    const auth = { authorization: 'Bearer ' + u.token }
+    expect((await call('/api/account/export', {}, auth)).status).toBe(200)
+    expect((await call('/api/account/delete', {}, auth)).status).toBe(200)
+    expect(f.auth.users.has(u.id)).toBe(false)
+  })
+})
+
+describe('M9: email sign-in code', () => {
+  const start = (body: Record<string, unknown>) => call('/api/email/start', body).then(read)
+
+  it('sends a code after the bot check, with the address cleaned up', async () => {
+    expect(await start({ email: ' Ama@Example.com', turnstileToken: 'human-ok' })).toEqual({ status: 200, body: { ok: true } })
+    expect(f.auth.emailCodes).toEqual(['ama@example.com'])
+  })
+
+  it('DENY: without a passing bot check, with a bad address, and when Supabase says wait', async () => {
+    expect((await start({ email: 'ama@example.com', turnstileToken: 'x' })).body).toEqual({ error: 'human' })
+    expect((await start({ email: 'not-an-email', turnstileToken: 'human-ok' })).body).toEqual({ error: 'email' })
+    expect((await start({ email: 'a'.repeat(250) + '@x.com', turnstileToken: 'human-ok' })).body).toEqual({ error: 'email' })
+    f.auth.emailRate = true
+    expect((await start({ email: 'ama@example.com', turnstileToken: 'human-ok' })).status).toBe(429)
+    expect(f.auth.emailCodes).toEqual([])
   })
 })

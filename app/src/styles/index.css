@@ -444,3 +444,9 @@
 .sf .cover-bar.end { justify-content: flex-end; }
 .sf .profile-head .photo-actions { align-self: stretch; }
 .sf .photo-actions .sign-out { margin-left: auto; }
+
+/* M9: sign-in choices (Google, email, phone), the code box and the role switch on "Finish your account". */
+.sf .auth-choice { background: var(--card); border: 1.5px solid var(--line); color: var(--ink); justify-content: center; gap: 12px; }
+.sf .auth-choice:disabled { opacity: 0.6; }
+.sf .code-input { font-size: 26px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.sf .form .segment { margin: 4px 0 0; }

@@ -5,7 +5,7 @@
 import { codeHash, derivePassword, guardKey, hmacHex, safeEqual, sixDigitCode } from '../lib/crypto'
 import type { Deps, Purpose, Session } from '../lib/deps'
 import { json } from '../lib/http'
-import { isPin, isRole, isUuid, loginIdFor, normalisePhone, signupInput, TERMS_VERSION } from '../lib/validate'
+import { finishInput, isPin, isRole, isUuid, loginIdFor, normalisePhone, PHONE_LOGIN_DOMAIN, signupInput, TERMS_VERSION } from '../lib/validate'
 
 export const CODE_TTL_MS = 10 * 60_000
 export const CONFIRMED_VALID_MS = 30 * 60_000
@@ -83,6 +83,24 @@ export const config = (deps: Deps) =>
   })
 
 /** POST /api/verify/start: create a WhatsApp ownership check (AD-16). */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/**
+ * POST /api/email/start (M9): sends a 6-digit sign-in code to an email address. The bot check is done
+ * here, like every other sign-in step, so Supabase Auth's own CAPTCHA stays off (it would also block the
+ * Worker's own phone + PIN sign-ins, which carry no token). Same answer whether or not the address has
+ * an account. The address is never logged.
+ */
+export async function emailStart(deps: Deps, request: Request, b: Body) {
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : ''
+  if (email.length > 254 || !EMAIL.test(email)) return fail(400, 'email')
+  if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'verify', hostname: new URL(request.url).hostname }))) {
+    return fail(403, 'human')
+  }
+  if ((await deps.auth.sendEmailCode(email)) === 'rate') return fail(429, 'rate')
+  return json(200, { ok: true })
+}
+
 export async function verifyStart(deps: Deps, request: Request, b: Body) {
   if (deps.config.phoneCheck === 'off') return fail(503, 'paused')
   if (!deps.config.whatsappNumber) return fail(503, 'not_configured')
@@ -189,6 +207,9 @@ export async function whatsappInbound(deps: Deps, request: Request, wait: (p: Pr
  */
 export async function signup(deps: Deps, request: Request, b: Body) {
   const open = deps.config.phoneCheck === 'off'
+  // M9 (D2): without the WhatsApp check, a typed number proves nothing, so new people sign up with
+  // Google or an email code instead. Existing phone accounts still sign in.
+  if (open) return fail(403, 'phone_signup_closed')
   const input = signupInput(b, deps.config.phoneCheck)
   if ('error' in input) return fail(400, input.error)
   if (open && !(await deps.human(b.turnstileToken, clientIp(request), { action: 'signup', hostname: new URL(request.url).hostname }))) return fail(403, 'human')
@@ -261,6 +282,8 @@ export async function pinChange(deps: Deps, request: Request, b: Body) {
   if (!isPin(b.currentPin) || !isPin(b.pin)) return fail(400, 'pin')
   const profile = await deps.store.profileById(me.userId)
   if (!profile) return fail(401, 'signed_out')
+  // M9: Google and email accounts have no PIN.
+  if (!profile.phone) return fail(400, 'no_pin')
   const r = await checkPin(deps, profile.phone, b.currentPin, clientIp(request))
   if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
   if (r.kind === 'bad') return fail(403, 'current_pin')
@@ -282,6 +305,7 @@ export async function phoneChange(deps: Deps, request: Request, b: Body) {
   if (!isPin(b.currentPin)) return fail(400, 'pin')
   const profile = await deps.store.profileById(me.userId)
   if (!profile) return fail(401, 'signed_out')
+  if (!profile.phone) return fail(400, 'no_pin')
   const challenge = await deps.store.getChallenge(b.challengeId)
   // The check must have been started by this same account (security review, finding 6).
   if (!challenge || challenge.purpose !== 'change' || challenge.requested_by !== me.userId) return fail(400, 'verify_first')
@@ -302,16 +326,52 @@ export async function phoneChange(deps: Deps, request: Request, b: Body) {
   return sessionOut(res.session)
 }
 
+/** How long ago a Google or email account must have signed in to delete the account or download its data (M9). */
+export const REAUTH_MAX_S = 15 * 60
+
+/**
+ * Proof for a sensitive step: the PIN for phone accounts; for Google and email accounts, a sign-in in
+ * the last 15 minutes (they have no PIN). Returns the refusal, or null when proven.
+ */
+async function proveItsYou(deps: Deps, request: Request, token: string, phone: string | null, pin: unknown): Promise<Response | null> {
+  if (!phone) {
+    const who = await deps.auth.identityFromToken(token)
+    if (!who) return fail(401, 'signed_out')
+    return deps.now().getTime() / 1000 - who.signedInAt > REAUTH_MAX_S ? fail(403, 'reauth') : null
+  }
+  if (!isPin(pin)) return fail(400, 'pin')
+  const r = await checkPin(deps, phone, pin, clientIp(request))
+  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
+  if (r.kind === 'bad') return fail(403, 'current_pin')
+  return null
+}
+
+/**
+ * POST /api/account/finish (M9): the "Finish your account" step after Google or an email code. Needs a
+ * session whose email Supabase Auth has proven, and no profile yet. The number typed is a contact
+ * number, saved as not verified (R3).
+ */
+export async function accountFinish(deps: Deps, request: Request, b: Body) {
+  const me = await signedInUser(deps, request)
+  if (!me) return fail(401, 'signed_out')
+  const who = await deps.auth.identityFromToken(me.token)
+  if (!who) return fail(401, 'signed_out')
+  if (!who.emailConfirmed || !who.email || who.email.endsWith(PHONE_LOGIN_DOMAIN)) return fail(403, 'identity')
+  if (await deps.store.profileById(me.userId)) return fail(409, 'exists')
+  const input = finishInput(b)
+  if ('error' in input) return fail(400, input.error)
+  await deps.store.createIdentityAccount({ ...input, id: me.userId, email: who.email, contactPhone: input.phone })
+  return json(200, { ok: true })
+}
+
 /** POST /api/account/delete: PIN required (signed in). */
 export async function accountDelete(deps: Deps, request: Request, b: Body) {
   const me = await signedInUser(deps, request)
   if (!me) return fail(401, 'signed_out')
-  if (!isPin(b.pin)) return fail(400, 'pin')
   const profile = await deps.store.profileById(me.userId)
   if (!profile) return fail(401, 'signed_out')
-  const r = await checkPin(deps, profile.phone, b.pin, clientIp(request))
-  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
-  if (r.kind === 'bad') return fail(403, 'current_pin')
+  const proof = await proveItsYou(deps, request, me.token, profile.phone, b.pin)
+  if (proof) return proof
   // Deleting the auth user removes the profile, workshop and consents (foreign keys cascade).
   await deps.auth.deleteUser(me.userId)
   await deps.store.audit(null, 'account_deleted')
@@ -338,12 +398,10 @@ export async function appeal(deps: Deps, request: Request, b: Body) {
 export async function accountExport(deps: Deps, request: Request, b: Body) {
   const me = await signedInUser(deps, request)
   if (!me) return fail(401, 'signed_out')
-  if (!isPin(b.pin)) return fail(400, 'pin')
   const profile = await deps.store.profileById(me.userId)
   if (!profile) return fail(401, 'signed_out')
-  const r = await checkPin(deps, profile.phone, b.pin, clientIp(request))
-  if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
-  if (r.kind === 'bad') return fail(403, 'current_pin')
+  const proof = await proveItsYou(deps, request, me.token, profile.phone, b.pin)
+  if (proof) return proof
   if (await deps.store.auditedSince(me.userId, 'data_exported', ago(deps, 24 * 3_600_000))) return fail(429, 'once_a_day')
   const data = await deps.store.exportData(me.userId)
   await deps.store.audit(me.userId, 'data_exported')

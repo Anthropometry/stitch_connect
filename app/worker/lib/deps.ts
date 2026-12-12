@@ -21,7 +21,8 @@ export interface Challenge {
 
 export interface ProfileRow {
   id: string
-  phone: string
+  /** The sign-in number; null for Google and email accounts (M9). */
+  phone: string | null
   is_client: boolean
   is_tailor: boolean
   /** M6: set by the admin; a suspended person cannot sign in. */
@@ -79,6 +80,21 @@ export interface Store {
     termsVersion: string
     phoneVerified: boolean
   }): Promise<void>
+  /** M9: a Google or email account (database function create_identity_account). */
+  createIdentityAccount(a: {
+    id: string
+    email: string
+    contactPhone: string
+    role: Role
+    name: string
+    place: Place
+    genderSet: 'female' | 'male' | null
+    chatLanguage: 'en' | 'fr'
+    uiLanguage: 'en' | 'fr'
+    workshop: string
+    specialties: string[]
+    termsVersion: string
+  }): Promise<void>
   updateProfile(id: string, patch: Partial<{ phone: string; last_role: Role; last_seen_at: string }>): Promise<void>
   audit(actor: string | null, action: string, detail?: Record<string, unknown>): Promise<void>
   revokeInactive(days: number): Promise<number>
@@ -99,6 +115,13 @@ export interface AuthService {
   deleteUser(userId: string): Promise<void>
   /** The user id behind a valid access token, or null. */
   userIdFromToken(accessToken: string): Promise<string | null>
+  /**
+   * M9: who is behind a valid access token: the email Supabase Auth holds, whether it is proven, and
+   * when the person last signed in (seconds since 1970, from the token's `amr`), or null.
+   */
+  identityFromToken(accessToken: string): Promise<{ userId: string; email: string; emailConfirmed: boolean; signedInAt: number } | null>
+  /** M9: asks Supabase Auth to email a 6-digit code (creates the sign-in record if new). 'rate' when Supabase refuses for now. */
+  sendEmailCode(email: string): Promise<'sent' | 'rate'>
   /** Ends every other session of this user, keeping the one behind `accessToken`. */
   signOutOthers(accessToken: string): Promise<void>
   /** Ends every session of this user, including the one behind `accessToken`. */

@@ -58,6 +58,7 @@
 | AD-36 | Face-hidden camera photos stored only with the user's separate agreement | Approved (owner); supersedes assumption A6 and the "discarded" clause of AD-31 |
 | AD-37 | The live Figma Make version stays up as a feedback channel (not shared publicly) until the new app replaces it | Approved (owner, 2026-12-02) |
 | AD-38 | Accounts: Supabase project `ntrcppaqtisomiwteycd` (new account); the owner's existing Cloudflare account | Approved (owner, 2026-12-02) |
+| AD-53 | **Sign in with Google or email** (proven identity at sign-up without a SIM); the phone number is still asked but stays unverified, not unique, and is never used for sign-in or automatic linking. Spec M9 | Approved (owner, 2026-12-10; built after the adversarial testing window) |
 | AD-54 | **Live camera on hold, photos by upload:** the live camera is hidden, not deleted (one setting, `LIVE_CAMERA`, brings it back). Measuring from photos is by upload only, front, side and back, each step with a drawn example of the pose, and a progress bar while the measurements are worked out. The back photo is still asked for. The pose tool stays to check each photo and hide faces (M8 spec §11) | Approved (owner, 2026-12-11) |
 | AD-55 | **Security hardening, phase B:** (1) a suspended account is refused on every Worker route, every table and every database call, including live updates; no data is deleted, and lifting the suspension restores access. (2) Uploaded pictures are stored without location, camera details or notes (metadata removed on the server, picture not re-encoded). Public images are cached for 1 hour, and unused or removed files are cleaned hourly. (3) `/api/health` answers 503 when the database is older than the Worker, so the deploy check fails. (4) A number-change check belongs to the account that started it. (5) Kept photos: when a tailor measures someone, the app shows the agreement for the tailor to read aloud and the box records the person's answer (owner: "what i meant by tailor cluicking it isyes they hold the phone but that is read out to clirent and theclient response is registered"). The statement has its own version (`photos-1`). A person can delete their kept photos in Profile, and a tailor can do it for a walk-in client who asks | Proposed (2026-12-12) |
 | AD-52 | **Device layouts:** the app picks its layout from the screen width (phone under 768 px, tablet 768–1199 px, computer 1200 px and up), not from the device brand. Tablets get a side rail, computers a side menu, wide pages and Messages as list beside chat; mouse users get hover states. Extends AD-42 | Approved (owner, 2026-12-10) |
@@ -300,6 +301,13 @@
 - **Consequences:** Overrides the "use Tailwind utilities" preference for ported screens. M0's invented placeholder home screen is replaced by the prototype's splash and welcome screen.
 - **Status:** approved (owner).
 
+### AD-53: Sign in with Google or email
+- **Context:** the WhatsApp check is off until a SIM is available, so sign-up proves nothing about the person.
+- **Owner request (2026-12-10):** "not having a sim yet to verify by sim is no excuse to build an application without security or authentication … let us create a login wherein people can sign in by their gmail or by their email … then on the signup step, we should ask for the phone number."
+- **Proposal:** Supabase Auth Google sign-in and email one-time codes, Turnstile before codes, unverified phone kept apart from the sign-in phone. Free services only. Details, open questions D1–D4 and steps: `specs/features/M9-email-google-signin.md`.
+- **Decision (owner, 2026-12-10):** "I approve the recomended." D1 Gmail app password, D2 phone + PIN hidden for new sign-ups, D3 unverified tailors listed without the call button, D4 linking later. Built after the adversarial testing window, as the fix for the sign-up finding.
+- **Status:** approved.
+
 ### AD-52: Device layouts (extends AD-42)
 - **Context:** laptop feedback: the app "did not seem like an app but like clicking pages". AD-42 already asks for a layout per device.
 - **Decision (owner, 2026-12-10):** "on the laptop layout, detect the decice and let the experience betailored to the devoce, from a phonce of differnt screen sizes to a tablet(ios or androisd) and a laptop or desktop display. put on you design and user expereience hat for this."
@@ -456,4 +464,5 @@ See `TECHNICAL_ARCHITECTURE.md` §14: OPEN-01 … OPEN-07.
 | 2026-12-10 | AD-48 (own EN/FR Body M warnings) approved by the owner; M8 pilot accuracy check (T-BM-11) dropped |
 | 2026-12-10 | AD-49 (sample accounts on the live app) approved by the owner. AD-47 and AD-48 are on the M8 branch |
 | 2026-12-10 | AD-50 (tailor privacy), AD-51 (camera photos from the gallery) and AD-52 (device layouts) approved by the owner |
+| 2026-12-10 | AD-53 (sign in with Google or email, M9) approved by the owner; built after the adversarial testing window |
 | 2026-12-12 | AD-55 (security hardening, phase B) proposed |

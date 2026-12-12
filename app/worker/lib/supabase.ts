@@ -131,6 +131,28 @@ export function supabaseStore(db: SupabaseClient): Store {
         'createAccountRows',
       )
     },
+    async createIdentityAccount(a) {
+      ok(
+        await db.rpc('create_identity_account', {
+          p_id: a.id,
+          p_email: a.email,
+          p_contact_phone: a.contactPhone,
+          p_role: a.role,
+          p_name: a.name,
+          p_country: a.place.country,
+          p_region: a.place.region,
+          p_city: a.place.city,
+          p_area: a.place.area,
+          p_gender: a.genderSet,
+          p_chat: a.chatLanguage,
+          p_ui: a.uiLanguage,
+          p_workshop: a.workshop,
+          p_specialties: a.specialties,
+          p_terms_version: a.termsVersion,
+        }),
+        'createIdentityAccount',
+      )
+    },
     async updateProfile(id, patch) {
       ok(await db.from('profiles').update(patch).eq('id', id), 'updateProfile')
     },
@@ -201,9 +223,26 @@ export function supabaseAuth(admin: SupabaseClient, url: string, publishableKey:
       const { data, error } = await admin.auth.getUser(accessToken)
       return error || !data.user ? null : data.user.id
     },
+    async identityFromToken(accessToken) {
+      // getUser checks the token with Supabase Auth first; only then is its payload read for `amr`.
+      const { data, error } = await admin.auth.getUser(accessToken)
+      if (error || !data.user) return null
+      return {
+        userId: data.user.id,
+        email: (data.user.email ?? '').toLowerCase(),
+        emailConfirmed: !!data.user.email_confirmed_at,
+        signedInAt: lastSignIn(accessToken),
+      }
+    },
     async signOutOthers(accessToken) {
       const { error } = await admin.auth.admin.signOut(accessToken, 'others')
       if (error) throw new Error('supabase: signOut failed')
+    },
+    async sendEmailCode(email) {
+      const { error } = await publicClient().auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+      if (!error) return 'sent'
+      if (error.status === 429 || /rate limit|seconds/i.test(error.message)) return 'rate'
+      throw new Error('supabase: sendEmailCode failed')
     },
     async signOutAll(accessToken) {
       const { error } = await admin.auth.admin.signOut(accessToken, 'global')
@@ -280,5 +319,16 @@ export function makeDeps(env: SecretsEnv): Deps | null {
       phoneCheck: env.PHONE_CHECK === 'off' ? 'off' : 'whatsapp',
       sampleToken: env.SAMPLE_TOKEN ?? '',
     },
+  }
+}
+
+/** When the person last proved who they are: the newest `amr` timestamp in a verified access token. */
+function lastSignIn(accessToken: string): number {
+  try {
+    const part = accessToken.split('.')[1] ?? ''
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { timestamp?: number }[] }
+    return Math.max(0, ...(payload.amr ?? []).map((a) => (typeof a.timestamp === 'number' ? a.timestamp : 0)))
+  } catch {
+    return 0
   }
 }

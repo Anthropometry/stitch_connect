@@ -92,6 +92,9 @@ export class MemoryStore implements Store {
     }
     this.profiles.push({ id: a.id, phone: a.phone, is_client: a.role === 'client', is_tailor: a.role === 'tailor', extra: a })
   }
+  async createIdentityAccount(a: Parameters<Store['createIdentityAccount']>[0]) {
+    this.profiles.push({ id: a.id, phone: null, is_client: a.role === 'client', is_tailor: a.role === 'tailor', extra: a })
+  }
   async updateProfile(id: string, patch: Record<string, unknown>) {
     const p = this.profiles.find((x) => x.id === id)
     if (p) Object.assign(p, patch)
@@ -156,10 +159,35 @@ export class FakeAuth implements AuthService {
     const id = this.tokens.get(token)
     return id && this.users.has(id) ? id : null
   }
+  /** M9: Google/email users made by the tests: user id → email, proven or not, last sign-in (seconds). */
+  identities = new Map<string, { email: string; emailConfirmed: boolean; signedInAt: number }>()
+  /** Adds a Google or email user with a session, as Supabase Auth would after Google or a code. */
+  addIdentity(email: string, o: { emailConfirmed?: boolean; signedInAt?: number } = {}) {
+    const id = crypto.randomUUID()
+    this.users.set(id, { id, email, password: '' })
+    this.identities.set(id, { email, emailConfirmed: o.emailConfirmed ?? true, signedInAt: o.signedInAt ?? 0 })
+    const token = `tok-${++this.n}`
+    this.tokens.set(token, id)
+    return { id, token }
+  }
+  async identityFromToken(token: string) {
+    const id = this.tokens.get(token)
+    const u = id ? this.users.get(id) : undefined
+    if (!id || !u) return null
+    const i = this.identities.get(id)
+    return { userId: id, email: u.email, emailConfirmed: i?.emailConfirmed ?? true, signedInAt: i?.signedInAt ?? 0 }
+  }
   async signOutOthers(token: string) {
     const keep = this.tokens.get(token)
     for (const [t, id] of this.tokens) if (id === keep && t !== token) this.tokens.delete(t)
     this.signedOutOthers.push(token)
+  }
+  emailCodes: string[] = []
+  emailRate = false
+  async sendEmailCode(email: string) {
+    if (this.emailRate) return 'rate' as const
+    this.emailCodes.push(email)
+    return 'sent' as const
   }
   async signOutAll(token: string) {
     const id = this.tokens.get(token)

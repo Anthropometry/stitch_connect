@@ -7,7 +7,12 @@ import { supabase } from './supabase'
 /** The signed-in person: their profile row and, for tailors, their workshop row (RLS: own rows only). */
 export interface Profile {
   id: string
-  phone: string
+  /** The sign-in number; null for Google and email accounts (M9). */
+  phone: string | null
+  /** M9: the proven email of a Google or email account; null for phone accounts. */
+  email: string | null
+  /** M9: the number a Google or email account typed: never verified, never used to sign in. */
+  contact_phone: string | null
   name: string
   is_client: boolean
   is_tailor: boolean
@@ -47,7 +52,10 @@ export interface TailorProfile {
 }
 
 interface SessionState {
-  status: 'loading' | 'out' | 'in'
+  /** 'finish': signed in with Google or an email code, but the account is not made yet (M9). */
+  status: 'loading' | 'out' | 'in' | 'finish'
+  /** M9: the proven email while status is 'finish'. */
+  email: string
   profile: Profile | null
   tailor: TailorProfile | null
   /** A one-time message to show after sign-in (e.g. the role is missing). */
@@ -62,11 +70,15 @@ interface SessionState {
 
 const SessionContext = createContext<SessionState | null>(null)
 
+/** Phone accounts sign in to Supabase Auth with a hidden address on this domain (AD-15). */
+const PHONE_LOGIN_DOMAIN = '@phone.stitchconnect.invalid'
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionState['status']>('loading')
   const [profile, setProfile] = useState<Profile | null>(null)
   const [tailor, setTailor] = useState<TailorProfile | null>(null)
   const [notice, setNotice] = useState('')
+  const [email, setEmail] = useState('')
 
   const reload = useCallback(async () => {
     const { data } = await supabase.auth.getSession()
@@ -81,6 +93,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       supabase.from('tailor_profiles').select('*, cover:files!cover_file(key)').eq('profile_id', data.session.user.id).maybeSingle(),
     ])
     if (!p.data) {
+      // M9: Google or email sign-in without an account yet: the "Finish your account" step.
+      const mail = (data.session.user.email ?? '').toLowerCase()
+      if (mail && !mail.endsWith(PHONE_LOGIN_DOMAIN) && data.session.user.email_confirmed_at) {
+        setEmail(mail)
+        setProfile(null)
+        setTailor(null)
+        setStatus('finish')
+        return
+      }
       // Signed in but the account is gone (e.g. deleted elsewhere).
       await supabase.auth.signOut({ scope: 'local' })
       setStatus('out')
@@ -119,6 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionState>(
     () => ({
       status,
+      email,
       profile,
       tailor,
       notice,
@@ -139,7 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStatus('out')
       },
     }),
-    [status, profile, tailor, notice, reload],
+    [status, email, profile, tailor, notice, reload],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

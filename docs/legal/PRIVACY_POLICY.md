@@ -23,6 +23,9 @@
 |---|---|---|
 | Phone number (WhatsApp) | Your sign-in identity; checking you own the number; letting people you deal with call you | Contract |
 | PIN (stored only as a protected code) | Signing in | Contract |
+| Email address (accounts made with Google or an email code) | Your sign-in identity; sending you a one-time sign-in code | Contract |
+| Phone number given at sign-up with Google or email (**not verified**) | Letting people you deal with call you; it is never used to sign in | Contract |
+| From Google, if you choose "Continue with Google": your email address and that Google has confirmed it. We do not receive your Google password or contacts | Signing you in | Contract |
 | Name, profile photo, language, unit (cm/in), city/region/country | Your profile; showing tailors near you | Contract |
 | Tailors: workshop name, description, specialties, cover, catalogue photos, materials, prices, sizes | Your public workshop page | Contract |
 | Messages, voice notes, photos and files you send | Delivering conversations between you and the other person | Contract |
@@ -61,6 +64,8 @@ We share data only as needed to run the service:
 | **The other users you deal with** | A tailor you message sees your name and what you send them. **Your phone number is shown only to a person you choose to share it with** in a conversation. Clients see a tailor's public workshop, and the tailor's number only if the tailor chose to show it | In the app |
 | **Supabase** (database and sign-in) | Storing accounts and app data | European Union (Ireland) |
 | **Cloudflare** (hosting, file storage, AI for order summaries and translation) | Running the app; storing files; **processing message text to fill in order details and translate** | Global network / EU storage [confirm] |
+| **Google** (only if you choose "Continue with Google") | Confirming who you are when you sign in with your Google account | Google's servers |
+| **Email delivery** (only for accounts that sign in with an email code) | Sending the one-time sign-in code to your email address. [Operator: name the email provider] | Provider's servers |
 | **Meta (WhatsApp)** | Receiving the verification message you send to confirm your number | Meta's servers |
 | **Google or Apple push service** (only if you turn on notifications) | Delivering new-message notifications to your phone. The notification is encrypted on its way, so the push service cannot read it. Which service is used depends on your phone: Google for Android, Apple for iPhone | Their servers |
 
