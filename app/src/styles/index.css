@@ -450,3 +450,7 @@
 .sf .auth-choice:disabled { opacity: 0.6; }
 .sf .code-input { font-size: 26px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
 .sf .form .segment { margin: 4px 0 0; }
+
+/* Bot check running: a spinner beside the text, and in the main button (owner, 2026-12-12). */
+.sf .hint.human-wait { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.sf .btn .spinner { vertical-align: -3px; margin-right: 6px; display: inline-block; }
