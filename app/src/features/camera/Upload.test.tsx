@@ -115,3 +115,26 @@ describe('measuring progress bar (U4)', () => {
     expect(seen).toEqual(['prepare', 'front', 'side', 'sizes'])
   })
 })
+
+describe('kept photos: the person agrees (security review, finding 2)', () => {
+  it('measuring a client: the agreement is shown to read aloud, and the box records their answer', () => {
+    render(
+      <I18nProvider>
+        <Router hook={memoryLocation({ path: '/clients/walk/w1/camera' }).hook}>
+          <CameraPage client={{ kind: 'walk', id: 'w1', set: 'women', name: 'Awa' }} />
+        </Router>
+      </I18nProvider>,
+    )
+    expect(screen.getByText('Read this to Awa')).toBeTruthy()
+    expect(screen.getByText(en['cam.keepStatement'])).toBeTruthy()
+    const box = screen.getByLabelText('Awa heard this and said yes') as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(screen.queryByText(en['cam.keep'], { exact: false })).toBeNull()
+  })
+
+  it('measuring yourself: your own box, with how to delete later', () => {
+    renderCamera()
+    expect(screen.getByText(en['cam.keepWithdraw'])).toBeTruthy()
+    expect(screen.queryByText(/Read this to/)).toBeNull()
+  })
+})

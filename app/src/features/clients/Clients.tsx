@@ -35,6 +35,7 @@ import { Icon } from '../../ui/Icon'
 import { LegalSheet } from '../auth/LegalSheet'
 import { CameraPage } from '../camera/Camera'
 import { LIVE_CAMERA } from '../camera/mode'
+import { withdrawKeptPhotos } from '../../lib/camera'
 import { SetCard, SetFormPage, type MeasureTarget } from '../measurements/Measurements'
 import { DeadlineChip, draftFrom, NudgeCard, nudgeFor, OrderCard, OrderSheet, type OrderDraft } from '../orders/Orders'
 
@@ -261,6 +262,7 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<MeasurementSet | null>(null)
+  const [withdrawing, setWithdrawing] = useState(false)
   const [creating, setCreating] = useState<OrderDraft | null>(null)
   const [viewing, setViewing] = useState<Piece | null>(null)
   const summarised = useRef(false)
@@ -559,8 +561,35 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
             })}
           </div>
         )}
+        {c.kind === 'walk' && (
+          <button className="link small top-gap" onClick={() => setWithdrawing(true)}>
+            {t('photos.deleteWalkIn')}
+          </button>
+        )}
       </div>
 
+      {withdrawing && (
+        <Sheet onClose={() => setWithdrawing(false)}>
+          <div className="sheet-body">
+            <h2 className="serif h2">{t('photos.deleteTitle')}</h2>
+            <p className="muted break">{fmt(t('photos.deleteWalkInAbout'), { name: c.name })}</p>
+            <button
+              className="btn ghost danger"
+              onClick={() => {
+                setWithdrawing(false)
+                void withdrawKeptPhotos([c.id])
+                  .then((n) => toast(fmt(t('photos.deleted'), { n: String(n) })))
+                  .catch((e) => toast(errorText(e, t)))
+              }}
+            >
+              <Icon name="trash" size={18} /> {t('photos.delete')}
+            </button>
+            <button className="btn ghost" onClick={() => setWithdrawing(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {creating && (
         <OrderSheet start={creating} client={target} onClose={() => setCreating(null)} onSaved={(oid) => void created(oid)} />
       )}

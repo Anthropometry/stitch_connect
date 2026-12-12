@@ -73,9 +73,25 @@ const needs =
     return fn(c.deps, c, body)
   }
 
+/**
+ * The newest migration in supabase/migrations (a test keeps this in step). /api/health answers 503 when
+ * the database is older, so the deploy job fails loudly instead of reporting a healthy release.
+ */
+export const EXPECTED_MIGRATION = '20261217000000'
+
+export async function health(deps: Deps | null): Promise<Response> {
+  if (!deps) return json(200, { ok: true })
+  const v = await deps.store.schemaVersion().catch(() => null)
+  if (!v || v < EXPECTED_MIGRATION) return json(503, { ok: false, error: 'database_behind' })
+  return json(200, { ok: true })
+}
+
+/** wrangler.jsonc triggers: daily at 03:00 for everything, and this one hourly for files only. */
+export const HOURLY = '30 * * * *'
+
 /** Route table: path → method → handler (spec reference in the comment). */
 const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
-  '/api/health': { GET: () => json(200, { ok: true }) }, // M0
+  '/api/health': { GET: (c) => health(c.deps) }, // M0; database check: security review, finding 7
   '/api/config': {
     // M1: public settings only.
     GET: ({ env }) =>
@@ -240,7 +256,16 @@ export default {
     const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env), researchFor(env))
     return withSecurityHeaders(res)
   },
-  async scheduled(_event, env, ctx): Promise<void> {
+  async scheduled(event, env, ctx): Promise<void> {
+    // Hourly: only files, so a removed piece's photo and withdrawn kept photos are gone soon
+    // (security review, findings 2 and 4).
+    if (event.cron === HOURLY) {
+      const media = mediaFor(env)
+      if (media) ctx.waitUntil(files.cleanFiles(media))
+      const research = researchFor(env)
+      if (research) ctx.waitUntil(researchRoutes.cleanResearch(research))
+      return
+    }
     const deps = makeDeps(env)
     if (deps) ctx.waitUntil(auth.daily(deps))
     const media = mediaFor(env)

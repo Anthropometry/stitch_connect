@@ -7,6 +7,7 @@ import worker, { type Env, handleApi } from '../index'
 import { type Bucket, type FileMime, type FileStore, MAX_PRIVATE_BYTES, MAX_UPLOAD_BYTES, QUOTA_BYTES, sniffFile, sniffImage } from '../lib/media'
 import { fakeDeps } from '../test/fakes'
 import { cleanFiles, type Media, serve } from './media'
+import { JPEG, PNG, WEBP } from '../test/images'
 
 const ORIGIN = 'https://stitch-connect.example.workers.dev'
 
@@ -63,9 +64,6 @@ class MemFiles implements FileStore {
   }
 }
 
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46])
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
-const WEBP = new TextEncoder().encode('RIFF\x24\x00\x00\x00WEBPVP8 ')
 const text = (s: string) => new TextEncoder().encode(s)
 
 let f: ReturnType<typeof fakeDeps>
@@ -170,6 +168,17 @@ describe('POST /api/upload', () => {
     expect(media.files.rows.map((r) => r.owner)).toEqual([userId, userId, userId])
   })
 
+  it('stores a picture without its location or camera details (security review, finding 4)', async () => {
+    const gps = [...'Exif\0\0GPS 5.6N 0.2W'].map((c) => c.charCodeAt(0))
+    const withExif = new Uint8Array([...JPEG.subarray(0, 20), 0xff, 0xe1, 0, gps.length + 2, ...gps, ...JPEG.subarray(20)])
+    expect((await upload(withExif)).status).toBe(200)
+    const stored = [...media.bucket.objects.values()][0]
+    const text = new TextDecoder('latin1').decode(stored.body as Uint8Array)
+    expect(text).not.toContain('GPS')
+    expect(text).toContain('JFIF')
+    expect(media.files.rows[0].size).toBe(JPEG.length)
+  })
+
   it('accepts files up to 8 MB (larger than the 64 KB API limit)', async () => {
     const b = new Uint8Array(MAX_UPLOAD_BYTES)
     b.set(JPEG)
@@ -203,12 +212,12 @@ describe('GET /media/<key>', () => {
     expect((await get('/media/' + 'a'.repeat(32) + '.jpg', { method: 'DELETE' })).status).toBe(405)
   })
 
-  it('serves an image with its checked type and a long cache life', async () => {
+  it('serves an image with its checked type and a one-hour cache (finding 4)', async () => {
     const { key } = (await (await upload(PNG)).json()) as { key: string }
     const res = await get(`/media/${key}`)
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/png')
-    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG)
     const again = await get(`/media/${key}`, { headers: { 'if-none-match': res.headers.get('etag')! } })
     expect(again.status).toBe(304)

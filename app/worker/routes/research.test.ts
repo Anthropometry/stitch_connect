@@ -4,11 +4,10 @@ import { type Env, handleApi } from '../index'
 import type { Bucket } from '../lib/media'
 import { fakeDeps } from '../test/fakes'
 import { cleanResearch, MAX_RESEARCH_BYTES, type Research, type ResearchStore } from './research'
+import { JPEG, PNG } from '../test/images'
 
 const ORIGIN = 'https://stitch-connect.example.workers.dev'
 const SET = '11111111-2222-4333-8444-555555555555'
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46])
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
 
 class MemBucket implements Bucket {
   objects = new Map<string, Uint8Array>()
