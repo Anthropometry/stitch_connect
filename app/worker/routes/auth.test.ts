@@ -580,3 +580,21 @@ describe('M9: Google and email accounts', () => {
     expect(f.auth.users.has(u.id)).toBe(false)
   })
 })
+
+describe('M9: email sign-in code', () => {
+  const start = (body: Record<string, unknown>) => call('/api/email/start', body).then(read)
+
+  it('sends a code after the bot check, with the address cleaned up', async () => {
+    expect(await start({ email: ' Ama@Example.com', turnstileToken: 'human-ok' })).toEqual({ status: 200, body: { ok: true } })
+    expect(f.auth.emailCodes).toEqual(['ama@example.com'])
+  })
+
+  it('DENY: without a passing bot check, with a bad address, and when Supabase says wait', async () => {
+    expect((await start({ email: 'ama@example.com', turnstileToken: 'x' })).body).toEqual({ error: 'human' })
+    expect((await start({ email: 'not-an-email', turnstileToken: 'human-ok' })).body).toEqual({ error: 'email' })
+    expect((await start({ email: 'a'.repeat(250) + '@x.com', turnstileToken: 'human-ok' })).body).toEqual({ error: 'email' })
+    f.auth.emailRate = true
+    expect((await start({ email: 'ama@example.com', turnstileToken: 'human-ok' })).status).toBe(429)
+    expect(f.auth.emailCodes).toEqual([])
+  })
+})

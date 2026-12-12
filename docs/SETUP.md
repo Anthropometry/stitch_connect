@@ -243,9 +243,9 @@ Do these in order. The code is ready on branch `m9-signin`; nothing goes live be
 3. **Supabase → Authentication → URL Configuration**: Site URL = the live app address. Redirect URLs: the live address + `/auth/callback`, and `http://localhost:5173/auth/callback` for testing.
 4. **Email codes (D1)**: Supabase → Authentication → Emails → SMTP settings: custom SMTP with a Gmail address and a Gmail *app password* (Google account → Security → 2-Step Verification → App passwords). Host `smtp.gmail.com`, port 465.
 5. **Email template** "Magic link": make it show the code, e.g. `Your Stitch Connect code is {{ .Token }}. It expires in 10 minutes.` Set the email OTP length to 6 and expiry to 600 seconds.
-6. **Bot check**: Authentication → Attack Protection → CAPTCHA: Turnstile, paste the Turnstile *secret* key (same widget as the app).
+6. **Bot check**: leave Authentication → Attack Protection → CAPTCHA **off**. The Worker checks Turnstile before it asks Supabase to send a code (`/api/email/start`). Turning Supabase's CAPTCHA on would also block phone + PIN sign-in.
 7. **Suspended accounts**: after the migration push, Authentication → Hooks → *Customize Access Token*: turn on, choose `public.custom_access_token_hook`.
-8. **Migration**: type "approve db push"; then from `app/`: `npx.cmd supabase db push --remote --yes` (applies `20261215000000_m9_identity_signin.sql`).
+8. **Migration**: type "approve db push"; then from `app/`: `npx.cmd supabase db push --remote --yes` (applies `20261218000000_m9_identity_signin.sql`).
 
 ## 14. Later milestones
 

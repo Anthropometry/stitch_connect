@@ -268,7 +268,8 @@ describe('bot check (Turnstile) appears on the step that needs it', () => {
     expect(calls.find((c) => c.path === 'login')?.body).toMatchObject({ turnstileToken: 'token-from-turnstile' })
   })
 
-  it('M9: the email step has the check, and its token goes with the code request', async () => {
+  it('M9: the email step has the check, and its token goes to the Worker with the code request', async () => {
+    replies['email/start'] = { status: 200, body: { ok: true } }
     renderAuth('signup')
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
     await new Promise((r) => setTimeout(r, 30))
@@ -278,7 +279,9 @@ describe('bot check (Turnstile) appears on the step that needs it', () => {
     type('Email address', 'Ama@Example.com ')
     click('Send me a code')
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy()
-    expect(otpCalls[0]).toEqual({ email: 'ama@example.com', options: { shouldCreateUser: true, captchaToken: 'token-from-turnstile' } })
+    expect(calls.find((c) => c.path === 'email/start')?.body).toEqual({ email: 'ama@example.com', turnstileToken: 'token-from-turnstile' })
+    // The browser no longer asks Supabase directly (its CAPTCHA setting stays off).
+    expect(otpCalls).toEqual([])
   })
 })
 
@@ -419,6 +422,7 @@ describe('sign-up: WhatsApp check, then PIN (D2)', () => {
 
 describe('M9: sign in with an email code', () => {
   it('a wrong code says so; the right one signs in', async () => {
+    replies['email/start'] = { status: 200, body: { ok: true } }
     renderAuth('signin')
     click('Continue')
     click(/Continue with email/)

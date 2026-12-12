@@ -120,6 +120,8 @@ export interface AuthService {
    * when the person last signed in (seconds since 1970, from the token's `amr`), or null.
    */
   identityFromToken(accessToken: string): Promise<{ userId: string; email: string; emailConfirmed: boolean; signedInAt: number } | null>
+  /** M9: asks Supabase Auth to email a 6-digit code (creates the sign-in record if new). 'rate' when Supabase refuses for now. */
+  sendEmailCode(email: string): Promise<'sent' | 'rate'>
   /** Ends every other session of this user, keeping the one behind `accessToken`. */
   signOutOthers(accessToken: string): Promise<void>
   /** Ends every session of this user, including the one behind `accessToken`. */

@@ -26,7 +26,7 @@ The phone number on these accounts shows **"Not verified"** in Profile until a v
 | # | Rule | Why |
 |---|---|---|
 | R1 | An account is created only after Google confirms the email (`email_verified`) or the person types the emailed code | Proven identity at sign-up, the gap the adversarial pass would find |
-| R2 | Email codes: 6 digits, valid 10 minutes, single use; Supabase limits how many are sent per hour; Turnstile is required before a code is sent (Supabase Auth CAPTCHA with our existing Turnstile keys) | Stops code flooding and guessing |
+| R2 | Email codes: 6 digits, valid 10 minutes, single use; Supabase limits how many are sent per hour; Turnstile is required before a code is sent (checked by the Worker in `/api/email/start`, which then asks Supabase to send the code; Supabase Auth's own CAPTCHA stays off because it would also block the Worker's phone + PIN sign-ins) | Stops code flooding and guessing |
 | R3 | The phone number typed by a Google or email user is **unverified**: stored in a separate field, **not unique**, never used to sign in, never used to link walk-in records or invites automatically | Otherwise a person could claim someone else's number and receive their tailor's records (today `link_walk_in` matches by phone) |
 | R4 | Features that show a phone (call button, `tailor_phone`, `other_phone`) label it "not verified" for these accounts | Honest to the other person |
 | R5 | Google: only `openid email profile`; the Google photo is not stored | Least data |
@@ -58,7 +58,7 @@ The phone number on these accounts shows **"Not verified"** in Profile until a v
 |---|---|---|---|
 | S1 | Approve this spec and AD-53; answer D1–D4 | Owner | Answers recorded here, verbatim |
 | S2 | **Google Cloud:** create a project, OAuth consent screen (External, app name, logo, privacy policy link, scopes `openid email profile`), a Web client with the redirect `https://ntrcppaqtisomiwteycd.supabase.co/auth/v1/callback`; put the client ID and secret only in the Supabase dashboard | Owner, I give exact clicks in `SETUP.md` | Supabase shows Google enabled |
-| S3 | **Supabase Auth:** enable Email with codes (6 digits, 10 min), email template showing the code, custom SMTP (D1), CAPTCHA = Turnstile, Site URL and redirect list = our address + `/auth/callback` | Owner, with my steps | A test code arrives at your inbox |
+| S3 | **Supabase Auth:** enable Email with codes (6 digits, 10 min), email template showing the code, custom SMTP (D1), CAPTCHA off (the Worker checks Turnstile), Site URL and redirect list = our address + `/auth/callback` | Owner, with my steps | A test code arrives at your inbox |
 | S4 | **Migration:** `contact_phone` (unverified) and `email` columns on profiles; `phone` becomes the verified sign-in phone (nullable for email/Google accounts, still unique); `create_identity_account()`; walk-in and invite linking use only verified phones; export and delete include the email | Me | DB tests pass, including DENY tests for R3, R7 |
 | S5 | **Worker:** `POST /api/account/finish` (checks the Supabase session, Turnstile, the input, then creates the profile); `PHONE_CHECK` logic unchanged for phone sign-up | Me | Worker tests pass |
 | S6 | **App:** new Sign in choices, email-code screen, `/auth/callback`, "Finish your account" screen, "Not verified" label, EN and FR texts, works on phone, tablet, computer | Me | Unit tests pass |

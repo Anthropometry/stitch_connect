@@ -1,4 +1,4 @@
-import { ApiError } from './api'
+import { api, ApiError } from './api'
 import { supabase } from './supabase'
 
 /**
@@ -37,14 +37,10 @@ export async function signInWithGoogle() {
   if (error) throw new ApiError('google')
 }
 
-/** Sends a 6-digit code to this email. The Turnstile token is checked by Supabase Auth (CAPTCHA setting). */
-export async function sendEmailCode(email: string, captchaToken: string) {
+/** Sends a 6-digit code to this email, through the Worker, which checks the Turnstile token first. */
+export async function sendEmailCode(email: string, turnstileToken: string) {
   if (!isEmail(email)) throw new ApiError('email')
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim().toLowerCase(),
-    options: { shouldCreateUser: true, captchaToken },
-  })
-  if (error) throw authError(error)
+  await api<{ ok: true }>('email/start', { email: email.trim().toLowerCase(), turnstileToken })
 }
 
 /** Checks the code; on success the person is signed in on this device. */

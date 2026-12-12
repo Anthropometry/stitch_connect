@@ -238,6 +238,12 @@ export function supabaseAuth(admin: SupabaseClient, url: string, publishableKey:
       const { error } = await admin.auth.admin.signOut(accessToken, 'others')
       if (error) throw new Error('supabase: signOut failed')
     },
+    async sendEmailCode(email) {
+      const { error } = await publicClient().auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+      if (!error) return 'sent'
+      if (error.status === 429 || /rate limit|seconds/i.test(error.message)) return 'rate'
+      throw new Error('supabase: sendEmailCode failed')
+    },
     async signOutAll(accessToken) {
       const { error } = await admin.auth.admin.signOut(accessToken, 'global')
       if (error) throw new Error('supabase: signOut failed')

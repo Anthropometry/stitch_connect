@@ -77,7 +77,7 @@ const needs =
  * The newest migration in supabase/migrations (a test keeps this in step). /api/health answers 503 when
  * the database is older, so the deploy job fails loudly instead of reporting a healthy release.
  */
-export const EXPECTED_MIGRATION = '20261217000000'
+export const EXPECTED_MIGRATION = '20261218000000'
 
 export async function health(deps: Deps | null): Promise<Response> {
   if (!deps) return json(200, { ok: true })
@@ -106,6 +106,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
       }),
   },
   '/api/verify/start': { POST: needs((d, c, b) => auth.verifyStart(d, c.request, b)) },
+  '/api/email/start': { POST: needs((d, c, b) => auth.emailStart(d, c.request, b)) }, // M9
   '/api/verify/status': { GET: needs((d, c) => auth.verifyStatus(d, c.url), false) },
   '/api/whatsapp': {
     GET: needs((d, c) => auth.whatsappVerify(d, c.url), false),

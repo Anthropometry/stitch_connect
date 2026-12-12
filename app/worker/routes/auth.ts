@@ -83,6 +83,24 @@ export const config = (deps: Deps) =>
   })
 
 /** POST /api/verify/start: create a WhatsApp ownership check (AD-16). */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/**
+ * POST /api/email/start (M9): sends a 6-digit sign-in code to an email address. The bot check is done
+ * here, like every other sign-in step, so Supabase Auth's own CAPTCHA stays off (it would also block the
+ * Worker's own phone + PIN sign-ins, which carry no token). Same answer whether or not the address has
+ * an account. The address is never logged.
+ */
+export async function emailStart(deps: Deps, request: Request, b: Body) {
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : ''
+  if (email.length > 254 || !EMAIL.test(email)) return fail(400, 'email')
+  if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'verify', hostname: new URL(request.url).hostname }))) {
+    return fail(403, 'human')
+  }
+  if ((await deps.auth.sendEmailCode(email)) === 'rate') return fail(429, 'rate')
+  return json(200, { ok: true })
+}
+
 export async function verifyStart(deps: Deps, request: Request, b: Body) {
   if (deps.config.phoneCheck === 'off') return fail(503, 'paused')
   if (!deps.config.whatsappNumber) return fail(503, 'not_configured')

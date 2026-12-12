@@ -182,6 +182,13 @@ export class FakeAuth implements AuthService {
     for (const [t, id] of this.tokens) if (id === keep && t !== token) this.tokens.delete(t)
     this.signedOutOthers.push(token)
   }
+  emailCodes: string[] = []
+  emailRate = false
+  async sendEmailCode(email: string) {
+    if (this.emailRate) return 'rate' as const
+    this.emailCodes.push(email)
+    return 'sent' as const
+  }
   async signOutAll(token: string) {
     const id = this.tokens.get(token)
     for (const [t, u] of this.tokens) if (u === id) this.tokens.delete(t)
