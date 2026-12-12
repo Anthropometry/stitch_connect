@@ -59,6 +59,11 @@ class MemFiles implements FileStore {
     const row = a && a.users.includes(userId) ? this.rows.find((r) => r.id === a.fileId) : undefined
     return row ? { key: row.key, mime: row.mime as FileMime } : null
   }
+  /** Keys still in use (stands in for the database check). */
+  live = new Set<string>()
+  async publicLive(key: string) {
+    return this.live.has(key)
+  }
   async forget(ids: string[]) {
     this.rows = this.rows.filter((r) => !ids.includes(r.id))
   }
@@ -221,6 +226,24 @@ describe('GET /media/<key>', () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG)
     const again = await get(`/media/${key}`, { headers: { 'if-none-match': res.headers.get('etag')! } })
     expect(again.status).toBe(304)
+  })
+
+  it('serves an image only while it is in use; a removed one stops at once (owner, 2026-12-12)', async () => {
+    const { key } = (await (await upload(PNG)).json()) as { key: string }
+    const check = (k: string) => media.files.publicLive(k)
+    const at = () => serve(media.bucket, `/media/${key}`, new Request(ORIGIN + `/media/${key}`), check)
+    expect((await at()).status).toBe(404)
+    media.files.live.add(key)
+    expect((await at()).status).toBe(200)
+    media.files.live.delete(key)
+    const gone = await at()
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get('cache-control')).toBe('no-store')
+    // The check failing (database down) refuses too.
+    const broken = await serve(media.bucket, `/media/${key}`, new Request(ORIGIN + `/media/${key}`), async () => {
+      throw new Error('down')
+    })
+    expect(broken.status).toBe(404)
   })
 
   it('goes through the Worker with security headers (nosniff)', async () => {

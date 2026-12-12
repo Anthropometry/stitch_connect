@@ -101,6 +101,8 @@ export interface FileStore {
   messageFile(userId: string, messageId: string): Promise<{ key: string; mime: FileMime } | null>
   /** A measurement set's file, only for its owner, the tailor who took it, or one it is shared with (SEC-05). */
   measurementFile(userId: string, measurementId: string): Promise<{ key: string; mime: FileMime } | null>
+  /** A public image still in use: attached, not replaced or removed, owner not suspended. */
+  publicLive(key: string): Promise<boolean>
 }
 
 export function supabaseFiles(db: SupabaseClient): FileStore {
@@ -109,6 +111,9 @@ export function supabaseFiles(db: SupabaseClient): FileStore {
     return res.data
   }
   return {
+    async publicLive(key) {
+      return (ok(await db.rpc('public_file_live', { p_key: key }), 'publicLive') as boolean) === true
+    },
     async usage(ownerId, sinceIso) {
       const rows = ok(await db.rpc('file_usage', { p_owner: ownerId, p_since: sinceIso }), 'usage') as { bytes: number; recent: number }[]
       return { bytes: Number(rows[0]?.bytes ?? 0), recent: Number(rows[0]?.recent ?? 0) }

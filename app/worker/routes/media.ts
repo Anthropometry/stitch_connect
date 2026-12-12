@@ -108,12 +108,14 @@ export async function privateFile(deps: Deps, media: Media, request: Request, ur
  * GET /media/<key>: a public catalogue image. Cached for an hour only (was a year): a removed piece's
  * photo is deleted by the hourly clean-up, so it stops being served within about two hours (finding 4).
  */
-export async function serve(bucket: Bucket, path: string, request: Request): Promise<Response> {
+export async function serve(bucket: Bucket, path: string, request: Request, live?: (key: string) => Promise<boolean>): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
   }
   const key = path.slice('/media/'.length)
   if (!KEY_PATTERN.test(key)) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
+  // Only images still in use are served (owner, 2026-12-12); a failed check fails closed.
+  if (live && !(await live(key).catch(() => false))) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
   const obj = await bucket.get(key)
   if (!obj) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } })
   const headers = {

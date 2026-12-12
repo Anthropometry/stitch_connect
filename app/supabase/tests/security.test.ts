@@ -133,3 +133,39 @@ describe('suspension blocks every way in, and keeps the data (finding 3)', () =>
     await runAs(db, S, `select public.check_request()`)
   })
 })
+
+describe('public images only while in use (owner, 2026-12-12)', () => {
+  const OWNER = '00000000-0000-4000-8000-0000000000e1'
+  const KEY = 'a'.repeat(32) + '.jpg'
+  const live = async () => {
+    await db.exec('set role service_role')
+    try {
+      return (await db.query<{ ok: boolean }>('select public.public_file_live($1) as ok', [KEY])).rows[0].ok
+    } finally {
+      await db.exec('reset role')
+    }
+  }
+  beforeEach(async () => {
+    await db.exec(
+      `insert into auth.users (id) values ('${OWNER}');
+       insert into public.profiles (id, phone, name, is_client, gender_set) values ('${OWNER}', '+237600000081', 'Owner', true, 'female');
+       insert into public.files (key, owner_id, mime, size, bucket) values ('${KEY}', '${OWNER}', 'image/jpeg', 10, 'sc-public')`,
+    )
+  })
+
+  it('only attached, not removed, owner not suspended', async () => {
+    expect(await live()).toBe(false)
+    await db.exec(`update public.files set attached = true where key = '${KEY}'`)
+    expect(await live()).toBe(true)
+    await db.exec(`update public.profiles set suspended_at = now() where id = '${OWNER}'`)
+    expect(await live()).toBe(false)
+    await db.exec(`update public.profiles set suspended_at = null where id = '${OWNER}'`)
+    await db.exec(`update public.files set delete_after = now() where key = '${KEY}'`)
+    expect(await live()).toBe(false)
+  })
+
+  it('DENY: the public and signed-in people cannot call it', async () => {
+    await expect(runAs(db, 'anon', `select public.public_file_live('${KEY}')`)).rejects.toThrow(/permission denied/)
+    await expect(runAs(db, OWNER, `select public.public_file_live('${KEY}')`)).rejects.toThrow(/permission denied/)
+  })
+})
