@@ -315,8 +315,8 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           </label>
           {error && <p className="error">{error}</p>}
           {human.node}
-          <button className="btn primary" disabled={busy || !email.trim()} type="submit">
-            {busy ? t('common.saving') : t('email.send')}
+          <button className="btn primary" disabled={busy || !email.trim() || human.waiting} type="submit">
+            {human.waiting ? human.waitLabel : busy ? t('common.saving') : t('email.send')}
           </button>
         </form>
       </div>
@@ -474,8 +474,8 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           />
           {error && error !== phoneMsg && <p className="error">{error}</p>}
           {human.node}
-          <button className="btn primary" disabled={busy} type="submit">
-            {busy ? t('common.saving') : t('common.continue')}
+          <button className="btn primary" disabled={busy || human.waiting} type="submit">
+            {human.waiting ? human.waitLabel : busy ? t('common.saving') : t('common.continue')}
           </button>
         </form>
       </div>
@@ -616,8 +616,8 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
         <PinInput label={t('pin.label')} value={pin} onChange={setPin} />
         {error && <p className="error">{error}</p>}
         {human.node}
-        <button className="btn primary" disabled={busy} type="submit">
-          {busy ? t('signin.busy') : t('signin.button')}
+        <button className="btn primary" disabled={busy || human.waiting} type="submit">
+          {human.waiting ? human.waitLabel : busy ? t('signin.busy') : t('signin.button')}
         </button>
         <button
           type="button"

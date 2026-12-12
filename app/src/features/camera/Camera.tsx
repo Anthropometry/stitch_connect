@@ -19,7 +19,7 @@ import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './co
 import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
 import { DARK_LUMA, judge, meanLuma, VIEWS, type PhotoProblem, type Pt, type Shot, type ViewId } from './estimate'
-import { hideFaces, type Box } from './faceHide'
+import { hideFaces, hidePreviewHead, type Box } from './faceHide'
 import { LIVE_CAMERA } from './mode'
 import { loadTools, totalBytes, type Tools } from './vision'
 
@@ -58,7 +58,8 @@ const inFrame = () => {
 }
 
 /** Shows a canvas from memory (no image file or address is made). */
-function CanvasView({ canvas, mirror }: { canvas: HTMLCanvasElement; mirror: boolean }) {
+/** A photo shown on screen, always with the head covered (owner, 2026-12-12). */
+function CanvasView({ canvas, mirror, pts }: { canvas: HTMLCanvasElement; mirror: boolean; pts: Pt[] | null | 'covered' }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const box = ref.current
@@ -66,13 +67,14 @@ function CanvasView({ canvas, mirror }: { canvas: HTMLCanvasElement; mirror: boo
     const c = document.createElement('canvas')
     c.width = canvas.width
     c.height = canvas.height
-    c.getContext('2d')?.drawImage(canvas, 0, 0)
+    c.getContext('2d', { willReadFrequently: true })?.drawImage(canvas, 0, 0)
+    if (pts !== 'covered') hidePreviewHead(c, pts)
     box.appendChild(c)
     return () => {
       box.removeChild(c)
       clear(c)
     }
-  }, [canvas])
+  }, [canvas, pts])
   return <div ref={ref} className={'cam-shot' + (mirror ? ' mirror' : '')} />
 }
 
@@ -892,7 +894,7 @@ function LiveCamera({
       )}
       {phase === 'rejected' && rejected && (
         <div className="cam-reject">
-          <CanvasView canvas={rejected.canvas} mirror={front} />
+          <CanvasView canvas={rejected.canvas} mirror={front} pts={null} />
         </div>
       )}
       {count !== null && <div className="cam-count">{count}</div>}
@@ -976,12 +978,13 @@ async function canvasOf(file: File): Promise<HTMLCanvasElement> {
 const UPLOAD_ORDER: readonly ViewId[] = ['front', 'side', 'back']
 const THUMB_W = 120
 
-/** A small copy of a photo for the step row (memory only, cleared with the screen, SEC-101). */
-const thumbOf = (c: HTMLCanvasElement) => {
+/** A small copy of a photo for the step row, with the head covered (memory only, cleared with the screen, SEC-101). */
+const thumbOf = (c: HTMLCanvasElement, P: Pt[] | null) => {
   const s = document.createElement('canvas')
   s.width = THUMB_W
   s.height = Math.round((THUMB_W * c.height) / Math.max(1, c.width))
-  s.getContext('2d')?.drawImage(c, 0, 0, s.width, s.height)
+  s.getContext('2d', { willReadFrequently: true })?.drawImage(c, 0, 0, s.width, s.height)
+  hidePreviewHead(s, P)
   return s
 }
 
@@ -1098,7 +1101,7 @@ function GalleryPick({
       if (bad) throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
       setOld(Date.now() - file.lastModified > OLD_DAYS * DAY_MS)
       taken.current = [...taken.current.filter((s) => s.view !== view), shot]
-      const thumb = thumbOf(canvas)
+      const thumb = thumbOf(canvas, shot.pts)
       setThumbs((all) => {
         const before = all[view]
         if (before) clear(before)
@@ -1129,7 +1132,7 @@ function GalleryPick({
             const thumb = thumbs[v]
             return (
               <li key={v} className={(i === idx ? 'on' : '') + (thumb ? ' done' : '')} aria-current={i === idx ? 'step' : undefined}>
-                <span className="up-slot-pic">{thumb ? <CanvasView canvas={thumb} mirror={false} /> : <PoseExample view={v} small />}</span>
+                <span className="up-slot-pic">{thumb ? <CanvasView canvas={thumb} mirror={false} pts="covered" /> : <PoseExample view={v} small />}</span>
                 <span className="up-slot-name">
                   {thumb && <Icon name="check" size={13} />}
                   {t(`cam.view.${v}` as MessageKey)}
@@ -1375,7 +1378,7 @@ function Results({
             const shot = shots[v]
             return shot ? (
               <figure key={v}>
-                <CanvasView canvas={shot.canvas} mirror={!client} />
+                <CanvasView canvas={shot.canvas} mirror={!client} pts={shot.pts} />
                 <figcaption>{t(`cam.view.${v}` as MessageKey)}</figcaption>
               </figure>
             ) : null

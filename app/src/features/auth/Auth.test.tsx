@@ -304,7 +304,7 @@ describe('bot check (Turnstile) still running when the person taps', () => {
     delete window.turnstile
   })
 
-  it('sign-in waits for the token instead of sending none', async () => {
+  it('while the check runs, the button says Checking… and cannot be tapped; then it signs in with the token', async () => {
     replies.login = { status: 401, body: { error: 'signin' } }
     renderAuth('signin')
     await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
@@ -312,11 +312,14 @@ describe('bot check (Turnstile) still running when the person taps', () => {
     click(/phone number and PIN/)
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
-    await new Promise((r) => setTimeout(r, 30))
-    click('Sign in')
+    const waiting = (await screen.findByRole('button', { name: /Checking…/ })) as HTMLButtonElement
+    expect(waiting.disabled).toBe(true)
+    expect(screen.getByRole('status').textContent).toContain('Security check in progress')
+    fireEvent.click(waiting)
     await new Promise((r) => setTimeout(r, 30))
     expect(calls.some((c) => c.path === 'login')).toBe(false)
     finish('late-token')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
     await screen.findByText('Check your phone number and PIN and try again.')
     expect(calls.find((c) => c.path === 'login')?.body).toMatchObject({ turnstileToken: 'late-token' })
   })
@@ -344,7 +347,7 @@ describe('bot check (Turnstile) cannot load', () => {
     fireEvent.change(screen.getByPlaceholderText('Phone number'), { target: { value: '690000001' } })
     fireEvent.change(screen.getByPlaceholderText('••••••'), { target: { value: '1234' } })
     await new Promise((r) => setTimeout(r, 30))
-    click('Sign in')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText(/security check could not load/)).toBeTruthy()
     expect(calls.some((c) => c.path === 'login')).toBe(false)
   })

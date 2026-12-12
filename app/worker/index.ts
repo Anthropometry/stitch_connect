@@ -77,7 +77,7 @@ const needs =
  * The newest migration in supabase/migrations (a test keeps this in step). /api/health answers 503 when
  * the database is older, so the deploy job fails loudly instead of reporting a healthy release.
  */
-export const EXPECTED_MIGRATION = '20261218000000'
+export const EXPECTED_MIGRATION = '20261219000000'
 
 export async function health(deps: Deps | null): Promise<Response> {
   if (!deps) return json(200, { ok: true })
@@ -247,7 +247,9 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/media/')) {
       if (!env.PUBLIC_BUCKET) return withSecurityHeaders(new Response('Not found', { status: 404 }))
-      return withSecurityHeaders(await files.serve(env.PUBLIC_BUCKET as unknown as files.Media["bucket"], url.pathname, request))
+      const media = mediaFor(env)
+      const live = media ? (key: string) => media.files.publicLive(key) : undefined
+      return withSecurityHeaders(await files.serve(env.PUBLIC_BUCKET as unknown as files.Media["bucket"], url.pathname, request, live))
     }
     if (url.pathname.startsWith(MODEL_PREFIX)) {
       const bucket = (env.MODELS_BUCKET as unknown as ModelBucket | undefined) ?? null

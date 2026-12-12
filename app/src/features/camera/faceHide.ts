@@ -93,6 +93,20 @@ export function cover(rgba: Uint8ClampedArray, w: number, boxes: Box[]): void {
 }
 
 /**
+ * Hides the head on a preview drawn on screen (owner, 2026-12-12: the photos shown while choosing must
+ * not show the face either). Uses the head zone from the pose points; when it cannot be placed, the top
+ * quarter is covered instead, so a face is never shown. Changes the canvas in place.
+ */
+export function hidePreviewHead(c: HTMLCanvasElement, P: Pt[] | null): void {
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  if (!ctx || !c.width || !c.height) return
+  const boxes = coverBoxes(P, [], c.width, c.height) ?? [{ x: 0, y: 0, w: c.width, h: Math.ceil(c.height / 4) }]
+  const img = ctx.getImageData(0, 0, c.width, c.height)
+  cover(img.data, c.width, boxes)
+  ctx.putImageData(img, 0, 0)
+}
+
+/**
  * The photo with faces hidden, as a fresh JPEG, or null when the head cannot be placed or the JPEG is
  * too big. The canvas is copied, never changed, and the copy is cleared afterwards (SEC-101).
  */

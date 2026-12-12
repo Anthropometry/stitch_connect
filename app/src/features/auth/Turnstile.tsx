@@ -38,6 +38,7 @@ function loadTurnstile(): Promise<TurnstileApi> {
 
 // Cloudflare can take 15 s or more on a slow link before it shows its box (seen 2026-12-10).
 const WAIT_MS = 60_000
+const SLOW_MS = 15_000
 type CheckState = 'loading' | 'ready' | 'off' | 'failed'
 
 /**
@@ -62,6 +63,17 @@ export function useTurnstile(action: HumanAction) {
   const waiters = useRef<((t: string) => void)[]>([])
   // What the person sees under the form: nothing once done, otherwise what the check is doing.
   const [shown, setShown] = useState<'' | 'checking' | 'tick' | 'failed'>('')
+  // Still checking after SLOW_MS: say so and offer to start the check again (owner, 2026-12-12: a
+  // minute with no sign of progress, then an error).
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (shown !== 'checking') return
+    const timer = setTimeout(() => setSlow(true), SLOW_MS)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [shown])
 
   const settle = (t: string) => {
     for (const w of waiters.current.splice(0)) w(t)
@@ -144,12 +156,32 @@ export function useTurnstile(action: HumanAction) {
     <>
       <div ref={setBox} className="turnstile" />
       {/* A failed load is told by the form's own error line when the person taps. */}
-      {(shown === 'checking' || shown === 'tick') && (
+      {shown === 'checking' && (
+        <p className="hint human-wait" role="status">
+          <span className="spinner small" aria-hidden="true" /> {t(slow ? 'human.slow' : 'human.checking')}
+          {slow && (
+            <>
+              {' '}
+              <button type="button" className="link small" onClick={reset}>
+                {t('human.retry')}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {shown === 'tick' && (
         <p className="hint" role="status">
-          {t(shown === 'checking' ? 'human.checking' : 'human.tick')}
+          {t('human.tick')}
         </p>
       )}
     </>
   )
-  return { node, token, reset, fresh }
+  /** True while the check runs: forms disable their main button and show this instead of its label. */
+  const waiting = shown === 'checking'
+  const waitLabel = (
+    <>
+      <span className="spinner small light" aria-hidden="true" /> {t('human.wait')}
+    </>
+  )
+  return { node, token, reset, fresh, waiting, waitLabel }
 }
