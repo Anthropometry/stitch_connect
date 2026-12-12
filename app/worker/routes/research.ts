@@ -8,7 +8,10 @@
 import type { Deps } from '../lib/deps'
 import { json } from '../lib/http'
 import { type Bucket, readCapped, sniffImage } from '../lib/media'
+import { stripJpeg } from '../lib/stripMeta'
 import { signedInUser } from './auth'
+
+const randomHex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('')
 
 export const MAX_RESEARCH_BYTES = 4 * 1024 * 1024
 const VIEWS = ['front', 'side', 'back'] as const
@@ -45,11 +48,16 @@ export async function researchPhoto(deps: Deps, research: Research, request: Req
   if (body === 'too_large') return json(413, { error: 'too_large' })
   // JPEG only, by the file's own first bytes (the face-hiding step makes a fresh JPEG).
   if (body.byteLength === 0 || sniffImage(body) !== 'image/jpeg') return json(415, { error: 'not_a_jpeg' })
+  // Stored without location or camera details, whatever the phone sent (security review, finding 2).
+  const clean = stripJpeg(body)
+  if (!clean) return json(415, { error: 'not_a_jpeg' })
 
-  const key = `research/${setId}/${view}.jpg`
-  await research.bucket.put(key, body, { httpMetadata: { contentType: 'image/jpeg' } })
+  // A fresh name for every attempt: if two uploads of the same view overlap, the one the database
+  // refuses removes only its own file, never the accepted one (security review 2026-12-11, finding 5).
+  const key = `research/${setId}/${view}-${randomHex(8)}.jpg`
+  await research.bucket.put(key, clean, { httpMetadata: { contentType: 'image/jpeg' } })
   try {
-    await research.store.add({ userId: me.userId, setId, view, key, bytes: body.byteLength, faces })
+    await research.store.add({ userId: me.userId, setId, view, key, bytes: clean.byteLength, faces })
   } catch {
     // Refused at the last moment (for example a second upload of the same view): remove the file again.
     await research.bucket.delete([key])

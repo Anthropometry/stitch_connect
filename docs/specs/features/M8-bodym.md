@@ -162,6 +162,68 @@ Owner: "I want us to try and fix the upload image one and the the live camera. Y
 4. **Live voice:** a problem is said only once it has lasted 0.7 s, and a correction still being spoken stops once it is fixed. The head instruction now says to leave space above the head.
 5. **Answers kept** (owner: "the number of heights and weights and those preferences should be held"): the camera's first-screen answers (height and how it was taken, weight and how it was taken, voice, keep photos) are kept in this browser tab, one draft per signed-in person and per person measured. They come back when the person returns to the camera or reloads, and a new by-hand set starts with that height (it can be changed). Kept in `sessionStorage` only: gone when the tab closes, removed once a set is saved, and all removed at sign-out. Never sent.
 
+## 11. Photo upload only, live camera on hold (approved 2026-12-11)
+
+Owner: "Approve, build it" (with drawn example pictures, Q1).
+
+Owner (2026-12-11): "I am thiningk nw of putting th live camera on hold, and work on the upload images part as the way forwar"; "Yes hide the live camera, not delete it."; "for front, the what of how the image of frin tal upload suould e on the scren, and when the side and back time for upload comentthen the need to upload for those kind of psoture should shoe too"; "I think aa progress bar should be shown on the screen for processing"; "Let us still ask for the nack photo".
+
+### 11.1 Decisions
+
+| # | Decision | Status |
+| --- | --- | --- |
+| U1 | The live camera is hidden, not deleted. Its code and tests stay; one setting in the code (`LIVE_CAMERA = false`, `src/features/camera/mode.ts`) turns it back on (AD-54) | Owner, 2026-12-11 |
+| U2 | Measuring from photos means uploading three photos: front, side, back | Owner, 2026-12-11 |
+| U3 | Each upload step shows an example picture of the pose wanted for that photo | Owner, 2026-12-11 |
+| U4 | A progress bar shows while the photos are processed | Owner, 2026-12-11 |
+| U5 | The back photo is still asked for. Body M measures from the front and side photos only; the back photo is kept with the set only when "keep my photos" is on | Owner, 2026-12-11 |
+| U6 | The pose tool (MediaPipe, about 21 MB) stays for uploads: it checks each photo as soon as it is chosen, and finds the face to hide when photos are kept | Owner, 2026-12-11: "Keep it" |
+
+### 11.2 Screens
+
+1. **First screen:** height, weight and "keep my photos" stay. The "Start camera" button and the voice option are hidden. One main button: "Choose photos". "Measure by hand" stays.
+2. **Download (first time only):** one progress bar for everything the phone needs (Body M and the pose tool), with megabytes done and total, before the first photo is chosen. Later visits skip it.
+3. **One step per photo, in order: front, side, back.** Each step shows:
+   - the step chips (front, side, back) with a tick on the ones done;
+   - a large example picture of the pose for that photo:
+     - **front:** facing the camera, arms held a little away from the body, feet apart about hip width, whole body from head to feet;
+     - **side:** one shoulder to the camera, arms hanging by the sides, feet together, whole body;
+     - **back:** back to the camera, arms a little away from the body, feet apart about hip width, whole body;
+   - one short line of text under the picture (the current `pick.how.*` text, shortened);
+   - the button "Choose the front photo" (or side, back).
+4. **After a photo is chosen:** "Checking the photo…" with a small spinner while the pose tool looks at it (a second or two). If accepted, the chosen photo is shown small next to the example with a tick, then the next step opens. If refused, the reason shows under the example and the button becomes "Choose another photo".
+5. **Processing:** after the back photo, a screen with a progress bar and the current stage:
+   1. Preparing the photos
+   2. Reading the front photo
+   3. Reading the side photo
+   4. Working out the sizes
+
+   Body M does not report its own progress, so the bar moves by stage and by the usual time each stage takes. It stops short of the end until the sizes are ready, and never shows "done" early. The copied model code is not changed for this.
+6. **Refused by Body M:** back to the step of the photo it refused, with its reasons (as today).
+
+### 11.3 Example pictures
+
+Drawn outline figures (SVG) in the app's colours, one per view, made by me. They can be swapped later for real photos supplied by the owner (Q1). No person is shown in them.
+
+### 11.4 Not changed
+
+Body M, its checks and its results; the light check and the pose rules from §10; what is saved and where; the by-hand form; the photo clearing rules (SEC-101).
+
+### 11.5 Acceptance criteria
+
+1. With `LIVE_CAMERA = false`, no screen offers the live camera; with `true`, the camera works as before (existing tests pass).
+2. Each upload step shows the example picture and text for its own view (test per view, EN and FR).
+3. The owner's three test photos are accepted and measured, end to end, in the running app.
+4. The processing screen shows a progress bar and the stage text, and moves to the results when Body M answers.
+5. A refused photo returns to its own step with the reason.
+6. The first-time download shows one bar with megabytes; a second visit does not download again.
+7. Typecheck, lint, all tests, DB tests and build pass.
+
+### 11.6 Questions for the owner
+
+- **Q1:** answered: drawn example pictures (owner, "Approve, build it"); real photos can replace them later.
+- **Q2:** answered: keep the pose tool (U6).
+
 ## Change history
 
 | Date | Change |
@@ -173,3 +235,5 @@ Owner: "I want us to try and fix the upload image one and the the live camera. Y
 | 2026-12-10 | Owner: no switch, Body M for everyone; estimate-v0 removed from the camera (§3.3) |
 | 2026-12-11 | §10.5: camera answers kept in the tab and the height passed to the by-hand form |
 | 2026-12-11 | §10: photo checks fixed after the owner's test photos were refused (outline check removed, pose rules relaxed, voice steadied) |
+| 2026-12-11 | §11 draft: photo upload only, live camera on hold (owner decisions U1–U6; Q1 open) |
+| 2026-12-11 | §11 approved and built: upload steps with drawn examples, one download bar, measuring bar with stages, live camera hidden (AD-54) |

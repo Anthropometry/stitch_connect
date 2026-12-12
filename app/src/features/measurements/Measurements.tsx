@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
 import { ApiError, errorText } from '../../lib/api'
 import { clearDraft, draftOwner, readDraft } from '../../lib/cameraDraft'
+import { LIVE_CAMERA } from '../camera/mode'
 import { compressImage, fetchTailor, mediaUrl } from '../../lib/catalogue'
 import { listConversations, titleOf, uploadChatFile, type Conversation } from '../../lib/chat'
 import {
@@ -355,11 +356,11 @@ export function MeasurementsPage() {
         <div className="meas-start">
         <button className="hero-tile" onClick={() => navigate('/measurements/camera')}>
           <span className="hero-icon">
-            <Icon name="camera" size={26} />
+            <Icon name={LIVE_CAMERA ? 'camera' : 'image'} size={26} />
           </span>
           <span>
-            <b>{t('meas.live')}</b>
-            <small>{t('meas.liveNote')}</small>
+            <b>{t(LIVE_CAMERA ? 'meas.live' : 'up.tile')}</b>
+            <small>{t(LIVE_CAMERA ? 'meas.liveNote' : 'up.tileNote')}</small>
           </span>
         </button>
         <div className="two">

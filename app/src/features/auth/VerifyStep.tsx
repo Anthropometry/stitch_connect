@@ -51,7 +51,7 @@ export function VerifyStep({
   onConfirmed: (challengeId: string) => void
 }) {
   const { t } = useI18n()
-  const human = useTurnstile()
+  const human = useTurnstile('verify')
   const [check, setCheck] = useState(start)
   const [status, setStatus] = useState<'pending' | 'expired'>('pending')
   const [help, setHelp] = useState(false)

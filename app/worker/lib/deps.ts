@@ -15,6 +15,8 @@ export interface Challenge {
   expires_at: string
   confirmed_at: string | null
   used_at: string | null
+  /** For a number change: the account that asked for it (security review, finding 6). */
+  requested_by?: string | null
 }
 
 export interface ProfileRow {
@@ -31,7 +33,9 @@ export interface ProfileRow {
 }
 
 export interface Store {
-  createChallenge(c: { phone: string; purpose: Purpose; codeHash: string; ipHash: string; expiresAt: string }): Promise<string>
+  /** The latest database migration applied, or null when it cannot be read. */
+  schemaVersion(): Promise<string | null>
+  createChallenge(c: { phone: string; purpose: Purpose; codeHash: string; ipHash: string; expiresAt: string; requestedBy?: string | null }): Promise<string>
   /** Challenges created since `sinceIso` for this phone or this IP hash. */
   recentChallenges(by: { phone?: string; ipHash?: string }, sinceIso: string): Promise<{ created_at: string }[]>
   getChallenge(id: string): Promise<Challenge | null>
@@ -43,7 +47,8 @@ export interface Store {
   deleteOldChallenges(beforeIso: string): Promise<void>
 
   guardGet(key: string): Promise<{ failures: number; locked_until: string | null } | null>
-  guardSet(key: string, failures: number, lockedUntil: string | null): Promise<void>
+  /** Adds one failure; from `lockAfter` on, locks for `baseMinutes`, doubling each time, at most a day. */
+  guardFail(key: string, lockAfter: number, baseMinutes: number, nowIso: string): Promise<void>
   guardClear(key: string): Promise<void>
 
   profileByPhone(phone: string): Promise<ProfileRow | null>
@@ -125,7 +130,8 @@ export interface Deps {
   store: Store
   auth: AuthService
   /** Cloudflare Turnstile check; false when missing, invalid or not configured. */
-  human(token: unknown, ip: string): Promise<boolean>
+  /** Turnstile: the token must be for this form (`action`) on our own address (`hostname`). */
+  human(token: unknown, ip: string, expect: { action: 'login' | 'signup' | 'verify'; hostname: string }): Promise<boolean>
   /** Sends a free-form WhatsApp reply (only inside the 24 h window). Never throws. */
   whatsapp(to: string, text: string): Promise<void>
   now(): Date

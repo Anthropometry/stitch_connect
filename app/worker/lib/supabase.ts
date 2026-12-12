@@ -37,7 +37,7 @@ export function supabaseStore(db: SupabaseClient): Store {
       const row = ok(
         await db
           .from('verification_challenges')
-          .insert({ phone: c.phone, purpose: c.purpose, code_hash: c.codeHash, ip_hash: c.ipHash, expires_at: c.expiresAt })
+          .insert({ phone: c.phone, purpose: c.purpose, code_hash: c.codeHash, ip_hash: c.ipHash, expires_at: c.expiresAt, requested_by: c.requestedBy ?? null })
           .select('id')
           .single(),
         'createChallenge',
@@ -94,11 +94,11 @@ export function supabaseStore(db: SupabaseClient): Store {
         locked_until: string | null
       }) ?? null
     },
-    async guardSet(key, failures, lockedUntil) {
-      ok(
-        await db.from('login_guard').upsert({ key, failures, locked_until: lockedUntil, updated_at: new Date().toISOString() }),
-        'guardSet',
-      )
+    async schemaVersion() {
+      return (ok(await db.rpc('schema_version'), 'schemaVersion') as string | null) ?? null
+    },
+    async guardFail(key, lockAfter, baseMinutes, nowIso) {
+      ok(await db.rpc('login_guard_fail', { p_key: key, p_lock_after: lockAfter, p_base_minutes: baseMinutes, p_now: nowIso }), 'guardFail')
     },
     async guardClear(key) {
       ok(await db.from('login_guard').delete().eq('key', key), 'guardClear')
@@ -245,8 +245,20 @@ export function supabaseAuth(admin: SupabaseClient, url: string, publishableKey:
   }
 }
 
-/** Cloudflare Turnstile server check (fails closed). */
-export async function verifyTurnstile(secret: string | undefined, token: unknown, ip: string): Promise<boolean> {
+/** Cloudflare's published test secrets (always pass, report a dummy hostname): only for local runs. */
+const TEST_SECRET = /^[123]x0{20,}/
+
+/**
+ * Cloudflare Turnstile server check (fails closed). Besides success, the token must have been made on our
+ * own address (`hostname`) for this form (`action`), so a token from another site or another form is
+ * refused (security review 2026-12-11, finding 6).
+ */
+export async function verifyTurnstile(
+  secret: string | undefined,
+  token: unknown,
+  ip: string,
+  expect: { action: string; hostname: string },
+): Promise<boolean> {
   if (!secret || typeof token !== 'string' || !token || token.length > 2048) return false
   try {
     const form = new FormData()
@@ -258,8 +270,10 @@ export async function verifyTurnstile(secret: string | undefined, token: unknown
       body: form,
       signal: AbortSignal.timeout(8000),
     })
-    const data = (await res.json()) as { success?: boolean }
-    return data.success === true
+    const data = (await res.json()) as { success?: boolean; hostname?: string; action?: string }
+    if (data.success !== true) return false
+    if (TEST_SECRET.test(secret)) return true
+    return data.hostname === expect.hostname && data.action === expect.action
   } catch {
     return false
   }
@@ -287,7 +301,7 @@ export function makeDeps(env: SecretsEnv): Deps | null {
   return {
     store: supabaseStore(admin),
     auth: supabaseAuth(admin, env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
-    human: (token, ip) => verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip),
+    human: (token, ip, expect) => verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip, expect),
     whatsapp: (to, text) => sendWhatsApp(env, to, text),
     now: () => new Date(),
     config: {

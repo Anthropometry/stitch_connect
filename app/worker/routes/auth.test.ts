@@ -352,6 +352,16 @@ describe('signed-in changes (T-F-04, T-F-22)', () => {
     expect((await login(PHONE, '1234')).status).toBe(401)
   })
 
+  it('DENY: a number-change check started by another account (security review, finding 6)', async () => {
+    const id = await confirmedCheck(OTHER, 'change', bearer())
+    f.advance(RESEND_GAP_MS + 1)
+    const THIRD = '+237670000999'
+    const other = ((await signUp(THIRD, '4321')).body.session as { access_token: string }).access_token
+    const r = await read(await call('/api/phone/change', { challengeId: id, currentPin: '4321' }, { authorization: `Bearer ${other}` }))
+    expect(r.body).toEqual({ error: 'verify_first' })
+    expect(f.store.profiles.find((p) => p.phone === OTHER)).toBeUndefined()
+  })
+
   it('DENY: changing to a number another account uses', async () => {
     f.advance(RESEND_GAP_MS + 1)
     await signUp(OTHER, '4321')
@@ -440,6 +450,19 @@ describe('M6: suspended accounts and sample accounts', () => {
     Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
     expect(await login(PHONE, '1234')).toEqual({ status: 403, body: { error: 'suspended', reason: 'Fake pieces', appeal: '' } })
     expect(f.auth.tokens.size).toBe(0)
+  })
+
+  it('DENY: a token issued before the suspension no longer works on any signed-in route (security review, finding 3)', async () => {
+    const token = ((await signUp(PHONE, '1234')).body.session as { access_token: string }).access_token
+    const bearer = { authorization: `Bearer ${token}` }
+    expect((await call('/api/account/export', { pin: '1234' }, bearer)).status).toBe(200)
+    Object.assign(f.store.profiles[0], { suspended_at: '2026-12-10T00:00:00Z', suspended_reason: 'Fake pieces' })
+    expect((await call('/api/account/export', { pin: '1234' }, bearer)).status).toBe(401)
+    expect((await call('/api/pin/change', { currentPin: '1234', pin: '5678' }, bearer)).status).toBe(401)
+    expect((await call('/api/account/delete', { pin: '1234' }, bearer)).status).toBe(401)
+    // Lifting the suspension gives access back; nothing was deleted.
+    Object.assign(f.store.profiles[0], { suspended_at: null, suspended_reason: null })
+    expect((await call('/api/pin/change', { currentPin: '1234', pin: '5678' }, bearer)).status).toBe(200)
   })
 
   it('appeal: number and PIN, one at a time, only when suspended', async () => {

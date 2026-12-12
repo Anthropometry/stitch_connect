@@ -4,11 +4,10 @@ import { type Env, handleApi } from '../index'
 import type { Bucket } from '../lib/media'
 import { fakeDeps } from '../test/fakes'
 import { cleanResearch, MAX_RESEARCH_BYTES, type Research, type ResearchStore } from './research'
+import { JPEG, PNG } from '../test/images'
 
 const ORIGIN = 'https://stitch-connect.example.workers.dev'
 const SET = '11111111-2222-4333-8444-555555555555'
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46])
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
 
 class MemBucket implements Bucket {
   objects = new Map<string, Uint8Array>()
@@ -118,8 +117,26 @@ describe('POST /api/research-photos', () => {
 
   it('stores each view once under a key with no name in it', async () => {
     for (const view of ['front', 'side', 'back']) expect((await post(JPEG, `m=${SET}&view=${view}&faces=0`)).status).toBe(201)
-    expect([...research.bucket.objects.keys()].sort()).toEqual([`research/${SET}/back.jpg`, `research/${SET}/front.jpg`, `research/${SET}/side.jpg`])
+    const keys = [...research.bucket.objects.keys()].sort()
+    expect(keys).toHaveLength(3)
+    keys.forEach((k, i) => expect(k).toMatch(new RegExp(`^research/${SET}/${['back', 'front', 'side'][i]}-[0-9a-f]{16}\\.jpg$`)))
     expect(research.store.rows.map((r) => r.view).sort()).toEqual(['back', 'front', 'side'])
+  })
+
+  it('a refused second upload of the same view leaves the accepted photo in place', async () => {
+    expect((await post(JPEG)).status).toBe(201)
+    const kept = [...research.bucket.objects.keys()]
+    // Both passed the first check; the database refuses the second when it writes its row.
+    const add = research.store.add.bind(research.store)
+    research.store.add = async (p) => {
+      if (research.store.rows.some((r) => r.setId === p.setId && r.view === p.view)) throw new Error('not allowed')
+      return add(p)
+    }
+    research.store.allowed = async () => true
+    expect((await post(JPEG)).status).toBe(403)
+    expect([...research.bucket.objects.keys()]).toEqual(kept)
+    expect(research.store.rows).toHaveLength(1)
+    expect(research.store.rows[0].key).toBe(kept[0])
   })
 })
 
@@ -130,7 +147,8 @@ describe('daily clean-up', () => {
     expect(await cleanResearch(research)).toBe(0)
     research.store.rows[0].gone = true
     expect(await cleanResearch(research)).toBe(1)
-    expect([...research.bucket.objects.keys()]).toEqual([`research/${SET}/side.jpg`])
+    expect([...research.bucket.objects.keys()]).toEqual([research.store.rows[0].key])
+    expect(research.store.rows[0].view).toBe('side')
     expect(research.store.rows).toHaveLength(1)
     expect(await cleanResearch({ ...research, bucket: null })).toBe(0)
   })

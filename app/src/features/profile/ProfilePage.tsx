@@ -9,7 +9,9 @@ import { useSession, type Profile, type TailorProfile } from '../../lib/session'
 import { supabase } from '../../lib/supabase'
 import { usePhoneCheck } from '../../lib/usePhoneCheck'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
-import { Avatar, Sheet, toast, warm } from '../../ui/chrome'
+import { Avatar, fmt, Sheet, toast, warm } from '../../ui/chrome'
+import { Icon } from '../../ui/Icon'
+import { withdrawKeptPhotos } from '../../lib/camera'
 
 import { CoverImg, PhotoButton } from '../../ui/catalogue'
 
@@ -69,7 +71,7 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
   const [newNumber, setNewNumber] = useState('')
   const [phonePin, setPhonePin] = useState('')
   const [check, setCheck] = useState<{ phone: string; start: CheckStart; token: string } | null>(null)
-  const [sheet, setSheet] = useState<'' | 'addTailor' | 'addClient' | 'delete' | 'download'>('')
+  const [sheet, setSheet] = useState<'' | 'addTailor' | 'addClient' | 'delete' | 'download' | 'photos'>('')
   const [downloadPin, setDownloadPin] = useState('')
   const [admin, setAdmin] = useState(false)
 
@@ -543,6 +545,17 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
             {t('profile.downloadGo')}
           </button>
         </div>
+        {me.is_client && (
+          <div className="setting">
+            <span className="row-text">
+              <b>{t('photos.kept')}</b>
+              <small>{t('photos.keptHint')}</small>
+            </span>
+            <button className="link small" onClick={() => setSheet('photos')}>
+              {t('photos.delete')}
+            </button>
+          </div>
+        )}
         {admin && (
           <div className="setting">
             <span className="row-text">
@@ -564,6 +577,33 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
       {sheet === 'addTailor' && <AddTailorSheet onClose={() => setSheet('')} />}
       {sheet === 'addClient' && <AddClientSheet onClose={() => setSheet('')} />}
       {sheet === 'delete' && <DeleteSheet onClose={() => setSheet('')} />}
+      {sheet === 'photos' && (
+        <Sheet onClose={() => setSheet('')}>
+          <div className="sheet-body">
+            <h2 className="serif h2">{t('photos.deleteTitle')}</h2>
+            <p className="muted break">{t('photos.deleteAbout')}</p>
+            <button
+              className="btn ghost danger"
+              disabled={busy === 'photos'}
+              onClick={() => {
+                setBusy('photos')
+                void withdrawKeptPhotos()
+                  .then((n) => {
+                    toast(fmt(t('photos.deleted'), { n: String(n) }))
+                    setSheet('')
+                  })
+                  .catch((e) => toast(errorText(e, t)))
+                  .finally(() => setBusy(''))
+              }}
+            >
+              <Icon name="trash" size={18} /> {t('photos.delete')}
+            </button>
+            <button className="btn ghost" onClick={() => setSheet('')}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {sheet === 'download' && (
         <Sheet onClose={() => setSheet('')}>
           <div className="sheet-body form">

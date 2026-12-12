@@ -10,7 +10,7 @@ export class MemoryStore implements Store {
   revoked = 0
   constructor(private clock: () => Date) {}
 
-  async createChallenge(c: { phone: string; purpose: Challenge['purpose']; codeHash: string; ipHash: string; expiresAt: string }) {
+  async createChallenge(c: { phone: string; purpose: Challenge['purpose']; codeHash: string; ipHash: string; expiresAt: string; requestedBy?: string | null }) {
     const id = crypto.randomUUID()
     this.challenges.push({
       id,
@@ -22,6 +22,7 @@ export class MemoryStore implements Store {
       expires_at: c.expiresAt,
       confirmed_at: null,
       used_at: null,
+      requested_by: c.requestedBy ?? null,
     })
     return id
   }
@@ -54,11 +55,19 @@ export class MemoryStore implements Store {
   async deleteOldChallenges(beforeIso: string) {
     this.challenges = this.challenges.filter((c) => c.expires_at >= beforeIso)
   }
+  schema: string | null = null
+  async schemaVersion() {
+    return this.schema
+  }
   async guardGet(key: string) {
     return this.guard.get(key) ?? null
   }
-  async guardSet(key: string, failures: number, lockedUntil: string | null) {
-    this.guard.set(key, { failures, locked_until: lockedUntil })
+  /** Same rule as public.login_guard_fail. */
+  async guardFail(key: string, lockAfter: number, baseMinutes: number, nowIso: string) {
+    const failures = (this.guard.get(key)?.failures ?? 0) + 1
+    const was = this.guard.get(key)?.locked_until ?? null
+    const minutes = failures >= lockAfter ? Math.min(1440, baseMinutes * 2 ** Math.min(failures - lockAfter, 20)) : 0
+    this.guard.set(key, { failures, locked_until: minutes ? new Date(new Date(nowIso).getTime() + minutes * 60_000).toISOString() : was })
   }
   async guardClear(key: string) {
     this.guard.delete(key)

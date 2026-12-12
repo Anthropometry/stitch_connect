@@ -29,7 +29,12 @@ export async function signedInUser(deps: Deps, request: Request): Promise<{ user
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
   if (!token || token.length > 4096) return null
   const userId = await deps.auth.userIdFromToken(token)
-  return userId ? { userId, token } : null
+  if (!userId) return null
+  // A suspended account is treated as signed out on every route, even with a token issued before the
+  // suspension (security review 2026-12-11, finding 3). The appeal uses number and PIN instead.
+  const profile = await deps.store.profileById(userId)
+  if (profile?.suspended_at) return null
+  return { userId, token }
 }
 
 // ---------- lockout (SEC-10) ----------
@@ -45,11 +50,9 @@ async function lockedMinutes(deps: Deps, keys: string[]): Promise<number> {
   return ms > 0 ? Math.ceil(ms / 60_000) : 0
 }
 
+/** Counts a failure and locks from `lockAfter` on, in one database step (security review, finding 5). */
 async function recordFailure(deps: Deps, key: string, lockAfter: number, baseMinutes: number) {
-  const g = await deps.store.guardGet(key)
-  const failures = (g?.failures ?? 0) + 1
-  const lockMinutes = failures >= lockAfter ? Math.min(24 * 60, baseMinutes * 2 ** (failures - lockAfter)) : 0
-  await deps.store.guardSet(key, failures, lockMinutes ? iso(new Date(deps.now().getTime() + lockMinutes * 60_000)) : null)
+  await deps.store.guardFail(key, lockAfter, baseMinutes, iso(deps.now()))
 }
 
 /** Checks phone + PIN with lockout. 'locked' (minutes), 'bad', or the signed-in result. */
@@ -87,9 +90,12 @@ export async function verifyStart(deps: Deps, request: Request, b: Body) {
   if (!['signup', 'reset', 'change'].includes(purpose)) return fail(400, 'bad_request')
   const phone = normalisePhone(b.phone)
   if (!phone) return fail(400, 'phone')
+  let requestedBy: string | null = null
   if (purpose === 'change') {
-    if (!(await signedInUser(deps, request))) return fail(401, 'signed_out')
-  } else if (!(await deps.human(b.turnstileToken, clientIp(request)))) {
+    const me = await signedInUser(deps, request)
+    if (!me) return fail(401, 'signed_out')
+    requestedBy = me.userId
+  } else if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'verify', hostname: new URL(request.url).hostname }))) {
     return fail(403, 'human')
   }
   const ipHash = await guardKey(deps.config.pepper, 'ip', clientIp(request) || 'unknown')
@@ -106,6 +112,7 @@ export async function verifyStart(deps: Deps, request: Request, b: Body) {
     codeHash: await codeHash(deps.config.pepper, phone, code),
     ipHash,
     expiresAt: iso(new Date(deps.now().getTime() + CODE_TTL_MS)),
+    requestedBy,
   })
   return json(200, { id, code, number: deps.config.whatsappNumber, expiresIn: CODE_TTL_MS / 1000 })
 }
@@ -187,7 +194,7 @@ export async function signup(deps: Deps, request: Request, b: Body) {
   if (open) return fail(403, 'phone_signup_closed')
   const input = signupInput(b, deps.config.phoneCheck)
   if ('error' in input) return fail(400, input.error)
-  if (open && !(await deps.human(b.turnstileToken, clientIp(request)))) return fail(403, 'human')
+  if (open && !(await deps.human(b.turnstileToken, clientIp(request), { action: 'signup', hostname: new URL(request.url).hostname }))) return fail(403, 'human')
   const phone = open
     ? input.phone
     : await deps.store.useChallenge(input.challengeId, 'signup', ago(deps, CONFIRMED_VALID_MS), iso(deps.now()))
@@ -212,7 +219,7 @@ export async function signup(deps: Deps, request: Request, b: Body) {
 export async function login(deps: Deps, request: Request, b: Body) {
   const phone = normalisePhone(b.phone)
   if (!phone || !isPin(b.pin) || !isRole(b.role)) return fail(401, 'signin')
-  if (!(await deps.human(b.turnstileToken, clientIp(request)))) return fail(403, 'human')
+  if (!(await deps.human(b.turnstileToken, clientIp(request), { action: 'login', hostname: new URL(request.url).hostname }))) return fail(403, 'human')
   const r = await checkPin(deps, phone, b.pin, clientIp(request))
   if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })
   if (r.kind === 'bad') return fail(401, 'signin')
@@ -282,7 +289,8 @@ export async function phoneChange(deps: Deps, request: Request, b: Body) {
   if (!profile) return fail(401, 'signed_out')
   if (!profile.phone) return fail(400, 'no_pin')
   const challenge = await deps.store.getChallenge(b.challengeId)
-  if (!challenge || challenge.purpose !== 'change') return fail(400, 'verify_first')
+  // The check must have been started by this same account (security review, finding 6).
+  if (!challenge || challenge.purpose !== 'change' || challenge.requested_by !== me.userId) return fail(400, 'verify_first')
   if (challenge.phone === profile.phone) return fail(400, 'same_number')
   const r = await checkPin(deps, profile.phone, b.currentPin, clientIp(request))
   if (r.kind === 'locked') return fail(429, 'locked', { minutes: r.minutes })

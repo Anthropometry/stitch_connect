@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import worker, { type Env } from './index'
+import worker, { EXPECTED_MIGRATION, health, HOURLY, type Env } from './index'
+import type { Deps } from './lib/deps'
 import { SECURITY_HEADERS } from './lib/headers'
 import { MAX_BODY_BYTES } from './lib/http'
 
@@ -82,5 +83,27 @@ describe('static app', () => {
     )
     expect(parsed).toEqual(SECURITY_HEADERS)
     expect(file.startsWith('/*')).toBe(true)
+  })
+})
+
+describe('release checks (security review 2026-12-11, findings 4 and 7)', () => {
+  it('EXPECTED_MIGRATION is the newest migration file', () => {
+    const files = readdirSync(join(__dirname, '../supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
+    expect(files.at(-1)!.split('_')[0]).toBe(EXPECTED_MIGRATION)
+  })
+
+  it('the hourly file clean-up is one of the Worker triggers', () => {
+    expect(readFileSync(join(__dirname, '../wrangler.jsonc'), 'utf8')).toContain(`"${HOURLY}"`)
+  })
+
+  it('health: ok when the database is up to date, 503 when it is behind or cannot be read', async () => {
+    const deps = (v: string | null | Error) =>
+      ({ store: { schemaVersion: async () => { if (v instanceof Error) throw v; return v } } }) as unknown as Deps
+    expect((await health(deps(EXPECTED_MIGRATION))).status).toBe(200)
+    expect((await health(deps('29991231000000'))).status).toBe(200)
+    expect(await (await health(deps('20261216000000'))).json()).toEqual({ ok: false, error: 'database_behind' })
+    expect((await health(deps(null))).status).toBe(503)
+    expect((await health(deps(new Error('down')))).status).toBe(503)
+    expect((await health(null)).status).toBe(200)
   })
 })
