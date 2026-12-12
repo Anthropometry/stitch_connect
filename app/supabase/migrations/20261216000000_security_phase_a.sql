@@ -99,3 +99,9 @@ begin
   );
 end;
 $$;
+
+-- Research photo file names now end in a random part (front-<16 hex>.jpg), so a refused duplicate
+-- upload can be cleaned up without touching the accepted file. Old names stay valid.
+alter table public.research_photos drop constraint research_photos_key_check;
+alter table public.research_photos add constraint research_photos_key_check
+  check (key ~ '^research/[0-9a-f-]{36}/(front|side|back)(-[0-9a-f]{16})?\.jpg$');

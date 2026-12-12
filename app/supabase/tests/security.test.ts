@@ -69,3 +69,21 @@ describe('Download my data: no other person\'s phone number (finding 8)', () => 
     expect(JSON.stringify(d)).not.toContain('+233200000001')
   })
 })
+
+describe('research photo file names (unique per upload)', () => {
+  const ok = (key: string) =>
+    db.query(`select $1 ~ (select substring(pg_get_constraintdef(oid) from '''(.*)''') from pg_constraint where conname = 'research_photos_key_check') as ok`, [key])
+      .then((r) => (r.rows[0] as { ok: boolean }).ok)
+  const SET = '00000000-0000-4000-8000-0000000000aa'
+
+  it('accepts the new name the Worker makes and the old one', async () => {
+    expect(await ok(`research/${SET}/front-0123456789abcdef.jpg`)).toBe(true)
+    expect(await ok(`research/${SET}/side.jpg`)).toBe(true)
+  })
+
+  it('DENY: other shapes', async () => {
+    expect(await ok(`research/${SET}/front-0123.jpg`)).toBe(false)
+    expect(await ok(`research/${SET}/top-0123456789abcdef.jpg`)).toBe(false)
+    expect(await ok(`research/${SET}/front-0123456789abcdef.png`)).toBe(false)
+  })
+})
