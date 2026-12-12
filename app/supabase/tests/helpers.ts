@@ -13,6 +13,7 @@ const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
   create role service_role nologin;
+  create role supabase_auth_admin nologin;
   create schema auth;
   create table auth.users (id uuid primary key);
   create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);

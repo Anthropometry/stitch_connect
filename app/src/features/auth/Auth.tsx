@@ -21,6 +21,7 @@ import {
 import { Icon } from '../../ui/Icon'
 import { LegalSheet } from './LegalSheet'
 import { useTurnstile } from './Turnstile'
+import { isEmail, rememberRole, sendEmailCode, signInWithGoogle, verifyEmailCode } from '../../lib/identity'
 import { VerifyStep, type CheckStart } from './VerifyStep'
 
 /**
@@ -28,7 +29,7 @@ import { VerifyStep, type CheckStart } from './VerifyStep'
  * same steps, markup, classes and wording. Deliberate differences (spec M1 §1.6): D2 Verify on
  * WhatsApp, D3 terms checkbox + Exit, D4 Cameroon default, D5 no bags, D6 generic error, D7 EN/FR.
  */
-type Step = 'role' | 'details' | 'phone' | 'verify' | 'pin' | 'signin' | 'forgot' | 'forgotVerify' | 'forgotPin'
+type Step = 'role' | 'how' | 'email' | 'code' | 'details' | 'phone' | 'verify' | 'pin' | 'signin' | 'forgot' | 'forgotVerify' | 'forgotPin'
 
 function SewingMachine() {
   return (
@@ -40,6 +41,18 @@ function SewingMachine() {
       <circle cx="47" cy="22" r="4" fill="none" stroke="#39251f" strokeWidth="2.2" />
       <rect x="28" y="6" width="9" height="5" rx="1.5" fill="currentColor" />
       <path d="M32.5 11v3" stroke="currentColor" strokeWidth="2.4" />
+    </svg>
+  )
+}
+
+/** Google's "G", as Google asks sign-in buttons to show it (M9). */
+export function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-16.6z" />
+      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
     </svg>
   )
 }
@@ -142,6 +155,9 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   // M6: suspended by the admin; the reason is shown with a way to appeal (owner, 2026-12-10).
   const [suspended, setSuspended] = useState<{ reason: string; appeal: string } | null>(null)
   const [appealText, setAppealText] = useState('')
+  // M9: sign in with an email code.
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
 
   const phone = checkPhone(dialCountry, number).phone
   const phoneOk = checkPhone(dialCountry, number).ok
@@ -216,10 +232,134 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           </div>
         </div>
         <div className="foot">
-          <button className="btn primary" onClick={() => go(mode === 'signup' ? 'details' : 'signin')}>
+          <button
+            className="btn primary"
+            onClick={() => {
+              rememberRole(role)
+              go('how')
+            }}
+          >
             {t('common.continue')}
           </button>
         </div>
+      </div>
+    )
+  }
+
+  // M9: how to sign in. Google and an email code prove who the person is; phone + PIN stays for
+  // existing accounts, and for new ones only while the WhatsApp check is on (D2).
+  if (step === 'how') {
+    const phoneSignup = mode === 'signin' || phoneCheck !== 'off'
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => go('role')} />
+        <div className="pad form">
+          <p className="kicker">{t(role === 'tailor' ? 'kicker.tailor' : 'kicker.client')}</p>
+          <h1 className="serif h1">{t(mode === 'signup' ? 'how.titleSignup' : 'how.titleSignin')}</h1>
+          <p className="muted">{t('how.intro')}</p>
+          <button className="btn auth-choice" disabled={busy} onClick={() => void run(signInWithGoogle)}>
+            <GoogleMark /> {t('how.google')}
+          </button>
+          <button className="btn auth-choice" onClick={() => go('email')}>
+            <Icon name="mail" size={20} /> {t('how.email')}
+          </button>
+          {phoneSignup && (
+            <button className="btn auth-choice" onClick={() => go(mode === 'signup' ? 'details' : 'signin')}>
+              <Icon name="phone" size={20} /> {t('how.phone')}
+            </button>
+          )}
+          {error && <p className="error">{error}</p>}
+          <p className="switch">
+            {t(mode === 'signup' ? 'how.haveAccount' : 'signin.new')}{' '}
+            <button type="button" className="link" onClick={() => setMode(mode === 'signup' ? 'signin' : 'signup')}>
+              {t(mode === 'signup' ? 'how.signinInstead' : 'signin.create')}
+            </button>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (step === 'email') {
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => go('how')} />
+        <form
+          noValidate
+          className="pad form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => {
+              // Checked before the bot check, so a typo never spends a check or a code.
+              if (!isEmail(email)) throw new ApiError('email')
+              await sendEmailCode(email, await human.fresh())
+              setCode('')
+              go('code')
+            })
+          }}
+        >
+          <h1 className="serif h1">{t('email.title')}</h1>
+          <p className="muted">{t('email.intro')}</p>
+          <label className="field">
+            <span>{t('email.label')}</span>
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t('email.placeholder')}
+              autoFocus
+            />
+          </label>
+          {error && <p className="error">{error}</p>}
+          {human.node}
+          <button className="btn primary" disabled={busy || !email.trim()} type="submit">
+            {busy ? t('common.saving') : t('email.send')}
+          </button>
+        </form>
+      </div>
+    )
+  }
+
+  if (step === 'code') {
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => go('email')} />
+        <form
+          className="pad form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => {
+              await verifyEmailCode(email, code)
+              await session.reload()
+              navigate('/home', { replace: true })
+            })
+          }}
+        >
+          <h1 className="serif h1">{t('code.title')}</h1>
+          <p className="muted">{fmt(t('code.intro'), { email: email.trim().toLowerCase() })}</p>
+          <label className="field">
+            <span>{t('code.label')}</span>
+            <input
+              className="code-input"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              autoFocus
+            />
+          </label>
+          <small className="hint">{t('code.hint')}</small>
+          {error && <p className="error">{error}</p>}
+          <button className="btn primary" disabled={busy || code.length !== 6} type="submit">
+            {busy ? t('common.saving') : t('code.button')}
+          </button>
+          <button type="button" className="link small center" onClick={() => go('email')}>
+            {t('code.again')}
+          </button>
+        </form>
       </div>
     )
   }
@@ -239,7 +379,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
     }
     return (
       <div className="page fade-in">
-        <TopBar onBack={() => go('role')} />
+        <TopBar onBack={() => go('how')} />
         <form
           className="pad form"
           onSubmit={(e) => {
@@ -447,7 +587,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   // Sign in: phone number and PIN.
   return (
     <div className="page fade-in">
-      <TopBar onBack={() => go('role')} />
+      <TopBar onBack={() => go('how')} />
       <form
         className="pad form"
         onSubmit={(e) => {
@@ -492,7 +632,7 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
             className="link"
             onClick={() => {
               setMode('signup')
-              go('details')
+              go('how')
             }}
           >
             {t('signin.create')}

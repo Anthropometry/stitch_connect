@@ -439,6 +439,8 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
         )}
 
         <p className="kicker spaced">{t('profile.signInSection')}</p>
+        {me.phone ? (
+          <>
         <div className="setting">
           <span className="row-text">
             <b>{t('profile.phone')}</b>
@@ -502,6 +504,27 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
             </button>
           </div>
         )}
+          </>
+        ) : (
+          // M9: Google or email account: the email signs in; the number is a contact number, never verified.
+          <>
+            <div className="setting">
+              <span className="row-text">
+                <b>{t('profile.email')}</b>
+                <small>{me.email}</small>
+                <small>{t('profile.emailHint')}</small>
+              </span>
+            </div>
+            <div className="setting">
+              <span className="row-text">
+                <b>{t('profile.contactPhone')}</b>
+                <small>
+                  {me.contact_phone ? prettyPhone(me.contact_phone) : ''} · {t('profile.notVerified')}
+                </small>
+              </span>
+            </div>
+          </>
+        )}
         <div className="setting">
           <span className="row-text">
             <b>{t('profile.blocked')}</b>
@@ -546,8 +569,16 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
           <div className="sheet-body form">
             <h2 className="serif h2">{t('profile.download')}</h2>
             <p className="muted small">{t('profile.downloadAbout')}</p>
-            <PinInput label={t('profile.currentPin')} value={downloadPin} onChange={setDownloadPin} />
-            <button className="btn primary top-gap" onClick={() => void download()} disabled={busy === 'download' || !/^\d{4,6}$/.test(downloadPin)}>
+            {me.phone ? (
+              <PinInput label={t('profile.currentPin')} value={downloadPin} onChange={setDownloadPin} />
+            ) : (
+              <p className="hint">{t('profile.reauthNote')}</p>
+            )}
+            <button
+              className="btn primary top-gap"
+              onClick={() => void download()}
+              disabled={busy === 'download' || (!!me.phone && !/^\d{4,6}$/.test(downloadPin))}
+            >
               {busy === 'download' ? t('common.saving') : t('profile.downloadGo')}
             </button>
           </div>
@@ -649,9 +680,11 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // M9: Google and email accounts have no PIN; the server asks for a recent sign-in instead.
+  const hasPin = !!s.profile?.phone
   const remove = async () => {
     setError('')
-    if (!/^\d{4,6}$/.test(pin)) return setError(t('err.pinEnter'))
+    if (hasPin && !/^\d{4,6}$/.test(pin)) return setError(t('err.pinEnter'))
     setBusy(true)
     try {
       await api('account/delete', { pin }, await s.accessToken())
@@ -668,7 +701,7 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
       <div className="sheet-body form">
         <h2 className="serif h2">{t('delete.title')}</h2>
         <p className="muted">{t('delete.body')}</p>
-        <PinInput label={t('delete.pin')} value={pin} onChange={setPin} autoFocus />
+        {hasPin ? <PinInput label={t('delete.pin')} value={pin} onChange={setPin} autoFocus /> : <p className="hint">{t('profile.reauthNote')}</p>}
         {error && <p className="error">{error}</p>}
         <button className="btn ghost danger" disabled={busy} onClick={() => void remove()}>
           {busy ? t('common.saving') : t('delete.confirm')}

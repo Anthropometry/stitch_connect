@@ -38,6 +38,7 @@ export type IconName =
   | 'more'
   | 'bell'
   | 'image'
+  | 'mail'
 
 const PATHS: Record<IconName, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />,
@@ -108,6 +109,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="3.5" y="5" width="17" height="14" rx="2" />
       <circle cx="9" cy="10" r="1.8" />
       <path d="M4 17l5-5 4 4 2.5-2.5L20 17" />
+    </>
+  ),
+  // Not from the prototype: "Continue with email" (M9).
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="M4 7l8 6 8-6" />
     </>
   ),
   mic: (

@@ -43,6 +43,16 @@ export async function api<T>(path: string, body?: unknown, accessToken?: string)
 const CODES: Record<string, MessageKey> = {
   human: 'err.human',
   human_load: 'err.humanLoad',
+  // M9: Google and email sign-in.
+  code: 'err.code',
+  code_rate: 'err.codeRate',
+  email: 'err.email',
+  identity: 'err.identity',
+  google: 'err.google',
+  reauth: 'err.reauth',
+  no_pin: 'err.noPin',
+  phone_signup_closed: 'err.phoneSignupClosed',
+  suspended_identity: 'err.suspendedIdentity',
   rate: 'err.rate',
   phone: 'err.phoneEnter',
   not_configured: 'err.notConfigured',

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Redirect, Route, Switch, useSearch } from 'wouter'
+import { Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
 import { I18nProvider } from './i18n/I18nProvider'
 import { homePath, SessionProvider, useSession } from './lib/session'
 import { MessagesSplit, WithTabs } from './features/app/AppFrame'
@@ -8,6 +8,7 @@ import { Tailors } from './features/tailors/Tailors'
 import { Inbox, ThreadPage } from './features/chat/Chat'
 import { OwnWorkshop, TailorWorkshopPage } from './features/workshop/WorkshopPages'
 import { Auth } from './features/auth/Auth'
+import { AuthCallback, FinishAccount } from './features/auth/Finish'
 import { ProfilePage, useProfileLanguage } from './features/profile/ProfilePage'
 import { Splash, SPLASH_MS } from './features/welcome/Splash'
 import { Welcome } from './features/welcome/Welcome'
@@ -76,6 +77,7 @@ function Home() {
 
 function Screens() {
   const session = useSession()
+  const [path] = useLocation()
   const [splash, setSplash] = useState(true)
   useProfileLanguage()
   useEffect(() => {
@@ -84,9 +86,13 @@ function Screens() {
   }, [])
 
   if (splash || session.status === 'loading') return <Splash />
+  // M9: signed in with Google or an email code but no account yet: only "Finish your account".
+  if (session.status === 'finish' && path !== '/finish' && path !== '/auth/callback') return <Redirect to="/finish" replace />
   return (
     <Switch>
       <Route path="/" component={Start} />
+      <Route path="/auth/callback" component={AuthCallback} />
+      <Route path="/finish">{session.status === 'finish' ? <FinishAccount /> : <Redirect to="/home" replace />}</Route>
       <Route path="/home" component={Home} />
       <Route path="/join">
         <SignedOutOnly>

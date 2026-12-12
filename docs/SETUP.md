@@ -234,7 +234,20 @@ After the M6 database change is pushed ("approve db push") and the app is deploy
 - Local test of the files route: `npx.cmd wrangler r2 object put sc-models/anthro/r4/<file> --file ../Model/<file> --local` for the four files, then `npm.cmd run preview:worker`.
 - A new model version: new folder (for example `anthro/r5/`), new `MANIFEST_SHA256` in `app/src/features/camera/bodymFiles.ts`, and the code copied again from the model project.
 
-## 13. Later milestones
+## 13. M9: sign in with Google or an email code
+
+Do these in order. The code is ready on branch `m9-signin`; nothing goes live before the migration push.
+
+1. **Google Cloud**: create an OAuth client (type *Web application*). Authorised redirect URI: `https://ntrcppaqtisomiwteycd.supabase.co/auth/v1/callback`. Consent screen: app name Stitch Connect, scopes `email` and `profile` only.
+2. **Supabase → Authentication → Sign In / Providers → Google**: turn on, paste the client ID and secret. Keep the secret out of Git.
+3. **Supabase → Authentication → URL Configuration**: Site URL = the live app address. Redirect URLs: the live address + `/auth/callback`, and `http://localhost:5173/auth/callback` for testing.
+4. **Email codes (D1)**: Supabase → Authentication → Emails → SMTP settings: custom SMTP with a Gmail address and a Gmail *app password* (Google account → Security → 2-Step Verification → App passwords). Host `smtp.gmail.com`, port 465.
+5. **Email template** "Magic link": make it show the code, e.g. `Your Stitch Connect code is {{ .Token }}. It expires in 10 minutes.` Set the email OTP length to 6 and expiry to 600 seconds.
+6. **Bot check**: Authentication → Attack Protection → CAPTCHA: Turnstile, paste the Turnstile *secret* key (same widget as the app).
+7. **Suspended accounts**: after the migration push, Authentication → Hooks → *Customize Access Token*: turn on, choose `public.custom_access_token_hook`.
+8. **Migration**: type "approve db push"; then from `app/`: `npx.cmd supabase db push --remote --yes` (applies `20261215000000_m9_identity_signin.sql`).
+
+## 14. Later milestones
 
 | When | What |
 |---|---|
