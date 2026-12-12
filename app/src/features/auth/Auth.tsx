@@ -118,10 +118,11 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
   const { t, lang } = useI18n()
   const [, navigate] = useLocation()
   const session = useSession()
-  const human = useTurnstile()
   const phoneCheck = usePhoneCheck()
   const [mode, setMode] = useState(initialMode)
   const [step, setStep] = useState<Step>('role')
+  // The bot check names its form: sign-in, open sign-up (PIN step while the WhatsApp check is off), or a code.
+  const human = useTurnstile(step === 'signin' ? 'login' : step === 'pin' ? 'signup' : 'verify')
   const [role, setRole] = useState<Role>('client')
   const [name, setName] = useState('')
   const [studio, setStudio] = useState('')

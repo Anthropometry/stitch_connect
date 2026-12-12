@@ -403,8 +403,11 @@ describe('clients list and push target', () => {
     expect((await db.query(`select * from public.order_push_target('${o}')`)).rows).toHaveLength(0)
     await as(T, `select public.set_order_status($1, 'ready')`, [o])
     expect((await db.query(`select * from public.order_push_target('${o}')`)).rows).toEqual([
-      { recipient: C, conversation_id: conv, workshop: 'Atelier Éclat', status: 'ready', what: 'Kaba', ui_language: 'en' },
+      { recipient: C, conversation_id: conv, workshop: 'Atelier Éclat', status: 'ready', what: 'Kaba', ui_language: 'en', preview: true },
     ])
+    // Lock-screen text off: the Worker then sends no status or garment (security review, finding 8).
+    await db.query(`update public.profiles set notify_preview = false where id = $1`, [C])
+    expect((await db.query<{ preview: boolean }>(`select preview from public.order_push_target('${o}')`)).rows[0].preview).toBe(false)
   })
 
   it('nudge dismissal belongs to the tailor’s side only', async () => {

@@ -68,7 +68,7 @@ const svc = async <R = Record<string, unknown>>(sql: string, params: unknown[] =
 const allowed = async (user: string, m: string, view = 'front') =>
   (await svc<{ ok: boolean }>('select public.research_photo_allowed($1, $2, $3) as ok', [user, m, view]))[0].ok
 const addPhoto = (user: string, m: string, view = 'front') =>
-  svc('select public.add_research_photo($1, $2, $3, $4, 1000, 1)', [user, m, view, `research/${m}/${view}.jpg`])
+  svc('select public.add_research_photo($1, $2, $3, $4, 1000, 1)', [user, m, view, `research/${m}/${view}-0123456789abcdef.jpg`])
 
 beforeEach(async () => {
   db = await createDb()
@@ -196,7 +196,7 @@ describe('camera sets', () => {
     expect(await svc('select * from public.research_photos_to_delete(10)')).toEqual([])
     await seed(db, `delete from auth.users where id = '${C}'`)
     const gone = await svc<{ id: string; key: string }>('select * from public.research_photos_to_delete(10)')
-    expect(gone.map((g) => g.key).sort()).toEqual([`research/${m}/front.jpg`, `research/${m}/side.jpg`])
+    expect(gone.map((g) => g.key).sort()).toEqual([`research/${m}/front-0123456789abcdef.jpg`, `research/${m}/side-0123456789abcdef.jpg`])
     await svc('select public.forget_research_photos($1)', [gone.map((g) => g.id)])
     expect(await svc('select * from public.research_photos')).toEqual([])
 
@@ -204,6 +204,6 @@ describe('camera sets', () => {
     const wm = await save(T, { walkIn: w, keep: '0.1' })
     await addPhoto(T, wm, 'back')
     await seed(db, `delete from public.walk_in_clients where id = '${w}'`)
-    expect((await svc<{ key: string }>('select * from public.research_photos_to_delete(10)')).map((g) => g.key)).toEqual([`research/${wm}/back.jpg`])
+    expect((await svc<{ key: string }>('select * from public.research_photos_to_delete(10)')).map((g) => g.key)).toEqual([`research/${wm}/back-0123456789abcdef.jpg`])
   })
 })

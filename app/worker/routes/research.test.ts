@@ -118,8 +118,26 @@ describe('POST /api/research-photos', () => {
 
   it('stores each view once under a key with no name in it', async () => {
     for (const view of ['front', 'side', 'back']) expect((await post(JPEG, `m=${SET}&view=${view}&faces=0`)).status).toBe(201)
-    expect([...research.bucket.objects.keys()].sort()).toEqual([`research/${SET}/back.jpg`, `research/${SET}/front.jpg`, `research/${SET}/side.jpg`])
+    const keys = [...research.bucket.objects.keys()].sort()
+    expect(keys).toHaveLength(3)
+    keys.forEach((k, i) => expect(k).toMatch(new RegExp(`^research/${SET}/${['back', 'front', 'side'][i]}-[0-9a-f]{16}\\.jpg$`)))
     expect(research.store.rows.map((r) => r.view).sort()).toEqual(['back', 'front', 'side'])
+  })
+
+  it('a refused second upload of the same view leaves the accepted photo in place', async () => {
+    expect((await post(JPEG)).status).toBe(201)
+    const kept = [...research.bucket.objects.keys()]
+    // Both passed the first check; the database refuses the second when it writes its row.
+    const add = research.store.add.bind(research.store)
+    research.store.add = async (p) => {
+      if (research.store.rows.some((r) => r.setId === p.setId && r.view === p.view)) throw new Error('not allowed')
+      return add(p)
+    }
+    research.store.allowed = async () => true
+    expect((await post(JPEG)).status).toBe(403)
+    expect([...research.bucket.objects.keys()]).toEqual(kept)
+    expect(research.store.rows).toHaveLength(1)
+    expect(research.store.rows[0].key).toBe(kept[0])
   })
 })
 
@@ -130,7 +148,8 @@ describe('daily clean-up', () => {
     expect(await cleanResearch(research)).toBe(0)
     research.store.rows[0].gone = true
     expect(await cleanResearch(research)).toBe(1)
-    expect([...research.bucket.objects.keys()]).toEqual([`research/${SET}/side.jpg`])
+    expect([...research.bucket.objects.keys()]).toEqual([research.store.rows[0].key])
+    expect(research.store.rows[0].view).toBe('side')
     expect(research.store.rows).toHaveLength(1)
     expect(await cleanResearch({ ...research, bucket: null })).toBe(0)
   })

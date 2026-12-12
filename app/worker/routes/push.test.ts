@@ -278,6 +278,7 @@ describe('order status (M4b, P13)', () => {
     status: 'ready',
     what: 'Kaba',
     lang: 'en',
+    preview: true,
     ...over,
   })
   const update = (status: string, old: string) => ({ type: 'UPDATE', table: 'orders', record: { id: ORDER, status }, old_record: { id: ORDER, status: old } })
@@ -309,5 +310,10 @@ describe('order status (M4b, P13)', () => {
       tag: `order-${ORDER}`,
     })
     expect(noticeForOrder(order({ conversationId: null })).url).toBe('/messages')
+  })
+
+  it('lock-screen text off: no status and no garment, only "Order update" (security review, finding 8)', () => {
+    expect(noticeForOrder(order({ preview: false }))).toMatchObject({ title: 'Atelier Éclat', body: 'Order update' })
+    expect(noticeForOrder(order({ preview: false, lang: 'fr' })).body).toBe('Mise à jour de commande')
   })
 })

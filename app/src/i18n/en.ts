@@ -456,6 +456,7 @@ export const en = {
   'push.order.ready': 'Your order is ready for pickup',
   'push.order.delivered': 'Your order has been delivered',
   'push.order.cancelled': 'Your order has been cancelled',
+  'push.order.update': 'Order update',
   'profile.notifications': 'Notifications',
   'profile.notificationsHint': 'On this phone: a notification when someone writes to you.',
   'profile.notifyPreview': 'Hide message text',

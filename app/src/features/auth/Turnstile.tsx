@@ -46,7 +46,10 @@ type CheckState = 'loading' | 'ready' | 'off' | 'failed'
  * a tap on "Sign in" while the invisible check was still running sent no token and was refused with
  * "complete the security check", with no box on screen to tick.
  */
-export function useTurnstile() {
+/** Which form a token is for; the Worker refuses a token made for another form (security review, finding 6). */
+export type HumanAction = 'login' | 'signup' | 'verify'
+
+export function useTurnstile(action: HumanAction) {
   const { t, lang } = useI18n()
   // The spot for the check is tracked as state, so the check is created whenever that spot
   // appears on screen (e.g. on "Welcome back" after the role step), not only on first render.
@@ -88,6 +91,7 @@ export function useTurnstile() {
         state.current = 'ready'
         widget.current = ts.render(box, {
           sitekey: cfg.turnstileSiteKey,
+          action,
           appearance: 'interaction-only',
           language: lang,
           'refresh-expired': 'auto',
@@ -112,7 +116,7 @@ export function useTurnstile() {
       latest.current = ''
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [box, lang])
+  }, [box, lang, action])
 
   const reset = () => {
     got('')
