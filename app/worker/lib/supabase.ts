@@ -37,7 +37,7 @@ export function supabaseStore(db: SupabaseClient): Store {
       const row = ok(
         await db
           .from('verification_challenges')
-          .insert({ phone: c.phone, purpose: c.purpose, code_hash: c.codeHash, ip_hash: c.ipHash, expires_at: c.expiresAt })
+          .insert({ phone: c.phone, purpose: c.purpose, code_hash: c.codeHash, ip_hash: c.ipHash, expires_at: c.expiresAt, requested_by: c.requestedBy ?? null })
           .select('id')
           .single(),
         'createChallenge',
@@ -93,6 +93,9 @@ export function supabaseStore(db: SupabaseClient): Store {
         failures: number
         locked_until: string | null
       }) ?? null
+    },
+    async schemaVersion() {
+      return (ok(await db.rpc('schema_version'), 'schemaVersion') as string | null) ?? null
     },
     async guardFail(key, lockAfter, baseMinutes, nowIso) {
       ok(await db.rpc('login_guard_fail', { p_key: key, p_lock_after: lockAfter, p_base_minutes: baseMinutes, p_now: nowIso }), 'guardFail')

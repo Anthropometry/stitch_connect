@@ -23,6 +23,20 @@ export interface CameraSave {
   keepPhotos: string | null
 }
 
+/** Version of the kept-photos agreement text. Change it whenever cam.keep or cam.keepStatement changes. */
+export const KEEP_PHOTOS_VERSION = 'photos-1'
+
+/**
+ * Withdraw the agreement to keep photos (security review, finding 2). With no ids: the signed-in
+ * person's own photos, also those their tailor took. With walk-in ids: a tailor, for their walk-in client.
+ * Returns how many photos were removed.
+ */
+export async function withdrawKeptPhotos(walkIns?: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('withdraw_kept_photos', walkIns ? { p_walk_ins: walkIns } : {})
+  if (error) throw new ApiError('server_error')
+  return (data as number) ?? 0
+}
+
 export async function saveCameraSet(s: CameraSave): Promise<string> {
   const { data, error } = await supabase.rpc('save_camera_measurement', {
     p_client: s.client?.kind === 'app' ? s.client.id : null,

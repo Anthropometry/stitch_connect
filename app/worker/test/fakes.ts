@@ -10,7 +10,7 @@ export class MemoryStore implements Store {
   revoked = 0
   constructor(private clock: () => Date) {}
 
-  async createChallenge(c: { phone: string; purpose: Challenge['purpose']; codeHash: string; ipHash: string; expiresAt: string }) {
+  async createChallenge(c: { phone: string; purpose: Challenge['purpose']; codeHash: string; ipHash: string; expiresAt: string; requestedBy?: string | null }) {
     const id = crypto.randomUUID()
     this.challenges.push({
       id,
@@ -22,6 +22,7 @@ export class MemoryStore implements Store {
       expires_at: c.expiresAt,
       confirmed_at: null,
       used_at: null,
+      requested_by: c.requestedBy ?? null,
     })
     return id
   }
@@ -53,6 +54,10 @@ export class MemoryStore implements Store {
   }
   async deleteOldChallenges(beforeIso: string) {
     this.challenges = this.challenges.filter((c) => c.expires_at >= beforeIso)
+  }
+  schema: string | null = null
+  async schemaVersion() {
+    return this.schema
   }
   async guardGet(key: string) {
     return this.guard.get(key) ?? null

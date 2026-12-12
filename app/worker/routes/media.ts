@@ -21,6 +21,7 @@ import {
   sniffImage,
   UPLOADS_PER_HOUR,
 } from '../lib/media'
+import { stripImageMeta } from '../lib/stripMeta'
 import { signedInUser } from './auth'
 
 export interface Media {
@@ -50,17 +51,21 @@ export async function upload(deps: Deps, media: Media, request: Request, url?: U
   // The declared type is ignored: only the file's own first bytes count.
   const mime = isPrivate ? sniffFile(body) : sniffImage(body)
   if (!mime) return json(415, { error: isPrivate ? 'bad_file' : 'not_an_image' })
+  // Pictures are stored without location or camera details, public and chat ones alike (finding 4).
+  const isImage = mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp'
+  const clean = isImage ? stripImageMeta(body, mime) : body
+  if (!clean) return json(415, { error: isPrivate ? 'bad_file' : 'not_an_image' })
 
   const since = new Date(deps.now().getTime() - 3_600_000).toISOString()
   const use = await media.files.usage(me.userId, since)
   if (use.recent >= UPLOADS_PER_HOUR) return json(429, { error: 'rate_limited' })
-  if (use.bytes + body.byteLength > QUOTA_BYTES) return json(413, { error: 'quota' })
+  if (use.bytes + clean.byteLength > QUOTA_BYTES) return json(413, { error: 'quota' })
 
   const key = newKey(mime)
   const bucket = isPrivate ? media.privateBucket! : media.bucket
-  await bucket.put(key, body, { httpMetadata: { contentType: mime } })
+  await bucket.put(key, clean, { httpMetadata: { contentType: mime } })
   try {
-    const id = await media.files.insert({ key, ownerId: me.userId, mime, size: body.byteLength, bucket: isPrivate ? 'sc-private' : 'sc-public' })
+    const id = await media.files.insert({ key, ownerId: me.userId, mime, size: clean.byteLength, bucket: isPrivate ? 'sc-private' : 'sc-public' })
     // A private key is never needed by the app (files are fetched by message id).
     return json(200, isPrivate ? { id, mime } : { id, key })
   } catch (e) {
@@ -99,7 +104,10 @@ export async function privateFile(deps: Deps, media: Media, request: Request, ur
   })
 }
 
-/** GET /media/<key>: a public catalogue image, served with a long cache life. */
+/**
+ * GET /media/<key>: a public catalogue image. Cached for an hour only (was a year): a removed piece's
+ * photo is deleted by the hourly clean-up, so it stops being served within about two hours (finding 4).
+ */
 export async function serve(bucket: Bucket, path: string, request: Request): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
@@ -112,7 +120,7 @@ export async function serve(bucket: Bucket, path: string, request: Request): Pro
     // The type comes from the checked extension, never from stored metadata.
     'content-type': MIME_BY_EXT[key.split('.')[1]],
     'content-length': String(obj.size),
-    'cache-control': 'public, max-age=31536000, immutable',
+    'cache-control': 'public, max-age=3600',
     'content-disposition': 'inline',
     etag: obj.httpEtag,
   }

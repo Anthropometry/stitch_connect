@@ -15,6 +15,8 @@ export interface Challenge {
   expires_at: string
   confirmed_at: string | null
   used_at: string | null
+  /** For a number change: the account that asked for it (security review, finding 6). */
+  requested_by?: string | null
 }
 
 export interface ProfileRow {
@@ -30,7 +32,9 @@ export interface ProfileRow {
 }
 
 export interface Store {
-  createChallenge(c: { phone: string; purpose: Purpose; codeHash: string; ipHash: string; expiresAt: string }): Promise<string>
+  /** The latest database migration applied, or null when it cannot be read. */
+  schemaVersion(): Promise<string | null>
+  createChallenge(c: { phone: string; purpose: Purpose; codeHash: string; ipHash: string; expiresAt: string; requestedBy?: string | null }): Promise<string>
   /** Challenges created since `sinceIso` for this phone or this IP hash. */
   recentChallenges(by: { phone?: string; ipHash?: string }, sinceIso: string): Promise<{ created_at: string }[]>
   getChallenge(id: string): Promise<Challenge | null>

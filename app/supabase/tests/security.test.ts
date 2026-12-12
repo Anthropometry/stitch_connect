@@ -87,3 +87,49 @@ describe('research photo file names (unique per upload)', () => {
     expect(await ok(`research/${SET}/front-0123456789abcdef.png`)).toBe(false)
   })
 })
+
+describe('suspension blocks every way in, and keeps the data (finding 3)', () => {
+  const S = '00000000-0000-4000-8000-0000000000d1'
+  const O = '00000000-0000-4000-8000-0000000000d2'
+  beforeEach(async () => {
+    await db.exec(
+      `insert into auth.users (id) values ('${S}'), ('${O}');
+       insert into public.profiles (id, phone, name, is_client, gender_set) values
+         ('${S}', '+237600000071', 'Suspended', true, 'female'), ('${O}', '+237600000072', 'Other', true, 'male');
+       insert into public.consents (profile_id, kind, version) values ('${S}', 'terms_privacy', '0.1'), ('${O}', 'terms_privacy', '0.1')`,
+    )
+  })
+  const suspend = (on: boolean) =>
+    db.query(`update public.profiles set suspended_at = ${on ? 'now()' : 'null'} where id = $1`, [S])
+  const ownConsents = (who: string) => runAs(db, who, `select * from public.consents`).then((r) => r.rows.length)
+
+  it('every table with row rules has the active-account rule', async () => {
+    const { rows } = await db.query<{ tablename: string }>(
+      `select t.tablename from pg_tables t where t.schemaname = 'public' and t.rowsecurity
+         and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename
+                         and p.policyname = 'active_account_only' and p.permissive = 'RESTRICTIVE')`,
+    )
+    expect(rows).toEqual([])
+  })
+
+  it('DENY: a suspended person reads nothing, even their own rows; others are not affected', async () => {
+    expect(await ownConsents(S)).toBe(1)
+    await suspend(true)
+    expect(await ownConsents(S)).toBe(0)
+    expect(await ownConsents(O)).toBe(1)
+  })
+
+  it('DENY: the before-request check refuses a suspended person', async () => {
+    await suspend(true)
+    await expect(runAs(db, S, `select public.check_request()`)).rejects.toThrow(/account suspended/)
+    await runAs(db, O, `select public.check_request()`)
+    await runAs(db, 'anon', `select public.check_request()`)
+  })
+
+  it('lifting the suspension gives everything back: nothing was deleted', async () => {
+    await suspend(true)
+    await suspend(false)
+    expect(await ownConsents(S)).toBe(1)
+    await runAs(db, S, `select public.check_request()`)
+  })
+})

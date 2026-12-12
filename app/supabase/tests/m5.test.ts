@@ -206,4 +206,33 @@ describe('camera sets', () => {
     await seed(db, `delete from public.walk_in_clients where id = '${w}'`)
     expect((await svc<{ key: string }>('select * from public.research_photos_to_delete(10)')).map((g) => g.key)).toEqual([`research/${wm}/back-0123456789abcdef.jpg`])
   })
+
+  it('withdrawing: the person removes their own kept photos, also ones their tailor took (security review, finding 2)', async () => {
+    const own = await save(C, { keep: 'photos-1' })
+    await addPhoto(C, own, 'front')
+    const byTailor = await save(T, { client: C, keep: 'photos-1' })
+    await addPhoto(T, byTailor, 'side')
+    const others = await save(C2, { keep: 'photos-1' })
+    await addPhoto(C2, others, 'front')
+    expect((await one<{ n: number }>(C, 'select public.withdraw_kept_photos() as n')).n).toBe(2)
+    const gone = await svc<{ key: string }>('select * from public.research_photos_to_delete(10)')
+    expect(gone.map((g) => g.key).sort()).toEqual([`research/${byTailor}/side-0123456789abcdef.jpg`, `research/${own}/front-0123456789abcdef.jpg`].sort())
+    // No more photos can be added to those sets; the other person's are untouched.
+    expect(await allowed(C, own, 'side')).toBe(false)
+    expect(await allowed(T, byTailor, 'back')).toBe(false)
+    expect(await allowed(C2, others, 'side')).toBe(true)
+  })
+
+  it('withdrawing for a walk-in: only the tailor of that walk-in (DENY others)', async () => {
+    const w = await walkIn()
+    const wm = await save(T, { walkIn: w, keep: 'photos-1' })
+    await addPhoto(T, wm, 'front')
+    await expect(as(T2, 'select public.withdraw_kept_photos($1)', [[w]])).rejects.toThrow(/not your client/)
+    await expect(as(C, 'select public.withdraw_kept_photos($1)', [[w]])).rejects.toThrow(/not your client/)
+    await expect(as('anon', 'select public.withdraw_kept_photos()')).rejects.toThrow(/permission denied/)
+    expect(await svc('select * from public.research_photos_to_delete(10)')).toEqual([])
+    expect((await one<{ n: number }>(T, 'select public.withdraw_kept_photos($1) as n', [[w]])).n).toBe(1)
+    expect(await svc('select * from public.research_photos_to_delete(10)')).toHaveLength(1)
+    expect(await allowed(T, wm, 'side')).toBe(false)
+  })
 })

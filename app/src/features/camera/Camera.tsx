@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { en, type MessageKey } from '../../i18n/en'
-import { errorText, publicConfig } from '../../lib/api'
-import { saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
+import { errorText } from '../../lib/api'
+import { KEEP_PHOTOS_VERSION, saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
 import { clearDraft, draftOwner, readDraft, saveDraft } from '../../lib/cameraDraft'
 import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Values } from '../../lib/measureCatalogue'
 import { useSession } from '../../lib/session'
@@ -551,13 +551,26 @@ function Intro({
             <span className="switch-pill" />
           </button>
         )}
-        <label className="check">
-          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-          <span>
-            {t('cam.keep')}
-            {name && <small> {t('cam.keepTailor')}</small>}
-          </span>
-        </label>
+        {name ? (
+          // Measuring someone else: the tailor reads the agreement aloud and records the person's own answer
+          // (security review, finding 2; owner decision 2026-12-12).
+          <div className="consent-box">
+            <p className="kicker">{fmt(t('cam.keepReadKicker'), { name })}</p>
+            <p>{t('cam.keepStatement')}</p>
+            <label className="check">
+              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+              <span>{fmt(t('cam.keepAgreed'), { name })}</span>
+            </label>
+            <p className="muted small">{t('cam.keepNoNeed')}</p>
+          </div>
+        ) : (
+          <label className="check">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            <span>
+              {t('cam.keep')} <small>{t('cam.keepWithdraw')}</small>
+            </span>
+          </label>
+        )}
         {error && <p className="error">{error}</p>}
       </div>
       <div className="foot">
@@ -1319,11 +1332,8 @@ function Results({
     if (Object.keys(values).length === 0) return toast(t('meas.needOne'))
     setBusy('saving')
     try {
-      const keepVersion = intro.keep
-        ? await publicConfig()
-            .then((c) => c.termsVersion)
-            .catch(() => '0.1')
-        : null
+      // The version of the agreement text the person agreed to (cam.keepStatement / cam.keep).
+      const keepVersion = intro.keep ? KEEP_PHOTOS_VERSION : null
       const tiltOf = (v: ViewId) => shots[v]?.tilt ?? null
       const id = await saveCameraSet({
         client: client ? { kind: client.kind, id: client.id } : null,
