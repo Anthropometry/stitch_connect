@@ -891,6 +891,8 @@ export const fr: Messages = {
   'cam.resultsOf': 'Mesures de {name}',
   'cam.estimateNote': 'Estimation à partir des photos : à confirmer à l’essayage.',
   'cam.retakeAdvised': 'Il est conseillé de reprendre ces photos :',
+  'cam.checkThese': 'À vérifier avant d’utiliser ces tailles :',
+  'cam.aboutTool': 'Quelle est la précision de cet outil ?',
   'cam.checkSelf': 'Vérifiez-les et corrigez ce qui semble faux.',
   'cam.checkTailor': 'Comparez-les à votre mètre et corrigez ce qui semble faux.',
   'cam.notAvailable': 'Non disponible, mesurez à la main',
