@@ -32,7 +32,9 @@ export function authError(e: { message?: string; status?: number; code?: string 
 export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: location.origin + CALLBACK_PATH, scopes: 'openid email profile' },
+    // select_account: Google shows its account chooser every time, so after signing out someone else can
+    // sign in on the same device instead of being put straight back into the last Google account.
+    options: { redirectTo: location.origin + CALLBACK_PATH, scopes: 'openid email profile', queryParams: { prompt: 'select_account' } },
   })
   if (error) throw new ApiError('google')
 }
