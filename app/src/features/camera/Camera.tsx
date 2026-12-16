@@ -8,7 +8,7 @@ import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { en, type MessageKey } from '../../i18n/en'
 import { errorText } from '../../lib/api'
-import { KEEP_PHOTOS_VERSION, saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
+import { type Attempt, KEEP_PHOTOS_VERSION, logAttempt, saveCameraSet, uploadResearchPhoto } from '../../lib/camera'
 import { clearDraft, draftOwner, readDraft, saveDraft } from '../../lib/cameraDraft'
 import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Values } from '../../lib/measureCatalogue'
 import { useSession } from '../../lib/session'
@@ -175,7 +175,10 @@ function useModelText() {
 export function CameraPage({ client }: { client?: MeasureTarget }) {
   const { t } = useI18n()
   const [, navigate] = useLocation()
-  const me = useSession().profile!
+  const session = useSession()
+  const me = session.profile!
+  const tell = (outcome: Attempt, reason: string | null = null, engine?: string) => logAttempt(outcome, reason, session.accessToken(), engine)
+  const reasonCode = (reasons: string[]) => (reasons[0] ? (refusalText(reasons[0]).text?.key ?? 'other') : null)
   const set: SetKind = client ? client.set : me.gender_set === 'male' ? 'men' : 'women'
   const home = client ? `/clients/${client.kind}/${client.id}` : '/measurements'
   const byHand = client ? `${home}/sets/new` : '/measurements/new'
@@ -233,10 +236,14 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
       const [f, sd] = await Promise.all([toJpeg(front.canvas), toJpeg(side.canvas)])
       setPhase('measure')
       const r = await b.measure(f, sd, personFor(set, a))
-      if (!r.ok) return back(r.reasons, bodymViews(r.reasons))
+      if (!r.ok) {
+        tell('refused', reasonCode(r.reasons))
+        return back(r.reasons, bodymViews(r.reasons))
+      }
       accept(r.doc)
     } catch (e) {
       stopBodym()
+      tell('failed', e instanceof BodymFailed ? e.kind : 'run')
       setCannot(e instanceof BodymFailed ? e.kind : 'run')
       setStep('cannot')
     }
@@ -245,13 +252,18 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
   const accept = (raw: unknown) => {
     const read = readOutput(JSON.parse(JSON.stringify(raw)))
     if (!read.ok) {
+      tell('failed', 'result')
       toast(t('cam.err.result'))
       setStep('intro')
       return
     }
     const state = stateOf(read.out)
     // Back to the failing photos with every reason (spec §1.6).
-    if (state === 'refused') return back(read.out.retake.reasons, bodymViews(read.out.retake.reasons))
+    if (state === 'refused') {
+      tell('refused', reasonCode(read.out.retake.reasons), read.out.model_version)
+      return back(read.out.retake.reasons, bodymViews(read.out.retake.reasons))
+    }
+    tell(state === 'retake' ? 'retake' : 'measured', null, read.out.model_version)
     setRefused([])
     setOut(read.out)
     setStep('results')
@@ -1051,6 +1063,7 @@ function GalleryPick({
   onManual: () => void
 }) {
   const { t } = useI18n()
+  const session = useSession()
   const order = useMemo(() => UPLOAD_ORDER.filter((v) => views.includes(v)), [views])
   const [idx, setIdx] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -1080,16 +1093,25 @@ function GalleryPick({
     setProblem('')
     setBusy(true)
     let canvas: HTMLCanvasElement | null = null
+    // What the monitor records if this photo is refused (M10): a short code, never the photo.
+    let fail: [Attempt, string] = ['failed', 'load']
     try {
+      fail = ['refused', 'notImage']
       canvas = await canvasOf(file).catch(() => {
         throw new Error(t('err.notImage'))
       })
+      fail = ['failed', 'load']
       const tools = await loadTools().catch((e: Error) => {
+        if (e.name === 'IntegrityError') fail = ['failed', 'files']
         throw new Error(t(e.name === 'IntegrityError' ? 'cam.err.files' : 'cam.err.load'))
       })
+      fail = ['failed', 'pose']
       const { pts, people } = await poseOf(tools, canvas)
       const issue = judge(view, pts, people, true)
-      if (issue) throw new Error(t(`pick.issue.${issue}` as MessageKey))
+      if (issue) {
+        fail = ['refused', `pick.${issue}`]
+        throw new Error(t(`pick.issue.${issue}` as MessageKey))
+      }
       const small = document.createElement('canvas')
       small.width = 36
       small.height = 64
@@ -1098,7 +1120,10 @@ function GalleryPick({
       const luma = meanLuma(sctx.getImageData(0, 0, small.width, small.height).data)
       const shot: Taken = { view, pts: pts as Pt[], mask: null, w: canvas.width, h: canvas.height, canvas, tilt: null }
       const bad = lightProblem(luma)
-      if (bad) throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
+      if (bad) {
+        fail = ['refused', `cam.${reasonOf(shot, bad)}`]
+        throw new Error(t(`cam.reject.${reasonOf(shot, bad)}` as MessageKey))
+      }
       setOld(Date.now() - file.lastModified > OLD_DAYS * DAY_MS)
       taken.current = [...taken.current.filter((s) => s.view !== view), shot]
       const thumb = thumbOf(canvas, shot.pts)
@@ -1114,6 +1139,7 @@ function GalleryPick({
         onDone(taken.current)
       }
     } catch (e) {
+      logAttempt(fail[0], fail[1], session.accessToken())
       setProblem((e as Error).message || t('cam.err.load'))
     } finally {
       if (canvas) clear(canvas)

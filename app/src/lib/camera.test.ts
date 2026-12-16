@@ -14,7 +14,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { saveCameraSet, uploadResearchPhoto } = await import('./camera')
+const { logAttempt, saveCameraSet, uploadResearchPhoto } = await import('./camera')
 
 const base = {
   client: null,
@@ -101,5 +101,34 @@ describe('uploadResearchPhoto', () => {
       }),
     )
     await expect(uploadResearchPhoto('s', 'front', photo, 't')).rejects.toEqual(new ApiError('network'))
+  })
+})
+
+describe('logAttempt (M10 measuring monitor)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+  it('sends the outcome and a short reason code, nothing else', async () => {
+    const fetch = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+    vi.stubGlobal('fetch', fetch)
+    logAttempt('refused', 'pick.feet', Promise.resolve('tok'))
+    await flush()
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/measure-event')
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok')
+    expect(JSON.parse(init.body as string)).toEqual({ outcome: 'refused', reason: 'pick.feet', engine: 'bodym-r4' })
+  })
+  it('replaces an unexpected reason with "other", and sends nothing when signed out', async () => {
+    const fetch = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+    vi.stubGlobal('fetch', fetch)
+    logAttempt('refused', 'front photo: two people', Promise.resolve('tok'))
+    logAttempt('measured', null, Promise.resolve(''))
+    await flush()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).reason).toBe('other')
+  })
+  it('never throws when the network fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('down'))))
+    expect(() => logAttempt('failed', 'memory', Promise.resolve('tok'))).not.toThrow()
+    await flush()
   })
 })
