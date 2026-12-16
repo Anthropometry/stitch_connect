@@ -270,10 +270,18 @@
 .sf .cam-reasons { margin: 0; padding: 0 0 0 18px; text-align: left; font-size: 14px; line-height: 1.45; }
 .sf .cam-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f3ead9; color: var(--ink); font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
 .sf .cam-note p { margin: 0; }
+.sf .cam-note-h { font-weight: 700; }
+.sf .cam-about { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.sf .cam-about summary { cursor: pointer; font-weight: 600; color: var(--ink); padding: 6px 0; }
+.sf .cam-about ul { margin-top: 6px; }
 .sf .cam-adult { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--teal2); }
 .sf .value-row .edited { color: var(--teal2); font-weight: 700; }
+.sf .cam-value { height: auto; min-height: 50px; padding-top: 8px; padding-bottom: 8px; }
+.sf .cam-value .cam-value-text { flex-direction: column; align-items: flex-start; gap: 2px; }
+.sf .cam-value .cam-value-name { display: inline; flex: none; font-size: 14.5px; }
+.sf .cam-value-tags { font-size: 12px; line-height: 1.35; }
+.sf .cam-value .def-mark { display: inline; }
 /* M8 Body M: retake advised (values less certain), download progress, measuring wait */
-.sf .values.unsure input { opacity: 0.7; }
 .sf .def-mark { font-weight: 700; }
 .sf progress { width: 100%; height: 10px; accent-color: var(--teal2); }
 .sf .center-msg { min-height: 60vh; align-items: center; justify-content: center; text-align: center; }

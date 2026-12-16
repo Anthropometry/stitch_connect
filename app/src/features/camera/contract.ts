@@ -52,7 +52,9 @@ export function readOutput(x: unknown): { ok: true; out: AnthroOutput } | { ok: 
     return { ok: false, error: 'shape' }
   if (!isObj(r) || typeof r.flag !== 'boolean' || !Array.isArray(r.reasons) || !r.reasons.every(isStr)) return { ok: false, error: 'shape' }
   for (const v of Object.values(x.measurements)) {
-    if (!isObj(v) || !(v.value_cm === null || typeof v.value_cm === 'number') || !isStr(v.quality) || !isStr(v.source)) return { ok: false, error: 'shape' }
+    // A measurement the model cannot give (quality not_available) has no value and no source (women's bust point rows).
+    const noValue = isObj(v) && v.value_cm === null && v.source === null
+    if (!isObj(v) || !(v.value_cm === null || typeof v.value_cm === 'number') || !isStr(v.quality) || !(isStr(v.source) || noValue)) return { ok: false, error: 'shape' }
     if (!(v.expected_error_cm === null || v.expected_error_cm === undefined || typeof v.expected_error_cm === 'number')) return { ok: false, error: 'shape' }
   }
   return { ok: true, out: x as unknown as AnthroOutput }

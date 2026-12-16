@@ -1256,6 +1256,9 @@ function BodymDownload({
   )
 }
 
+/** The tool's standing limits, the same on every result: folded under the values, never removed. */
+const STANDING: ReadonlySet<MessageKey> = new Set<MessageKey>(['bm.w.clothing', 'bm.w.notValidated', 'bm.w.ansur', 'bm.w.noReport'])
+
 function ReasonList({ reasons }: { reasons: string[] }) {
   const { t } = useI18n()
   const say = useModelText()
@@ -1313,6 +1316,10 @@ function Results({
   const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
   const [busy, setBusy] = useState<'' | 'saving' | 'photos'>('')
   const state = stateOf(out)
+  // Notes about this result go in one box above the values; the tool's standing limits fold away below them.
+  const notes = out.warnings.map((w) => ({ w, m: warningText(w, labels) }))
+  const checks = notes.filter((n) => !n.m || !STANDING.has(n.m.key))
+  const about = notes.filter((n) => n.m && STANDING.has(n.m.key))
 
   const cmOf = (code: string) => {
     const text = texts[code] ?? ''
@@ -1384,20 +1391,31 @@ function Results({
             ) : null
           })}
         </div>
-        {state === 'retake' && (
+        {(state === 'retake' || checks.length > 0) && (
           <div className="cam-note">
-            <p>{t('cam.retakeAdvised')}</p>
-            <ReasonList reasons={out.retake.reasons} />
-            <button className="btn ghost slim" onClick={() => onRetake()}>
-              {t('cam.measureAgain')}
-            </button>
+            {state === 'retake' && (
+              <>
+                <p className="cam-note-h">{t('cam.retakeAdvised')}</p>
+                <ReasonList reasons={out.retake.reasons} />
+              </>
+            )}
+            {checks.length > 0 && (
+              <>
+                <p className="cam-note-h">{t('cam.checkThese')}</p>
+                <ul className="cam-reasons">
+                  {checks.map((n) => (
+                    <li key={n.w}>{say(n.m, n.w)}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {state === 'retake' && (
+              <button className="btn ghost slim" onClick={() => onRetake()}>
+                {t('cam.measureAgain')}
+              </button>
+            )}
           </div>
         )}
-        {out.warnings.map((w) => (
-          <p key={w} className="cam-note">
-            {say(warningText(w, labels), w)}
-          </p>
-        ))}
         <p className="muted">{t(client ? 'cam.checkTailor' : 'cam.checkSelf')}</p>
         {GROUPS.map((g) => {
           const codes = codesFor(set).filter((c) => c.group === g && c.code in out.measurements)
@@ -1405,7 +1423,7 @@ function Results({
           return (
             <div key={g} className="value-group">
               <p className="kicker">{t(groupKey(g, set))}</p>
-              <div className={'values' + (state === 'retake' ? ' unsure' : '')}>
+              <div className="values">
                 {codes.map((c) => {
                   const m = out.measurements[c.code]
                   if (m.value_cm === null)
@@ -1417,24 +1435,27 @@ function Results({
                     )
                   const text = texts[c.code] ?? ''
                   return (
-                    <label key={c.code} className="value-row">
-                      <span>
-                        {t(`m.${c.code}` as MessageKey)}
-                        {text !== original[c.code] && <small className="edited"> · {t('cam.edited')}</small>}
-                        {m.expected_error_cm !== null && <small className="muted"> ± {show(m.expected_error_cm)}</small>}
-                        {(m.definition_match === 'differs' || m.definition_match === 'presumed') && (
-                          <small className="muted def-mark" title={t('bm.defMark')} aria-label={t('bm.defMark')}>
-                            {' '}
-                            ≈
-                          </small>
-                        )}
-                        {m.quality === 'rough' && <small className="muted"> · {t('bm.rough')}</small>}
-                        {[...new Set(m.flags.map((f) => (FLAG_KEYS[f] ? t(FLAG_KEYS[f]) : f)))].map((f) => (
-                            <small key={f} className="muted">
+                    <label key={c.code} className="value-row cam-value">
+                      <span className="cam-value-text">
+                        <span className="cam-value-name">
+                          {t(`m.${c.code}` as MessageKey)}
+                          {text !== original[c.code] && <small className="edited"> · {t('cam.edited')}</small>}
+                        </span>
+                        <small className="muted cam-value-tags">
+                          {[
+                            m.expected_error_cm !== null ? `± ${show(m.expected_error_cm)}` : null,
+                            m.quality === 'rough' ? t('bm.rough') : null,
+                            ...new Set(m.flags.filter((f) => !(m.quality === 'rough' && f === 'order_check_failed')).map((f) => (FLAG_KEYS[f] ? t(FLAG_KEYS[f]) : f))),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          {(m.definition_match === 'differs' || m.definition_match === 'presumed') && (
+                            <span className="def-mark" title={t('bm.defMark')} aria-label={t('bm.defMark')}>
                               {' '}
-                              · {f}
-                            </small>
-                          ))}
+                              ≈
+                            </span>
+                          )}
+                        </small>
                       </span>
                       <input value={text} inputMode="decimal" placeholder="–" onChange={(e) => setTexts((x) => ({ ...x, [c.code]: e.target.value.replace(/[^\d.,]/g, '') }))} />
                       <em>{u}</em>
@@ -1445,6 +1466,16 @@ function Results({
             </div>
           )
         })}
+        {about.length > 0 && (
+          <details className="cam-about">
+            <summary>{t('cam.aboutTool')}</summary>
+            <ul className="cam-reasons">
+              {about.map((n) => (
+                <li key={n.w}>{say(n.m, n.w)}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         <label className="field">
           <span>{t('cam.saveAs')}</span>
           <input value={label} maxLength={LABEL_MAX} onChange={(e) => setLabel(e.target.value)} />

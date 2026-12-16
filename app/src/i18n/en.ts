@@ -911,6 +911,8 @@ export const en = {
   'cam.resultsOf': '{name}’s measurements',
   'cam.estimateNote': 'Estimate from photos: confirm at the fitting.',
   'cam.retakeAdvised': 'Taking these photos again is advised:',
+  'cam.checkThese': 'Check before using these sizes:',
+  'cam.aboutTool': 'How accurate is this tool?',
   'cam.checkSelf': 'Check them and fix anything that looks off.',
   'cam.checkTailor': 'Check them against your tape and fix anything that looks off.',
   'cam.notAvailable': 'Not available, measure by hand',

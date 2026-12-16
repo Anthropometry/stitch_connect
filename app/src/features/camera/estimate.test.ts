@@ -160,6 +160,13 @@ describe('anthro-output/1 (T-BM-01, T-BM-03, T-BM-05)', () => {
     })
   })
 
+  it('accepts a measurement the model cannot give: no value and no source (women\'s bust point rows)', () => {
+    const base = run()
+    const out = { ...base, measurements: { ...base.measurements, bust_point_distance: { value_cm: null, source: null, quality: 'not_available', definition_match: null, expected_error_cm: null, error_basis: null, flags: [] } } }
+    expect(readOutput(out).ok).toBe(true)
+    expect(readOutput({ ...base, measurements: { waist_girth: { value_cm: 70, quality: 'rough', source: null } } })).toEqual({ ok: false, error: 'shape' })
+  })
+
   it('names the four states from fixture JSON', () => {
     const base = run()
     const m = (v: number | null) => ({ value_cm: v, quality: 'good', source: 'model', definition_match: 'same', expected_error_cm: 2.4, error_basis: 'test', flags: [] })
