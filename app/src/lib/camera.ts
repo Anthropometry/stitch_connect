@@ -4,7 +4,7 @@
  * else, and only as a FaceHidden (SEC-100).
  */
 import type { FaceHidden } from '../features/camera/faceHide'
-import { ApiError } from './api'
+import { ApiError, api } from './api'
 import type { Values } from './measureCatalogue'
 import { supabase } from './supabase'
 
@@ -78,4 +78,17 @@ export async function uploadResearchPhoto(setId: string, view: 'front' | 'side' 
     const data = (await res.json().catch(() => null)) as { error?: string } | null
     throw new ApiError(data?.error || 'server_error')
   }
+}
+
+/**
+ * M10 measuring monitor (AD-57): one record per measuring attempt, with a short reason code. No photo,
+ * height, weight or measurement is sent. Never blocks or fails the measuring itself.
+ */
+export type Attempt = 'measured' | 'retake' | 'refused' | 'failed'
+const REASON = /^[a-zA-Z0-9_.-]{1,40}$/
+export function logAttempt(outcome: Attempt, reason: string | null, token: Promise<string | null | undefined>, engine = 'bodym-r4') {
+  const code = reason === null ? null : REASON.test(reason) ? reason : 'other'
+  void token
+    .then((tok) => (tok ? api('measure-event', { outcome, reason: code, engine }, tok) : null))
+    .catch(() => {})
 }

@@ -81,7 +81,7 @@ export async function deliver(push: Push, messageId: string): Promise<number> {
   return sendAll(push, target.recipient, noticeFor(target), target.conversationId.replace(/-/g, ''))
 }
 
-async function sendAll(push: Push, recipient: string, notice: Notice, topic: string): Promise<number> {
+export async function sendAll(push: Push, recipient: string, notice: Notice, topic: string): Promise<number> {
   const send = push.send
   if (!send) return 0
   const devices = await push.store.subscriptions(recipient)

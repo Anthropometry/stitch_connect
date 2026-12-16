@@ -125,6 +125,22 @@ export const adminSuspended = () => rpc<SuspendedPerson[]>('admin_suspended').th
 
 export type Counts = Record<string, number>
 export const adminCounts = () => rpc<Counts>('admin_counts')
+/** M10 measuring monitor (AD-57): counts only. */
+export interface Measuring {
+  attempts: number
+  measured: number
+  retake: number
+  refused: number
+  failed: number
+  reasons: { reason: string; count: number }[]
+  recent_bad: number
+  recent_total: number
+  sets: number
+  sets_corrected: number
+  corrected: { code: string; count: number }[]
+  alerts: { at: string; bad: number; total: number }[]
+}
+export const adminMeasuring = () => rpc<Measuring>('admin_measuring')
 export const adminDigest = () => rpc<{ action: string; events: number }[]>('admin_digest').then((r) => r ?? [])
 
 export interface TypeRequest {

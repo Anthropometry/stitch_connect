@@ -15,6 +15,7 @@ import {
   adminFlagged,
   adminHidePiece,
   adminKeepPiece,
+  adminMeasuring,
   adminReportMessages,
   adminRejectAppeal,
   adminReports,
@@ -28,6 +29,7 @@ import {
   type AdminReport,
   type Counts,
   type FlaggedPiece,
+  type Measuring as MeasuringCounts,
   type ReportMessage,
   type SuspendedPerson,
   type TypeRequest,
@@ -35,14 +37,19 @@ import {
 import { fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { Loading } from '../../ui/catalogue'
 
-type Tab = 'reports' | 'listings' | 'people' | 'numbers' | 'types'
-const TABS: Tab[] = ['reports', 'listings', 'people', 'numbers', 'types']
+type Tab = 'reports' | 'listings' | 'people' | 'numbers' | 'measuring' | 'types'
+const TABS: Tab[] = ['reports', 'listings', 'people', 'numbers', 'measuring', 'types']
+/** A push alert opens /admin?tab=measuring (M10). */
+const firstTab = (): Tab => {
+  const asked = new URLSearchParams(window.location.search).get('tab')
+  return (TABS as string[]).includes(asked ?? '') ? (asked as Tab) : 'reports'
+}
 
 export function AdminPage() {
   const { t } = useI18n()
   const [, navigate] = useLocation()
   const [allowed, setAllowed] = useState<boolean | null>(null)
-  const [tab, setTab] = useState<Tab>('reports')
+  const [tab, setTab] = useState<Tab>(firstTab)
   useEffect(() => {
     let live = true
     void isAdmin().then((a) => live && setAllowed(a))
@@ -70,6 +77,7 @@ export function AdminPage() {
             {tab === 'listings' && <Listings />}
             {tab === 'people' && <People />}
             {tab === 'numbers' && <Numbers />}
+            {tab === 'measuring' && <Measuring />}
             {tab === 'types' && <Types />}
           </div>
         </>
@@ -379,6 +387,117 @@ function Numbers() {
       <a className="btn ghost top-gap" href={mail}>
         {t('admin.sendEmail')}
       </a>
+    </>
+  )
+}
+
+/** Alert line, as in the database rule (record_measure_event). */
+const ALERT_PCT = 30
+
+/** Reason codes the app sends (M10): photo checks, Body M refusals (message keys), model failures. */
+function reasonLabel(code: string, t: (k: MessageKey) => string): string {
+  const key = code.startsWith('pick.') ? `pick.issue.${code.slice(5)}` : code.startsWith('cam.') ? `cam.reject.${code.slice(4)}` : code
+  const text = t(key as MessageKey)
+  return text && text !== key ? text.replace(/\{[a-z]+\}/gi, '…') : code
+}
+
+function Measuring() {
+  const { t, lang } = useI18n()
+  const [m, setM] = useState<MeasuringCounts | null>(null)
+  useEffect(() => {
+    let live = true
+    adminMeasuring()
+      .then((r) => live && setM(r))
+      .catch((e) => toast(errorText(e, t)))
+    return () => {
+      live = false
+    }
+  }, [t])
+  if (!m) return <Loading />
+  const over = m.recent_total >= 10 && m.recent_bad * 100 >= m.recent_total * ALERT_PCT
+  const rows: [MessageKey, number][] = [
+    ['admin.mon.attempts', m.attempts],
+    ['admin.mon.measured', m.measured],
+    ['admin.mon.retake', m.retake],
+    ['admin.mon.refused', m.refused],
+    ['admin.mon.failed', m.failed],
+  ]
+  return (
+    <>
+      <p className="kicker">{t('admin.mon.week')}</p>
+      <dl className="admin-counts">
+        {rows.map(([k, n]) => (
+          <div key={k}>
+            <dt>{t(k)}</dt>
+            <dd>{n}</dd>
+          </div>
+        ))}
+        <div className={over ? 'mon-over' : ''}>
+          <dt>{fmt(t('admin.mon.recent'), { total: String(m.recent_total) })}</dt>
+          <dd>
+            {m.recent_bad} / {m.recent_total}
+          </dd>
+        </div>
+      </dl>
+      <p className="muted small">{fmt(t('admin.mon.line'), { pct: String(ALERT_PCT) })}</p>
+      {over && <p className="mon-warn small">{t('admin.mon.over')}</p>}
+
+      <p className="kicker spaced">{t('admin.mon.reasons')}</p>
+      {m.reasons.length === 0 ? (
+        <p className="muted small">{t('admin.mon.none')}</p>
+      ) : (
+        <dl className="admin-list">
+          {m.reasons.map((r) => (
+            <div key={r.reason}>
+              <dt>{reasonLabel(r.reason, t)}</dt>
+              <dd>{r.count}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <p className="kicker spaced">{t('admin.mon.sets')}</p>
+      <dl className="admin-counts">
+        <div>
+          <dt>{t('admin.mon.sets')}</dt>
+          <dd>{m.sets}</dd>
+        </div>
+        <div>
+          <dt>{t('admin.mon.setsCorrected')}</dt>
+          <dd>{m.sets_corrected}</dd>
+        </div>
+      </dl>
+      {m.corrected.length > 0 && (
+        <>
+          <p className="kicker spaced">{t('admin.mon.corrected')}</p>
+          <dl className="admin-list">
+            {m.corrected.map((c) => (
+              <div key={c.code}>
+                <dt>{t(`m.${c.code}` as MessageKey)}</dt>
+                <dd>{c.count}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+
+      <p className="kicker spaced">{t('admin.mon.alerts')}</p>
+      {m.alerts.length === 0 ? (
+        <p className="muted small">{t('admin.mon.none')}</p>
+      ) : (
+        <ul className="admin-alerts small">
+          {m.alerts.map((a) => (
+            <li key={a.at}>
+              {fmt(t('admin.mon.alertRow'), {
+                date: new Date(a.at).toLocaleString(lang === 'fr' ? 'fr' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
+                bad: String(a.bad),
+                total: String(a.total),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small top-gap">{t('admin.mon.privacy')}</p>
     </>
   )
 }

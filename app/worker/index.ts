@@ -20,6 +20,8 @@ import * as pushes from './routes/push'
 import * as orderRoutes from './routes/orders'
 import * as researchRoutes from './routes/research'
 import { supabaseResearch } from './lib/research'
+import * as monitorRoutes from './routes/monitor'
+import { supabaseMonitor } from './lib/monitor'
 import { MODEL_PREFIX, serveModel, type ModelBucket } from './routes/models'
 
 export interface Env extends SecretsEnv {
@@ -55,6 +57,7 @@ interface Ctx {
   push: pushes.Push | null
   orders: orderRoutes.Orders | null
   research: researchRoutes.Research | null
+  monitor: monitorRoutes.MonitorStore | null
   wait: Wait
 }
 type Handler = (c: Ctx) => Response | Promise<Response>
@@ -77,7 +80,7 @@ const needs =
  * The newest migration in supabase/migrations (a test keeps this in step). /api/health answers 503 when
  * the database is older, so the deploy job fails loudly instead of reporting a healthy release.
  */
-export const EXPECTED_MIGRATION = '20261219000000'
+export const EXPECTED_MIGRATION = '20261220000000'
 
 export async function health(deps: Deps | null): Promise<Response> {
   if (!deps) return json(200, { ok: true })
@@ -151,6 +154,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
     // M5: the face-hidden JPEG as the body (not JSON); limits in routes/research.ts.
     POST: needs((d, c) => (c.research ? researchRoutes.researchPhoto(d, c.research, c.request, c.url) : json(503, { error: 'not_configured' })), false),
   },
+  '/api/measure-event': {
+    // M10 (AD-57): one row per measuring attempt; an alert pushes to admins.
+    POST: needs((d, c, b) => (c.monitor ? monitorRoutes.measureEvent(d, c.monitor, c.push, c.request, b, c.wait) : json(503, { error: 'not_configured' }))),
+  },
   '/api/orders/summarise': {
     POST: needs((d, c, b) => (c.orders ? orderRoutes.summarise(d, c.orders, c.request, b) : json(503, { error: 'not_configured' }))),
   },
@@ -166,6 +173,7 @@ export async function handleApi(
   push: pushes.Push | null = null,
   orders: orderRoutes.Orders | null = null,
   research: researchRoutes.Research | null = null,
+  monitor: monitorRoutes.MonitorStore | null = null,
 ): Promise<Response> {
   const url = new URL(request.url)
   if (isForeignOrigin(request, url)) return json(403, { error: 'forbidden' })
@@ -179,7 +187,7 @@ export async function handleApi(
   if (!handler) return json(405, { error: 'method_not_allowed' }, { allow: Object.keys(route).join(', ') })
 
   try {
-    return await handler({ request, url, env, deps, media, chat, push, orders, research, wait })
+    return await handler({ request, url, env, deps, media, chat, push, orders, research, monitor, wait })
   } catch {
     // SEC-90/91: generic message, fail closed. Details are not logged (they may hold personal data).
     return json(500, { error: 'server_error' })
@@ -242,6 +250,15 @@ function researchFor(env: Env): researchRoutes.Research | null {
   return { bucket: (env.RESEARCH_BUCKET as unknown as researchRoutes.Research['bucket']) ?? null, store: supabaseResearch(admin) }
 }
 
+/** Measuring monitor, or null until the server key is set. */
+function monitorFor(env: Env): monitorRoutes.MonitorStore | null {
+  if (!env.SUPABASE_SECRET_KEY) return null
+  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return supabaseMonitor(admin)
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
@@ -257,7 +274,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     const deps = makeDeps(env)
-    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env), researchFor(env))
+    const res = await handleApi(request, env, deps, (p) => ctx.waitUntil(p), mediaFor(env), chatFor(env), pushFor(env), ordersFor(env), researchFor(env), monitorFor(env))
     return withSecurityHeaders(res)
   },
   async scheduled(event, env, ctx): Promise<void> {
