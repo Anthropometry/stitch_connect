@@ -128,7 +128,7 @@ function PinStep({
 }
 
 export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
-  const { t, lang } = useI18n()
+  const { t, lang, setLang } = useI18n()
   const [, navigate] = useLocation()
   const session = useSession()
   const phoneCheck = usePhoneCheck()
@@ -408,7 +408,8 @@ export function Auth({ mode: initialMode }: { mode: 'signup' | 'signin' }) {
           )}
           <label className="field">
             <span>{t('chatLang.label')}</span>
-            <ChatLanguageSelect value={chatLanguage} onChange={setChatLanguage} />
+            {/* The app's own text follows the chat language chosen here (owner, 2026-12-16). */}
+            <ChatLanguageSelect value={chatLanguage} onChange={(c) => { setChatLanguage(c); setLang(c) }} />
           </label>
           <label className="check">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />

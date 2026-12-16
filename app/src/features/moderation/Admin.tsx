@@ -3,7 +3,7 @@
  * database function that checks this again and writes the audit log.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Redirect, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
 import { errorText } from '../../lib/api'
@@ -57,7 +57,20 @@ export function AdminPage() {
       live = false
     }
   }, [])
-  if (allowed === false) return <Redirect to="/profile" replace />
+  if (allowed === false)
+    return (
+      <div className="page fade-in">
+        <TopBar onBack={() => navigate('/home')} title={t('admin.title')} />
+        <div className="pad form">
+          <p className="error" role="alert">
+            {t('adminSignin.denied')}
+          </p>
+          <button className="btn primary" onClick={() => navigate('/home')}>
+            {t('adminSignin.home')}
+          </button>
+        </div>
+      </div>
+    )
   return (
     <div className="page fade-in">
       <TopBar onBack={() => navigate('/profile')} title={t('admin.title')} />

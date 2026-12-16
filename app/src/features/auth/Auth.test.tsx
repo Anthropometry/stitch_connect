@@ -31,7 +31,10 @@ vi.mock('../../lib/supabase', () => ({
         otpCalls.push(a)
         return { error: a.token === '123456' ? null : { message: 'Token has expired or is invalid', status: 403 } }
       },
-      signInWithOAuth: async () => ({ error: null }),
+      signInWithOAuth: async (a: unknown) => {
+        otpCalls.push(a)
+        return { error: null }
+      },
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
     from: (table: string) => ({
@@ -228,6 +231,12 @@ describe('sign-up: About you, terms and Exit (D3, AD-34)', () => {
     const select = screen.getByLabelText('Language you chat in') as HTMLSelectElement
     expect([...select.options].map((o) => o.value)).toEqual(['en', 'fr'])
   })
+
+  it('choosing French to chat also turns the app text into French', () => {
+    toDetails()
+    fireEvent.change(screen.getByLabelText('Language you chat in'), { target: { value: 'fr' } })
+    expect(screen.getByLabelText('Langue de vos discussions')).toBeTruthy()
+  })
 })
 
 describe('bot check (Turnstile) appears on the step that needs it', () => {
@@ -368,6 +377,17 @@ describe('WhatsApp check on hold (AD-41)', () => {
     expect(screen.queryByRole('button', { name: /phone number and PIN/ })).toBeNull()
     click('Sign in')
     expect(screen.getByRole('button', { name: /phone number and PIN/ })).toBeTruthy()
+  })
+
+  it('Google always shows its account chooser, so another person can sign in on this device', async () => {
+    renderAuth('signup')
+    await waitFor(() => expect(calls.some((c) => c.path === 'config')).toBe(true))
+    await new Promise((r) => setTimeout(r, 0))
+    click('Continue')
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }))
+    await waitFor(() =>
+      expect(otpCalls).toContainEqual(expect.objectContaining({ provider: 'google', options: expect.objectContaining({ queryParams: { prompt: 'select_account' } }) })),
+    )
   })
 
   it('Forgot PIN says it is coming soon instead of opening the reset', async () => {

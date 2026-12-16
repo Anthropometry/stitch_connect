@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { useI18n } from '../../i18n/I18nProvider'
 import { api, errorText } from '../../lib/api'
-import { finishGoogle, rememberedRole } from '../../lib/identity'
+import { afterSignIn, clearAfterSignIn, finishGoogle, rememberedRole } from '../../lib/identity'
+import { isAdmin } from '../../lib/moderation'
 import { useSession } from '../../lib/session'
 import { checkPhone, DEFAULT_COUNTRY } from '../../lib/stitchData'
 import { fmt } from '../../ui/chrome'
@@ -26,7 +27,7 @@ import { LegalSheet } from './LegalSheet'
  * number, NOT verified (R3). Signing out here leaves without making an account.
  */
 export function FinishAccount() {
-  const { t, lang } = useI18n()
+  const { t, lang, setLang } = useI18n()
   const [, navigate] = useLocation()
   const s = useSession()
   const [role, setRole] = useState<Role>(rememberedRole())
@@ -130,7 +131,8 @@ export function FinishAccount() {
         />
         <label className="field">
           <span>{t('chatLang.label')}</span>
-          <ChatLanguageSelect value={chatLanguage} onChange={setChatLanguage} />
+          {/* The app's own text follows the chat language chosen here (owner, 2026-12-16). */}
+            <ChatLanguageSelect value={chatLanguage} onChange={(c) => { setChatLanguage(c); setLang(c) }} />
         </label>
         <label className="check">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -168,10 +170,25 @@ export function AuthCallback() {
   const [error, setError] = useState('')
   useEffect(() => {
     let live = true
+    const after = afterSignIn()
     finishGoogle('?' + search)
-      .then(() => s.reload())
-      .then(() => live && navigate('/home', { replace: true }))
-      .catch((e: unknown) => live && setError(errorText(e, t)))
+      .then(async () => {
+        // M12: from the admin sign-in, only an admin gets in. Anyone else is signed out before the app
+        // treats them as signed in, so this screen never leads to "Finish your account".
+        if (after === '/admin' && !(await isAdmin())) {
+          clearAfterSignIn()
+          await s.signOut()
+          if (live) navigate('/admin?denied=1', { replace: true })
+          return
+        }
+        await s.reload()
+        clearAfterSignIn()
+        if (live) navigate(after ?? '/home', { replace: true })
+      })
+      .catch((e: unknown) => {
+        clearAfterSignIn()
+        if (live) setError(errorText(e, t))
+      })
     return () => {
       live = false
     }

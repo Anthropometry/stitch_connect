@@ -374,7 +374,14 @@ function ProfileForm({ asTailor }: { asTailor: boolean }) {
         <p className="kicker spaced">{t('profile.chat')}</p>
         <label className="field">
           <span>{t('chatLang.label')}</span>
-          <ChatLanguageSelect value={me.chat_language} onChange={(c) => void updateMe({ chat_language: c })} />
+          <ChatLanguageSelect
+            value={me.chat_language}
+            onChange={(c) => {
+              // The app's text follows the chat language; the interface setting below can still differ.
+              setLang(c)
+              void updateMe({ chat_language: c, ui_language: c })
+            }}
+          />
         </label>
 
         {asTailor && s.tailor && (
