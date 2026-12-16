@@ -96,6 +96,14 @@ const dateOf = (iso: string, lang: 'en' | 'fr') =>
 export const groupKey = (g: Group, set: SetKind): MessageKey =>
   g === 'torso' ? (`meas.group.torso.${set}` as MessageKey) : (`meas.group.${g}` as MessageKey)
 
+/**
+ * The name a new set starts with (owner, 2026-12-16): how it was taken and today's date, so two sets are
+ * told apart without renaming. The person can still change it before saving.
+ */
+export function defaultSetName(kind: 'camera' | 'typed' | 'tape', t: (k: MessageKey) => string, lang: 'en' | 'fr'): string {
+  return fmt(t(`meas.name.${kind}` as MessageKey), { date: dateOf(new Date().toISOString(), lang) })
+}
+
 export function sourceText(m: MeasurementSet, t: (k: MessageKey) => string, takenBy?: string): string {
   if (m.taken_by) return fmt(t('meas.source.takenBy'), { name: takenBy ?? '' })
   return t(m.source === 'upload' ? 'meas.source.upload' : m.source === 'camera' ? 'meas.source.camera' : 'meas.source.typed')
@@ -116,6 +124,7 @@ export function SetCard({
   seen,
   onOpen,
   source,
+  latest,
 }: {
   m: MeasurementSet
   actions?: ReactNode
@@ -125,6 +134,8 @@ export function SetCard({
   onOpen?: () => void
   /** Replaces the source line ("Taken by you", "Shared by Amina" in a client's file). */
   source?: string
+  /** The newest of several sets (owner, 2026-12-16). */
+  latest?: boolean
 }) {
   const { t, lang } = useI18n()
   const { unit, show } = useUnit()
@@ -150,7 +161,10 @@ export function SetCard({
           <Icon name={m.source === 'upload' ? 'file' : m.source === 'camera' ? 'camera' : 'ruler'} />
         </span>
         <span className="row-text">
-          <b className="break">{m.label}</b>
+          <b className="break">
+            {m.label}
+            {latest && <span className="latest-tag">{t('meas.latest')}</span>}
+          </b>
           <small>
             {dateOf(m.created_at, lang)} · {source ?? sourceText(m, t, takenBy)}
           </small>
@@ -380,13 +394,14 @@ export function MeasurementsPage() {
         {sets === null && <Loading />}
         {sets && sets.length > 0 && <p className="kicker spaced">{t('meas.saved')}</p>}
         <div className="list">
-          {sets?.map((m) => {
+          {sets?.map((m, i) => {
             const active = shares.filter((x) => x.measurement_id === m.id && !x.revoked_at && nameOf(x.tailor_id))
             return (
               <SetCard
                 key={m.id}
                 m={m}
                 compact
+                latest={sets.length > 1 && i === 0}
                 takenBy={m.taken_by ? nameOf(m.taken_by) : undefined}
                 actions={
                   <>
@@ -528,7 +543,7 @@ export function SetFormPage({ id, client }: { id?: string; client?: MeasureTarge
   const me = useSession().profile!
   const { unit, lang, show } = useUnit()
   const [cur, setCur] = useState<MeasurementSet | null | 'missing'>(id ? null : 'missing')
-  const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
+  const [label, setLabel] = useState(() => defaultSetName(client ? 'tape' : 'typed', t, lang))
   // The exact cm behind a value shown after a unit switch or loaded from a saved set: while its text
   // is unchanged, saving keeps that cm instead of reading back the rounded text (170 cm stays 170).
   const exact = useRef<Record<string, { text: string; cm: number }>>({})

@@ -14,7 +14,7 @@ import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Va
 import { useSession } from '../../lib/session'
 import { fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { Icon } from '../../ui/Icon'
-import { groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
+import { defaultSetName, groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
 import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './contract'
 import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
@@ -1372,7 +1372,7 @@ export function Results({
     return m
   }, [out, unit, lang, set])
   const [texts, setTexts] = useState<Record<string, string>>(original)
-  const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
+  const [label, setLabel] = useState(() => defaultSetName('camera', t, lang))
   const [busy, setBusy] = useState<'' | 'saving' | 'photos'>('')
   const state = stateOf(out)
   // Notes about this result go in one box above the values; the tool's standing limits fold away below them.

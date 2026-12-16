@@ -539,6 +539,7 @@ export function ClientFilePage({ kind, id }: { kind: Kind; id: string }) {
                   key={m.id}
                   m={m}
                   compact={i > 0}
+                  latest={data.sets.length > 1 && i === 0}
                   source={sourceOf(m)}
                   seen={!mine && sh ? { values: sh.seen_values, height: sh.seen_height } : undefined}
                   onOpen={!mine && sh ? () => void markSeen(m.id).catch(() => {}) : undefined}

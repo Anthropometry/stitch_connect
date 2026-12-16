@@ -188,6 +188,11 @@ describe('results: discard without saving (owner, 2026-12-16)', () => {
     expect(onDiscard).not.toHaveBeenCalled()
   })
 
+  it('a camera set starts with a dated name (owner, 2026-12-16)', () => {
+    renderResults(vi.fn())
+    expect((screen.getByLabelText(en['cam.saveAs']) as HTMLInputElement).value).toMatch(/^Photos, \d{1,2} [A-Z][a-z]{2} \d{4}$/)
+  })
+
   it('confirming leaves without saving', () => {
     const onDiscard = vi.fn()
     const onSaved = vi.fn()
