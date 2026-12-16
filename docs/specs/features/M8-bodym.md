@@ -205,6 +205,16 @@ Owner (2026-12-11): "I am thiningk nw of putting th live camera on hold, and wor
 
 Drawn outline figures (SVG) in the app's colours, one per view, made by me. They can be swapped later for real photos supplied by the owner (Q1). No person is shown in them.
 
+### 11.2a Refused photo and discarding (owner, 2026-12-16)
+
+Owner: "When the small model check the image, the error is show as a small red text. I want the thing to comme as a pop, up"; "On the save measurements page, a person should be able to discard measurment and move on without saving it."
+
+1. A photo refused by the photo check opens a pop-up instead of a line of small red text. It holds the reason in its own box, the example picture and text for that photo ("A photo that works"), **Choose another photo** and **Enter measurements by hand**. Tapping outside closes it.
+2. The results screen has **Discard** beside Save and Measure again. It asks first ("Discard these measurements?", **Discard** or **Keep them**). Discarding saves nothing, clears the kept answers of this measuring, and returns to the person's home screen. The measuring monitor (M10) has already counted the attempt; discarding sends nothing more.
+
+3. A new set's name starts as how it was taken and the date: "Photos, 16 Dec 2026" (camera), "Typed, 16 Dec 2026" (typed by the person), "Tape, 16 Dec 2026" (typed by a tailor for a client). It can still be changed before saving. Uploaded files keep the file's name. Owner: "evey new measurment is saved as my meanusre and after 2 mesurements, there were 2 my mesuremnts"; "Yes, do both".
+4. When there are two or more sets, the newest carries a **Latest** mark, in the person's own list and in a tailor's client file. Older sets are kept, not replaced.
+
 ### 11.4 Not changed
 
 Body M, its checks and its results; the light check and the pose rules from §10; what is saved and where; the by-hand form; the photo clearing rules (SEC-101).
@@ -237,3 +247,5 @@ Body M, its checks and its results; the light check and the pose rules from §10
 | 2026-12-11 | §10: photo checks fixed after the owner's test photos were refused (outline check removed, pose rules relaxed, voice steadied) |
 | 2026-12-11 | §11 draft: photo upload only, live camera on hold (owner decisions U1–U6; Q1 open) |
 | 2026-12-11 | §11 approved and built: upload steps with drawn examples, one download bar, measuring bar with stages, live camera hidden (AD-54) |
+| 2026-12-16 | §11.2a: a refused photo opens a pop-up; Discard on the results screen (owner) |
+| 2026-12-16 | §11.2a items 3–4: dated default set names; Latest mark on the newest set (owner) |

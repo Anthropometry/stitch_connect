@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** M8 §11: measuring from uploaded photos, the live camera on hold (owner, 2026-12-11). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { I18nProvider } from '../../i18n/I18nProvider'
@@ -24,7 +24,7 @@ vi.mock('./bodym', () => ({
 }))
 vi.mock('./vision', () => ({ loadTools: () => new Promise(() => {}), totalBytes: 1 }))
 
-const { CameraPage, measureShare, measureStage } = await import('./Camera')
+const { CameraPage, measureShare, measureStage, Results } = await import('./Camera')
 const { LIVE_CAMERA } = await import('./mode')
 
 beforeEach(() => {
@@ -136,5 +136,71 @@ describe('kept photos: the person agrees (security review, finding 2)', () => {
     renderCamera()
     expect(screen.getByText(en['cam.keepWithdraw'])).toBeTruthy()
     expect(screen.queryByText(/Read this to/)).toBeNull()
+  })
+})
+
+describe('a refused photo opens a pop-up (owner, 2026-12-16)', () => {
+  it('shows the reason, what a good photo looks like, and the two ways on', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 200 }))
+    await toUpload()
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['not a picture'], 'note.txt', { type: 'text/plain' })] } })
+    const pop = await screen.findByRole('alertdialog', { name: en['pick.popTitle'] })
+    expect(pop.textContent).toContain(en['err.notImage'])
+    expect(pop.textContent).toContain(en['pick.popGood'])
+    expect(pop.textContent).toContain(en['up.how.front'])
+    expect(within(pop).getByRole('button', { name: en['cam.byHand'] })).toBeTruthy()
+    fireEvent.click(within(pop).getByRole('button', { name: /Choose another photo/ }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('results: discard without saving (owner, 2026-12-16)', () => {
+  const out = {
+    schema: 'anthro-output/1' as const,
+    catalogue: 'stitch-v1',
+    model_version: 'bodym-r4',
+    person: { sex: 'male' as const, height_cm: 170, height_kind: 'stated' as const, weight_kg: null, weight_kind: null },
+    retake: { flag: false, reasons: [] },
+    warnings: [],
+    measurements: {
+      neck_girth: { value_cm: 38, quality: 'estimated', source: 'bodym', definition_match: 'exact', expected_error_cm: 1, error_basis: null, flags: [] },
+    },
+  }
+  const intro = { heightCm: 170, heightKind: 'stated' as const, weightKg: null, weightKind: null, voice: false, keep: false, motion: false, source: 'gallery' as const }
+  const renderResults = (onDiscard: () => void, onSaved = vi.fn()) =>
+    render(
+      <I18nProvider>
+        <Router hook={memoryLocation({ path: '/measurements/camera' }).hook}>
+          <Results labels={{}} set="men" intro={intro} out={out} shots={{}} onRetake={vi.fn()} onSaved={onSaved} onDiscard={onDiscard} />
+        </Router>
+      </I18nProvider>,
+    )
+
+  it('Discard asks first; Keep them closes the question and nothing happens', () => {
+    const onDiscard = vi.fn()
+    renderResults(onDiscard)
+    fireEvent.click(screen.getByRole('button', { name: en['cam.discard'] }))
+    expect(screen.getByRole('alertdialog', { name: en['cam.discardTitle'] })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en['cam.discardKeep'] }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onDiscard).not.toHaveBeenCalled()
+  })
+
+  it('a camera set starts with a dated name (owner, 2026-12-16)', () => {
+    renderResults(vi.fn())
+    expect((screen.getByLabelText(en['cam.saveAs']) as HTMLInputElement).value).toMatch(/^Photos, \d{1,2} [A-Z][a-z]{2} \d{4}$/)
+  })
+
+  it('confirming leaves without saving', () => {
+    const onDiscard = vi.fn()
+    const onSaved = vi.fn()
+    renderResults(onDiscard, onSaved)
+    fireEvent.click(screen.getByRole('button', { name: en['cam.discard'] }))
+    const pop = screen.getByRole('alertdialog')
+    fireEvent.click(pop.querySelector('.btn.primary') as HTMLButtonElement)
+    expect(onDiscard).toHaveBeenCalledOnce()
+    expect(onSaved).not.toHaveBeenCalled()
   })
 })

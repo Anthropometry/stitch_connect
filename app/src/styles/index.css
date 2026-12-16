@@ -177,6 +177,8 @@
 .sf .shared-with { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
 .sf .mgrid .flag { align-self: flex-start; margin-top: 2px; }
 .sf .mcard-head .row-text .flag { display: inline-block; margin-top: 4px; }
+/* The newest of several sets (owner, 2026-12-16). */
+.sf .latest-tag { display: inline-block; margin-left: 8px; vertical-align: 2px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ivory); background: var(--teal); padding: 2px 7px; border-radius: 999px; }
 .sf .size-chips .fit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--teal); }
 .sf .fit-note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--teal); margin: -4px 0 12px; }
 
@@ -343,6 +345,10 @@
 .sf .up-example h2 { margin: 2px 0 6px; font-size: 22px; }
 .sf .up-example p { margin: 0; font-size: 14px; line-height: 1.5; }
 .sf .up-step-count { color: var(--muted); font-size: 12px !important; text-transform: uppercase; letter-spacing: .06em; }
+/* A refused photo (M8): the reason stands out in its own box inside the pop-up. */
+.sf .up-refused { display: flex; flex-direction: column; gap: 12px; }
+.sf .up-refused h2 { margin: 0; }
+.sf .up-refused-why { margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--error) 35%, transparent); background: color-mix(in srgb, var(--error) 8%, transparent); color: var(--error); font-size: 15px; line-height: 1.45; }
 .sf .pose-ex { flex: none; width: 112px; height: auto; color: var(--teal); }
 .sf .pose-ex.small { width: 100%; opacity: .55; }
 .sf .pose-ex .frame { fill: #f3ece3; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 5 4; }

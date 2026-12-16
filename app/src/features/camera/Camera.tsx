@@ -12,9 +12,9 @@ import { type Attempt, KEEP_PHOTOS_VERSION, logAttempt, saveCameraSet, uploadRes
 import { clearDraft, draftOwner, readDraft, saveDraft } from '../../lib/cameraDraft'
 import { codesFor, GROUPS, inRange, parseValue, showValue, type SetKind, type Values } from '../../lib/measureCatalogue'
 import { useSession } from '../../lib/session'
-import { fmt, toast, TopBar } from '../../ui/chrome'
+import { fmt, Sheet, toast, TopBar } from '../../ui/chrome'
 import { Icon } from '../../ui/Icon'
-import { groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
+import { defaultSetName, groupKey, useUnit, type MeasureTarget } from '../measurements/Measurements'
 import { checkInput, LIMITS, readOutput, stateOf, type AnthroOutput } from './contract'
 import { BodymFailed, bodymBytes, bodymOn, canRunHere, MANIFEST_SHA256, personFor, READY_KEY as BODYM_READY, startBodym, stopBodym, type FailKind } from './bodym'
 import { FLAG_KEYS, refusalText, retakeText, warningText, type Mapped } from './bodymText'
@@ -357,6 +357,10 @@ export function CameraPage({ client }: { client?: MeasureTarget }) {
           clearDraft(owner)
           navigate(home)
         }}
+        onDiscard={() => {
+          clearDraft(owner)
+          navigate(home)
+        }}
       />
     )
 
@@ -429,7 +433,7 @@ function Measuring({ phase }: { phase: MeasurePhase }) {
 
 // ---------- intro (spec §1.2) ----------
 
-interface IntroAnswers {
+export interface IntroAnswers {
   heightCm: number
   heightKind: 'measured' | 'stated'
   weightKg: number | null
@@ -1176,11 +1180,6 @@ function GalleryPick({
             <p>{t(`up.how.${view}` as MessageKey)}</p>
           </div>
         </div>
-        {problem && (
-          <p className="error" role="alert">
-            {t('pick.bad')} {problem}
-          </p>
-        )}
         {busy && (
           <p className="up-checking" role="status">
             <span className="spinner small" /> {t('pick.checking')}
@@ -1198,6 +1197,36 @@ function GalleryPick({
         </button>
       </div>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      {problem && (
+        // A refused photo opens a pop-up: the reason, what a good photo looks like, and the two ways on.
+        <Sheet onClose={() => setProblem('')}>
+          <div className="sheet-body up-refused" role="alertdialog" aria-labelledby="up-refused-title">
+            <h2 id="up-refused-title" className="serif h2">
+              {t('pick.popTitle')}
+            </h2>
+            <p className="up-refused-why">{problem}</p>
+            <div className="up-example">
+              <PoseExample view={view} />
+              <div>
+                <p className="up-step-count">{t('pick.popGood')}</p>
+                <p>{t(`up.how.${view}` as MessageKey)}</p>
+              </div>
+            </div>
+            <button
+              className="btn primary"
+              onClick={() => {
+                setProblem('')
+                input.current?.click()
+              }}
+            >
+              <Icon name="image" size={18} /> {t('pick.another')}
+            </button>
+            <button className="btn ghost" onClick={onManual}>
+              {t('cam.byHand')}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }
@@ -1307,7 +1336,8 @@ function ReasonList({ reasons }: { reasons: string[] }) {
 
 // ---------- results (spec §1.6, §1.7) ----------
 
-function Results({
+/** The results screen (exported for its tests). */
+export function Results({
   labels,
   client,
   set,
@@ -1316,6 +1346,7 @@ function Results({
   shots,
   onRetake,
   onSaved,
+  onDiscard,
 }: {
   labels: Labels
   client?: MeasureTarget
@@ -1325,9 +1356,11 @@ function Results({
   shots: Partial<Record<ViewId, Taken>>
   onRetake: (view?: ViewId) => void
   onSaved: () => void
+  onDiscard: () => void
 }) {
   const { t } = useI18n()
   const s = useSession()
+  const [discarding, setDiscarding] = useState(false)
   const { unit, lang, show } = useUnit()
   const u = t(`meas.unit.${unit}` as MessageKey)
   const say = useModelText()
@@ -1339,7 +1372,7 @@ function Results({
     return m
   }, [out, unit, lang, set])
   const [texts, setTexts] = useState<Record<string, string>>(original)
-  const [label, setLabel] = useState(client ? t('clients.defaultLabel') : t('meas.defaultLabel'))
+  const [label, setLabel] = useState(() => defaultSetName('camera', t, lang))
   const [busy, setBusy] = useState<'' | 'saving' | 'photos'>('')
   const state = stateOf(out)
   // Notes about this result go in one box above the values; the tool's standing limits fold away below them.
@@ -1514,7 +1547,26 @@ function Results({
         <button className="btn ghost" onClick={() => onRetake()} disabled={!!busy}>
           {t('cam.measureAgain')}
         </button>
+        <button className="btn ghost" onClick={() => setDiscarding(true)} disabled={!!busy}>
+          {t('cam.discard')}
+        </button>
       </div>
+      {discarding && (
+        <Sheet onClose={() => setDiscarding(false)}>
+          <div className="sheet-body" role="alertdialog" aria-labelledby="cam-discard-title">
+            <h2 id="cam-discard-title" className="serif h2">
+              {t('cam.discardTitle')}
+            </h2>
+            <p className="muted">{t('cam.discardLead')}</p>
+            <button className="btn primary" onClick={onDiscard}>
+              {t('cam.discardYes')}
+            </button>
+            <button className="btn ghost" onClick={() => setDiscarding(false)}>
+              {t('cam.discardKeep')}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   )
 }
