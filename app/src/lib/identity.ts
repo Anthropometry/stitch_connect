@@ -28,6 +28,31 @@ export function authError(e: { message?: string; status?: number; code?: string 
   return new ApiError('server_error')
 }
 
+const AFTER_KEY = 'sc-after-signin'
+/** M12: the admin sign-in asks to come back to /admin after Google. Kept for this tab only. */
+export function setAfterSignIn(path: '/admin') {
+  try {
+    sessionStorage.setItem(AFTER_KEY, path)
+  } catch {
+    /* storage blocked: the person lands on Home instead */
+  }
+}
+/** The page to return to after Google: only the fixed value '/admin' is accepted, anything else is ignored. */
+export function afterSignIn(): '/admin' | null {
+  try {
+    return sessionStorage.getItem(AFTER_KEY) === '/admin' ? '/admin' : null
+  } catch {
+    return null
+  }
+}
+export function clearAfterSignIn() {
+  try {
+    sessionStorage.removeItem(AFTER_KEY)
+  } catch {
+    /* nothing kept */
+  }
+}
+
 /** Leaves for Google; Google brings the person back to /auth/callback. */
 export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({

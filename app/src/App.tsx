@@ -18,6 +18,7 @@ import { ClientCameraPage, ClientFilePage, ClientSetPage, ClientsPage, MeasureCh
 import { CameraPage } from './features/camera/Camera'
 import { ToastHost } from './ui/chrome'
 import { AdminPage } from './features/moderation/Admin'
+import { AdminSignIn } from './features/moderation/AdminSignIn'
 import { BlockedPeopleRoute } from './features/moderation/Moderation'
 
 /**
@@ -30,6 +31,16 @@ function SignedOutOnly({ children }: { children: ReactNode }) {
 }
 function SignedInOnly({ children }: { children: ReactNode }) {
   return useSession().status === 'in' ? <WithTabs>{children}</WithTabs> : <Redirect to="/" replace />
+}
+/** M12: signed out, /admin is the admin's own sign-in (no client or tailor choice). */
+function AdminRoute() {
+  return useSession().status === 'in' ? (
+    <WithTabs>
+      <AdminPage />
+    </WithTabs>
+  ) : (
+    <AdminSignIn />
+  )
 }
 /** The inbox: one screen on phones and tablets, list and chat side by side on computers (M7). */
 function InboxRoute({ kind }: { kind: 'client' | 'tailor' }) {
@@ -110,9 +121,7 @@ function Screens() {
         </SignedInOnly>
       </Route>
       <Route path="/admin">
-        <SignedInOnly>
-          <AdminPage />
-        </SignedInOnly>
+        <AdminRoute />
       </Route>
       <Route path="/profile">
         <SignedInOnly>

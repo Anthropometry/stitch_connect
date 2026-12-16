@@ -1,6 +1,6 @@
 # M12: Separate sign-in for the admin
 
-**Status:** proposed. The owner asked for it on 2026-12-16 ("if asked to login as admin and i choose client before goiung there. that seems unot well built"; "yes write it"). Decision AD-59.
+**Status:** approved by the owner on 2026-12-16 ("Approve and build"). The owner asked for it on 2026-12-16 ("if asked to login as admin and i choose client before goiung there. that seems unot well built"; "yes write it"). Decision AD-59 (approved).
 **Branch:** `admin-signin`
 
 ## Goal (one sentence)
@@ -34,6 +34,7 @@ The admin reaches the admin pages from their own sign-in screen, without being a
 - `adminSignin.lead`: "For Stitch Connect administrators only." / "Réservé aux administrateurs de Stitch Connect."
 - `adminSignin.denied`: "This account has no admin access." / "Ce compte n'a pas d'accès administrateur."
 - `adminSignin.other`: "Use another account" / "Utiliser un autre compte"
+- `adminSignin.home`: "Go to Home" / "Aller à l'accueil" (the button for a signed-in non-admin)
 
 ## 4. Out of scope
 
